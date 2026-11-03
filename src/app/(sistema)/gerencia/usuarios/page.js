@@ -1,0 +1,987 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import {
+  Users,
+  UserPlus,
+  Shield,
+  ShieldCheck,
+  Mail,
+  Briefcase,
+  Building,
+  Search,
+  RefreshCw,
+  Loader2,
+  Pencil,
+  Ban,
+  CheckCircle2,
+  KeyRound,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { cn } from "@/lib/utils";
+
+const ROLE_OPTIONS = [
+  {
+    value: "adm",
+    label: "Administrador",
+    description: "Acesso total à gerência e configurações do sistema.",
+  },
+  {
+    value: "operador",
+    label: "Operador",
+    description: "Acesso operacional aos módulos do sistema.",
+  },
+  {
+    value: "cliente",
+    label: "Cliente",
+    description: "Acesso externo restrito a visualizações autorizadas.",
+  },
+];
+
+export default function GerenciaUsuariosPage() {
+  const anoAtual = new Date().getFullYear();
+  const senhaPadrao = `Odeen@${anoAtual}`;
+
+  const [usuarios, setUsuarios] = useState([]);
+  const [clientes, setClientes] = useState([]);
+  const [minhasPermissoes, setMinhasPermissoes] = useState({});
+  const [loadingList, setLoadingList] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [actionLoadingUid, setActionLoadingUid] = useState(null);
+
+  // Permissões ativas do usuário logado (inclusive para perfil 'adm')
+  const podeCriar = Boolean(minhasPermissoes?.criar_usuario);
+  const podeEditar = Boolean(minhasPermissoes?.editar_usuario);
+  const podeBloquear = Boolean(minhasPermissoes?.bloquear_usuarios);
+
+  // Estado da Sheet (usada tanto para Criação quanto para Edição, ocupando até metade da tela)
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetMode, setSheetMode] = useState("create"); // "create" | "edit"
+  const [selectedUser, setSelectedUser] = useState(null);
+
+  // Campos do formulário dentro da Sheet
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [cargo, setCargo] = useState("");
+  const [role, setRole] = useState("operador");
+  const [clienteId, setClienteId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [resettingInSheet, setResettingInSheet] = useState(false);
+
+  const carregarUsuarios = useCallback(async () => {
+    try {
+      const response = await fetch("/api/gerencia/usuarios", {
+        method: "GET",
+        cache: "no-store",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        toast.error("Erro ao carregar usuários", {
+          description: data.error || "Não foi possível consultar os usuários.",
+        });
+        setLoadingList(false);
+        return;
+      }
+
+      setUsuarios(data.usuarios || []);
+      setClientes(data.clientes || []);
+      if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
+        setMinhasPermissoes(data.minhasPermissoes);
+      }
+    } catch {
+      toast.error("Falha de conexão", {
+        description: "Não foi possível buscar a lista de usuários.",
+      });
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  const handleRefresh = () => {
+    setLoadingList(true);
+    carregarUsuarios();
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function initialFetch() {
+      try {
+        const response = await fetch("/api/gerencia/usuarios", {
+          method: "GET",
+          cache: "no-store",
+        });
+        const data = await response.json();
+
+        if (isMounted) {
+          if (!response.ok) {
+            toast.error("Erro ao carregar usuários", {
+              description: data.error || "Não foi possível consultar os usuários.",
+            });
+            setLoadingList(false);
+            return;
+          }
+
+          setUsuarios(data.usuarios || []);
+          setClientes(data.clientes || []);
+          if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
+            setMinhasPermissoes(data.minhasPermissoes);
+          }
+          setLoadingList(false);
+        }
+      } catch {
+        if (isMounted) {
+          toast.error("Falha de conexão", {
+            description: "Não foi possível buscar a lista de usuários.",
+          });
+          setLoadingList(false);
+        }
+      }
+    }
+
+    initialFetch();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Abre a Sheet de metade de tela para cadastrar novo usuário
+  const handleOpenCreateSheet = () => {
+    if (!podeCriar) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'criar_usuario' habilitada.",
+      });
+      return;
+    }
+    setSheetMode("create");
+    setSelectedUser(null);
+    setNome("");
+    setEmail("");
+    setCargo("");
+    setRole("operador");
+    setClienteId("");
+    setSheetOpen(true);
+  };
+
+  // Abre a mesma Sheet de metade de tela para editar um usuário existente
+  const handleOpenEditSheet = (user) => {
+    if (!podeEditar) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'editar_usuario' habilitada.",
+      });
+      return;
+    }
+    setSheetMode("edit");
+    setSelectedUser(user);
+    setNome(user.nome || "");
+    setEmail(user.email || "");
+    setCargo(user.cargo || "");
+    setRole(user.role || "operador");
+    setClienteId(user.clienteId || "");
+    setSheetOpen(true);
+  };
+
+  // Submissão do formulário da Sheet (Criação ou Edição)
+  const handleSubmitSheet = async (e) => {
+    e.preventDefault();
+
+    if (sheetMode === "create" && !podeCriar) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'criar_usuario' habilitada.",
+      });
+      return;
+    }
+
+    if (sheetMode === "edit" && !podeEditar) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'editar_usuario' habilitada.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      if (sheetMode === "create") {
+        const response = await fetch("/api/gerencia/usuarios", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nome,
+            email,
+            cargo,
+            role,
+            clienteId: clienteId || null,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          toast.error(
+            data.title ||
+              (response.status === 403
+                ? "Ação bloqueada pelo servidor"
+                : "Erro ao criar usuário"),
+            {
+              description: data.error || "Verifique as permissões de acesso.",
+            }
+          );
+          setSubmitting(false);
+          return;
+        }
+
+        toast.success("Usuário cadastrado com sucesso", {
+          description: `${data.usuario.nome} cadastrado com sucesso.`,
+        });
+
+        const clienteObj = clientes.find((c) => c.id === (clienteId || null));
+        const novoUsuario = {
+          ...data.usuario,
+          clienteId: clienteId || null,
+          clienteNome: clienteObj ? clienteObj.nome : null,
+          clienteCor: clienteObj ? clienteObj.corSistema : null,
+        };
+
+        setUsuarios((prev) => [novoUsuario, ...prev]);
+        setSheetOpen(false);
+      } else if (sheetMode === "edit" && selectedUser) {
+        const response = await fetch("/api/gerencia/usuarios", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: selectedUser.uid,
+            nome,
+            email,
+            cargo,
+            role,
+            clienteId: clienteId || null,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          toast.error(
+            data.title ||
+              (response.status === 403
+                ? "Ação bloqueada pelo servidor"
+                : "Erro ao editar usuário"),
+            {
+              description: data.error || "Não foi possível salvar as alterações.",
+            }
+          );
+          setSubmitting(false);
+          return;
+        }
+
+        toast.success("Usuário atualizado", {
+          description: `Dados de ${nome} atualizados com sucesso.`,
+        });
+
+        const clienteObj = clientes.find((c) => c.id === (clienteId || null));
+        setUsuarios((prev) =>
+          prev.map((u) =>
+            u.uid === selectedUser.uid
+              ? {
+                  ...u,
+                  nome,
+                  email,
+                  cargo,
+                  role,
+                  clienteId: clienteId || null,
+                  clienteNome: clienteObj ? clienteObj.nome : null,
+                  clienteCor: clienteObj ? clienteObj.corSistema : null,
+                }
+              : u
+          )
+        );
+        setSheetOpen(false);
+      }
+    } catch {
+      toast.error("Erro de comunicação", {
+        description: "Falha ao comunicar com o servidor.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Alterna bloqueio / desbloqueio do usuário direto na tabela
+  const handleToggleBlock = async (user) => {
+    if (!podeBloquear) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'bloquear_usuarios' habilitada.",
+      });
+      return;
+    }
+
+    const nextDisabled = !user.disabled;
+    setActionLoadingUid(user.uid);
+
+    try {
+      const response = await fetch("/api/gerencia/usuarios", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: user.uid,
+          disabled: nextDisabled,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        toast.error(
+          response.status === 403
+            ? "Ação bloqueada pelo servidor"
+            : "Falha na operação",
+          {
+            description:
+              data.error || "Não foi possível alterar o bloqueio deste usuário.",
+          }
+        );
+        setActionLoadingUid(null);
+        return;
+      }
+
+      setUsuarios((prev) =>
+        prev.map((u) =>
+          u.uid === user.uid ? { ...u, disabled: nextDisabled } : u
+        )
+      );
+
+      if (nextDisabled) {
+        toast.warning("Acesso bloqueado", {
+          description: `O acesso de ${user.nome || user.email} foi suspenso.`,
+        });
+      } else {
+        toast.success("Acesso liberado", {
+          description: `O acesso de ${user.nome || user.email} foi reativado.`,
+        });
+      }
+    } catch {
+      toast.error("Erro de conexão", {
+        description: "Não foi possível alterar o status de bloqueio.",
+      });
+    } finally {
+      setActionLoadingUid(null);
+    }
+  };
+
+  // Reseta a senha do usuário para o padrão
+  const handleResetPassword = async (user) => {
+    if (!podeEditar) {
+      toast.error("Ação bloqueada", {
+        description: "Você não possui a permissão 'editar_usuario' habilitada.",
+      });
+      return;
+    }
+
+    setResettingInSheet(true);
+    try {
+      const response = await fetch("/api/gerencia/usuarios", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: user.uid,
+          resetPassword: true,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        toast.error(
+          response.status === 403
+            ? "Ação bloqueada pelo servidor"
+            : "Erro ao resetar senha",
+          {
+            description: data.error || "Não foi possível redefinir a senha.",
+          }
+        );
+        setResettingInSheet(false);
+        return;
+      }
+
+      toast.success("Senha redefinida com sucesso", {
+        description: `A senha de ${user.nome || user.email} foi redefinida para a senha padrão.`,
+      });
+    } catch {
+      toast.error("Erro de conexão", {
+        description: "Não foi possível resetar a senha no momento.",
+      });
+    } finally {
+      setResettingInSheet(false);
+    }
+  };
+
+  const opcoesClientes = React.useMemo(() => {
+    return clientes.map((c) => ({
+      value: c.id,
+      label: c.nome,
+      color: c.corSistema,
+    }));
+  }, [clientes]);
+
+  const usuariosFiltrados = usuarios.filter((u) => {
+    const termo = searchQuery.toLowerCase().trim();
+    if (!termo) return true;
+    return (
+      u.nome?.toLowerCase().includes(termo) ||
+      u.email?.toLowerCase().includes(termo) ||
+      u.cargo?.toLowerCase().includes(termo) ||
+      u.clienteNome?.toLowerCase().includes(termo)
+    );
+  });
+
+  return (
+    <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
+      {/* Cabeçalho com Título e Botão para Cadastrar Novos Usuários */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-6 dark:border-zinc-800"
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+            <span>Gerência</span>
+            <span>&bull;</span>
+            <span>Usuários</span>
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 flex items-center gap-3">
+            <Users className="h-7 w-7 text-zinc-700 dark:text-zinc-300" />
+            Usuários do Sistema
+          </h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Controle de acessos, cadastros de colaboradores e permissões corporativas.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleRefresh}
+            disabled={loadingList}
+          >
+            <RefreshCw
+              className={cn("h-4 w-4", loadingList && "animate-spin")}
+            />
+            Atualizar
+          </Button>
+
+          <Button variant="outline" asChild>
+            <Link href="/gerencia/usuarios/grupos-acesso">
+              <ShieldCheck className="h-4 w-4" />
+              Grupos de Acesso
+            </Link>
+          </Button>
+
+          <Button
+            type="button"
+            onClick={handleOpenCreateSheet}
+            disabled={!podeCriar}
+            title={
+              !podeCriar
+                ? "Sem permissão para cadastrar usuários (criar_usuario = true)"
+                : "Cadastrar novo usuário"
+            }
+            className={cn(
+              !podeCriar &&
+                "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+            )}
+          >
+            <UserPlus className="h-4 w-4" />
+            Cadastrar Usuário
+          </Button>
+        </div>
+      </motion.div>
+
+      {/* Tabela Principal (shadcn Table) */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.05 }}
+      >
+        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:w-80">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                <Input
+                  type="search"
+                  placeholder="Buscar por nome, e-mail ou cargo..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
+
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                Total: <strong>{usuariosFiltrados.length}</strong> usuário(s)
+              </span>
+            </div>
+          </CardHeader>
+
+          <CardContent className="pt-0">
+            {loadingList ? (
+              <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <span className="text-xs">
+                  Carregando lista de usuários...
+                </span>
+              </div>
+            ) : usuariosFiltrados.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+                <Users className="h-8 w-8 text-zinc-400 mb-2" />
+                <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                  Nenhum usuário encontrado
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Clique em &ldquo;Cadastrar Usuário&rdquo; para adicionar um novo registro.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
+                    <TableRow>
+                      <TableHead>Nome</TableHead>
+                      <TableHead>E-mail</TableHead>
+                      <TableHead>Cargo</TableHead>
+                      <TableHead>Cliente / Vínculo</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {usuariosFiltrados.map((u) => {
+                      const isProcessing = actionLoadingUid === u.uid;
+                      return (
+                        <TableRow
+                          key={u.uid}
+                          className={cn(u.disabled && "opacity-60 bg-zinc-50/50 dark:bg-zinc-900/30")}
+                        >
+                          {/* Coluna: Nome */}
+                          <TableCell className="font-medium text-zinc-900 dark:text-zinc-100">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                                {(u.nome || u.email || "U")
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span>{u.nome || "—"}</span>
+                                {u.disabled && (
+                                  <span className="rounded-full bg-red-500/15 border border-red-500/30 px-2 py-0.5 text-[10px] font-semibold uppercase text-red-600 dark:text-red-400">
+                                    Bloqueado
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </TableCell>
+
+                          {/* Coluna: E-mail */}
+                          <TableCell className="text-zinc-600 dark:text-zinc-400">
+                            {u.email}
+                          </TableCell>
+
+                          {/* Coluna: Cargo */}
+                          <TableCell className="text-zinc-700 dark:text-zinc-300">
+                            {u.cargo || "—"}
+                          </TableCell>
+
+                          {/* Coluna: Cliente / Vínculo */}
+                          <TableCell className="text-zinc-700 dark:text-zinc-300">
+                            {u.clienteId ? (
+                              <div className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+                                <span
+                                  className="h-2 w-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: u.clienteCor || "#3b82f6" }}
+                                />
+                                <span>{u.clienteNome || "Cliente vinculado"}</span>
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:bg-zinc-900/60 dark:text-zinc-400">
+                                Interno
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Coluna: Ações (Apenas Edição e Bloqueio) */}
+                          <TableCell className="text-right">
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={!podeEditar}
+                                onClick={() => handleOpenEditSheet(u)}
+                                title={
+                                  !podeEditar
+                                    ? "Sem permissão para editar usuários (editar_usuario = true)"
+                                    : "Editar usuário"
+                                }
+                                className={cn(
+                                  "h-8 px-3 text-xs",
+                                  !podeEditar &&
+                                    "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+                                )}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Editar
+                              </Button>
+
+                              <Button
+                                type="button"
+                                variant={u.disabled ? "secondary" : "destructive"}
+                                size="sm"
+                                disabled={isProcessing || !podeBloquear}
+                                onClick={() => handleToggleBlock(u)}
+                                title={
+                                  !podeBloquear
+                                    ? "Sem permissão para alterar bloqueio (bloquear_usuarios = true)"
+                                    : u.disabled
+                                    ? "Desbloquear acesso do usuário"
+                                    : "Bloquear acesso do usuário"
+                                }
+                                className={cn(
+                                  "h-8 px-3 text-xs",
+                                  !podeBloquear &&
+                                    "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+                                )}
+                              >
+                                {isProcessing ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : u.disabled ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Desbloquear
+                                  </>
+                                ) : (
+                                  <>
+                                    <Ban className="h-3.5 w-3.5" />
+                                    Bloquear
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* Sheet de Metade da Tela (lg:w-1/2) para Criação e Edição de Usuário */}
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent onClose={() => setSheetOpen(false)}>
+          <div className="space-y-6">
+            <SheetHeader>
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+                <Shield className="h-3.5 w-3.5" />
+                {sheetMode === "create"
+                  ? "Novo Cadastro"
+                  : "Configuração de Usuário"}
+              </div>
+              <SheetTitle>
+                {sheetMode === "create"
+                  ? "Cadastrar Novo Usuário"
+                  : `Editar Usuário: ${selectedUser?.nome || selectedUser?.email}`}
+              </SheetTitle>
+              <SheetDescription>
+                {sheetMode === "create"
+                  ? `Preencha os dados corporativos abaixo. A senha inicial será configurada como ${senhaPadrao}.`
+                  : "Altere os dados cadastrais, nível de permissão ou redefina a senha para o padrão institucional."}
+              </SheetDescription>
+            </SheetHeader>
+
+            <form
+              id="usuario-sheet-form"
+              onSubmit={handleSubmitSheet}
+              className="space-y-5 pt-2"
+            >
+              {/* Nome */}
+              <div className="space-y-2">
+                <Label htmlFor="sheet-nome">Nome completo</Label>
+                <div className="relative">
+                  <Users className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                  <Input
+                    id="sheet-nome"
+                    name="nome"
+                    type="text"
+                    placeholder="Ex.: Alexandre Jesus"
+                    required
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              {/* E-mail */}
+              <div className="space-y-2">
+                <Label htmlFor="sheet-email">E-mail corporativo</Label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                  <Input
+                    id="sheet-email"
+                    name="email"
+                    type="email"
+                    placeholder="usuario@odeen.com"
+                    spellCheck="false"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              {/* Cargo */}
+              <div className="space-y-2">
+                <Label htmlFor="sheet-cargo">Cargo</Label>
+                <div className="relative">
+                  <Briefcase className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                  <Input
+                    id="sheet-cargo"
+                    name="cargo"
+                    type="text"
+                    placeholder="Ex.: Analista de Investigação, Coordenador..."
+                    required
+                    value={cargo}
+                    onChange={(e) => setCargo(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              {/* Nível de Permissão */}
+              <div className="space-y-2.5">
+                <Label>Nível de Permissão</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {ROLE_OPTIONS.map((opt) => {
+                    const active = role === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setRole(opt.value)}
+                        className={cn(
+                          "flex flex-col items-start rounded-xl border p-3.5 text-left transition-all cursor-pointer",
+                          active
+                            ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 shadow-sm"
+                            : "border-zinc-200 bg-zinc-50/70 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between mb-1">
+                          <span className="text-xs font-bold uppercase tracking-wider">
+                            {opt.label}
+                          </span>
+                          <Shield className="h-4 w-4 opacity-80" />
+                        </div>
+                        <span
+                          className={cn(
+                            "text-[11px] leading-snug",
+                            active
+                              ? "text-zinc-300 dark:text-zinc-700"
+                              : "text-zinc-500 dark:text-zinc-400"
+                          )}
+                        >
+                          {opt.description}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Cliente Vinculado */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="sheet-cliente" className="flex items-center gap-2">
+                    <Building className="h-4 w-4 text-zinc-500" />
+                    Cliente Vinculado
+                  </Label>
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Deixe como Interno se não pertencer a um cliente
+                  </span>
+                </div>
+
+                <SearchableSelect
+                  id="sheet-cliente"
+                  value={clienteId}
+                  onValueChange={(val) => setClienteId(val || "")}
+                  options={opcoesClientes}
+                  placeholder="Selecione um cliente vinculado..."
+                  searchPlaceholder="Buscar cliente por nome..."
+                  emptyMessage="Nenhum cliente encontrado com este nome."
+                  clearOptionLabel="Interno (Sem vínculo a cliente)"
+                  clearOptionValue=""
+                  allowClear
+                  icon={Building}
+                />
+
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {clienteId ? (
+                    (() => {
+                      const c = clientes.find((item) => item.id === clienteId);
+                      return (
+                        <div className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full inline-block shrink-0 ring-1 ring-white dark:ring-zinc-900"
+                            style={{ backgroundColor: c?.corSistema || "#3b82f6" }}
+                          />
+                          <span>
+                            Vínculo definido: <strong>{c?.nome || "Cliente selecionado"}</strong>
+                          </span>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <span>Colaborador interno da organização (sem vínculo exclusivo a cliente).</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Seção de Senha Padrão (Criação vs Edição/Reset) */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      <KeyRound className="h-4 w-4 text-zinc-500" />
+                      Senha Padrão do Sistema
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {sheetMode === "create" ? (
+                        <>
+                          O usuário receberá como senha padrão:{" "}
+                          <code className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono font-semibold text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+                            {senhaPadrao}
+                          </code>
+                        </>
+                      ) : (
+                        <>
+                          Redefine a senha de acesso para o padrão:{" "}
+                          <code className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono font-semibold text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+                            {senhaPadrao}
+                          </code>
+                        </>
+                      )}
+                    </p>
+                  </div>
+
+                  {sheetMode === "edit" && selectedUser && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={resettingInSheet || !podeEditar}
+                      onClick={() => handleResetPassword(selectedUser)}
+                      title={
+                        !podeEditar
+                          ? "Sem permissão para redefinir senha (editar_usuario = true)"
+                          : "Redefinir senha de acesso para o padrão"
+                      }
+                      className={cn(
+                        "shrink-0",
+                        !podeEditar &&
+                          "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+                      )}
+                    >
+                      {resettingInSheet ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Resetando...
+                        </>
+                      ) : (
+                        <>
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Resetar Senha
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <SheetFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSheetOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="usuario-sheet-form"
+              disabled={
+                submitting ||
+                (sheetMode === "create" ? !podeCriar : !podeEditar)
+              }
+              title={
+                sheetMode === "create" && !podeCriar
+                  ? "Sem permissão: criar_usuario = true necessário"
+                  : sheetMode === "edit" && !podeEditar
+                  ? "Sem permissão: editar_usuario = true necessário"
+                  : undefined
+              }
+              className={cn(
+                (sheetMode === "create" ? !podeCriar : !podeEditar) &&
+                  "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+              )}
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Salvando...
+                </>
+              ) : sheetMode === "create" ? (
+                <>
+                  <UserPlus className="h-4 w-4" />
+                  Cadastrar Usuário
+                </>
+              ) : (
+                "Salvar Alterações"
+              )}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

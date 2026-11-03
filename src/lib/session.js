@@ -1,0 +1,36 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { adminAuth } from "@/lib/firebase";
+import { SESSION_COOKIE_NAME } from "@/lib/session-config";
+import { getUserProfile } from "@/lib/user-profile";
+
+// Valida o session cookie no servidor (assinatura, expiração e revogação).
+// Retorna null se não houver sessão válida.
+export async function getSession() {
+  if (!adminAuth) return null;
+
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  if (!sessionCookie) return null;
+
+  let decoded;
+  try {
+    decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+  } catch {
+    return null;
+  }
+
+  // Custom claim 'role' (adm | operador | cliente) vem do Auth;
+  // nome, cargo, avatarUrl e demais dados vêm do Firestore (db 'interno', coleção 'usuarios')
+  const profile = await getUserProfile(decoded.uid);
+
+  return {
+    uid: decoded.uid,
+    email: profile?.email || decoded.email,
+    role: decoded.role || "operador",
+    cargo: profile?.cargo || decoded.role || "Colaborador",
+    name: profile?.nome || decoded.name || decoded.email?.split("@")[0] || "Usuário",
+    avatarUrl: profile?.avatarUrl || "",
+    profile: profile?.extra || {},
+  };
+}

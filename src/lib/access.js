@@ -1,0 +1,132 @@
+import { createHash } from "node:crypto";
+import { adminAuth, adminDb } from "@/lib/firebase";
+import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
+
+const CACHE_TTL_MS = 30_000;
+const CACHE_MAX_ENTRIES = 500;
+const cache = new Map();
+
+// Regras href -> id derivadas do SIDEBAR_MENU (mais específicas primeiro)
+const ROUTE_RULES = SIDEBAR_MENU.flatMap((item) => [
+  { href: item.href, id: item.id },
+  ...(item.children || []).map((child) => ({ href: child.href, id: child.id })),
+]).sort((a, b) => b.href.length - a.href.length);
+
+// Retorna o id de permissão de rota exigido para o caminho (páginas e /api/*) ou null se livre
+export function getRequiredRoutePermission(pathname) {
+  if (typeof pathname !== "string") return null;
+  const path = pathname.startsWith("/api/") ? pathname.slice(4) : pathname;
+  const rule = ROUTE_RULES.find(
+    (r) => path === r.href || path.startsWith(`${r.href}/`)
+  );
+  return rule ? rule.id : null;
+}
+
+export function canAccessRoute(access, routeId) {
+  if (!routeId) return true;
+  if (!access) return false;
+  if (access.isAdmin) return true;
+  return access.rotas.has(routeId);
+}
+
+export function hasPermission(access, acao, { strict = false } = {}) {
+  if (!access || typeof acao !== "string" || !acao) return false;
+  if (!strict && access.isAdmin) return true;
+  return access.acoes[acao] === true;
+}
+
+// Ids de rotas liberadas para a UI (null = todas). Serve só para esconder menu; a barreira real é o servidor.
+export function getAllowedRouteIds(access) {
+  if (!access) return [];
+  if (access.isAdmin) return null;
+  return Array.from(access.rotas);
+}
+
+async function loadAccess(uid) {
+  const [authUser, userSnap] = await Promise.all([
+    adminAuth.getUser(uid),
+    adminDb.collection("usuarios").doc(uid).get(),
+  ]);
+
+  if (authUser.disabled) return null;
+
+  const role = authUser.customClaims?.role || "operador";
+  const userData = userSnap.exists ? userSnap.data() : {};
+
+  const rotas = new Set();
+  if (role !== "adm" && typeof userData.grupoAcessoId === "string" && userData.grupoAcessoId) {
+    const groupSnap = await adminDb
+      .collection("grupos_acesso")
+      .doc(userData.grupoAcessoId)
+      .get();
+
+    if (groupSnap.exists) {
+      const group = groupSnap.data();
+      const isMember = Array.isArray(group.membros) && group.membros.includes(uid);
+      if (isMember && Array.isArray(group.permissoes)) {
+        for (const id of group.permissoes) {
+          if (typeof id === "string" && id) rotas.add(id);
+        }
+      }
+    }
+  }
+
+  const acoes = {};
+  if (userData.permissoes && typeof userData.permissoes === "object" && !Array.isArray(userData.permissoes)) {
+    for (const [key, value] of Object.entries(userData.permissoes)) {
+      if (value === true) acoes[key] = true;
+    }
+  }
+
+  return { uid, role, isAdmin: role === "adm", rotas, acoes };
+}
+
+// Valida o session cookie (assinatura, expiração, revogação) e resolve o acesso efetivo.
+// Retorna { status: "ok", access } | { status: "invalid" } | { status: "error" }
+export async function resolveAccess(sessionCookie) {
+  if (!adminAuth || !adminDb || !sessionCookie) return { status: "invalid" };
+
+  const key = createHash("sha256").update(sessionCookie).digest("hex");
+  const now = Date.now();
+  const hit = cache.get(key);
+  if (hit && hit.expiresAt > now) return { status: "ok", access: hit.access };
+  if (hit) cache.delete(key);
+
+  let decoded;
+  try {
+    decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+  } catch {
+    return { status: "invalid" };
+  }
+
+  try {
+    const access = await loadAccess(decoded.uid);
+    if (!access) return { status: "invalid" };
+
+    if (cache.size >= CACHE_MAX_ENTRIES) {
+      for (const [k, v] of cache) {
+        if (v.expiresAt <= now) cache.delete(k);
+      }
+      if (cache.size >= CACHE_MAX_ENTRIES) cache.clear();
+    }
+    cache.set(key, { access, expiresAt: now + CACHE_TTL_MS });
+
+    return { status: "ok", access };
+  } catch (error) {
+    console.error("[ACCESS] Falha ao resolver acesso:", error?.code || error?.message);
+    return { status: "error" };
+  }
+}
+
+export function invalidateAccessCache(uid) {
+  if (!uid) {
+    cache.clear();
+    return;
+  }
+  for (const [key, value] of cache.entries()) {
+    if (value?.access?.uid === uid) {
+      cache.delete(key);
+    }
+  }
+}
+

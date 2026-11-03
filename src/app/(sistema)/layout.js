@@ -1,0 +1,44 @@
+import React, { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { Sidebar } from "@/components/layout/sidebar";
+import { ChangelogListener } from "@/components/changelog/changelog-listener";
+import { getSession } from "@/lib/session";
+import { getCurrentAccess } from "@/lib/authorize";
+import { getAllowedRouteIds } from "@/lib/access";
+
+// Valida a sessão no servidor a cada acesso; sem sessão válida volta para o login
+async function AuthenticatedShell({ children }) {
+  const session = await getSession();
+  if (!session) redirect("/");
+
+  // Rotas liberadas só controlam o que o menu exibe; o bloqueio real é feito no proxy e nas APIs
+  const access = await getCurrentAccess();
+  const allowedRoutes = getAllowedRouteIds(access);
+
+  const user = {
+    name: session.name,
+    role: session.cargo || session.role,
+    accessRole: session.role,
+    email: session.email,
+    avatarUrl: session.avatarUrl,
+  };
+
+  return (
+    <div
+      suppressHydrationWarning
+      className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
+    >
+      <Sidebar user={user} allowedRoutes={allowedRoutes} />
+      <main className="flex-1 overflow-y-auto">{children}</main>
+      <ChangelogListener userUid={session.uid} />
+    </div>
+  );
+}
+
+export default function SistemaLayout({ children }) {
+  return (
+    <Suspense fallback={null}>
+      <AuthenticatedShell>{children}</AuthenticatedShell>
+    </Suspense>
+  );
+}
