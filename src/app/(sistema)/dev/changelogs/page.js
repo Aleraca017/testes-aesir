@@ -585,7 +585,7 @@ export default function GerenciaChangelogsPage() {
       >
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
-            <span>Gerência</span>
+            <span>Desenvolvedor</span>
             <span>&bull;</span>
             <span>Versionamento</span>
           </div>

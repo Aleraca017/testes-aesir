@@ -12,6 +12,7 @@ import {
   ScrollText,
   Terminal,
   CalendarRange,
+  Coins,
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -57,6 +58,12 @@ export const SIDEBAR_MENU = [
         label: "Escalas",
         href: "/gerencia/escalas",
         icon: CalendarRange,
+      },
+      {
+        id: "gerencia-valores",
+        label: "Valores",
+        href: "/gerencia/valores",
+        icon: Coins,
       },
     ],
   },

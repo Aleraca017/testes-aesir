@@ -4,48 +4,6 @@ import { getSession } from "@/lib/session";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
-const PERMISSOES_SUGERIDAS = [
-  {
-    id: "criar_usuario",
-    descricao: "Criar e cadastrar novos colaboradores no sistema",
-    categoria: "Usuários",
-  },
-  {
-    id: "editar_usuario",
-    descricao: "Editar informações de perfil, cargo e dados de usuários",
-    categoria: "Usuários",
-  },
-  {
-    id: "bloquear_usuarios",
-    descricao: "Bloquear ou desbloquear o acesso de usuários ao sistema",
-    categoria: "Usuários",
-  },
-  {
-    id: "excluir_usuario",
-    descricao: "Excluir ou desativar contas de colaboradores e clientes",
-    categoria: "Usuários",
-  },
-  {
-    id: "gerenciar_permissoes",
-    descricao: "Alterar grupos de acesso e permissões individuais de usuários",
-    categoria: "Usuários",
-  },
-  {
-    id: "gerenciar_clientes",
-    descricao: "Criar, editar e excluir clientes do sistema",
-    categoria: "Clientes",
-  },
-  {
-    id: "gerenciar_changelogs",
-    descricao: "Criar, editar e excluir registros de changelogs e versionamento",
-    categoria: "Changelogs",
-  },
-  {
-    id: "gerenciar_escalas",
-    descricao: "Criar, editar, configurar e excluir escalas de trabalho",
-    categoria: "Escalas",
-  },
-];
 
 function normalizePermissaoId(input) {
   if (!input || typeof input !== "string") return "";
@@ -106,6 +64,7 @@ export async function GET(request) {
       "gerenciar_clientes",
       "gerenciar_changelogs",
       "gerenciar_escalas",
+      "gerenciar_valores",
     ];
     for (const reqId of idsGarantidos) {
       if (!permissoes.some((p) => p.id === reqId)) {

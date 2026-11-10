@@ -95,6 +95,28 @@ export async function GET() {
         categoria: data.categoria || "Geral",
       });
     });
+
+    if (!catalogoPermissoes.some((p) => p.id === "gerenciar_valores")) {
+      const novaPerm = {
+        id: "gerenciar_valores",
+        descricao: "Criar, editar e excluir tipos de acionamentos e valores no sistema",
+        categoria: "Valores",
+      };
+      await adminDb
+        .collection("permissoes_sistema")
+        .doc(novaPerm.id)
+        .set(
+          {
+            ...novaPerm,
+            criadoEm: Timestamp.now(),
+            atualizadoEm: Timestamp.now(),
+          },
+          { merge: true }
+        )
+        .catch(() => {});
+      catalogoPermissoes.push(novaPerm);
+    }
+
     catalogoPermissoes.sort((a, b) => {
       const catComp = a.categoria.localeCompare(b.categoria, "pt-BR");
       if (catComp !== 0) return catComp;
