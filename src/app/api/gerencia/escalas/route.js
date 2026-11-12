@@ -47,6 +47,81 @@ function sanitizeUsuarios(usuarios) {
   return Array.from(new Set(valid));
 }
 
+function usuarioPertenceDiretoria(userData, diretoriaId, diretoriaNome) {
+  if (!userData) return false;
+  if (diretoriaId && userData.diretoriaId === diretoriaId) return true;
+  const targetNome = (diretoriaNome || "").trim().toLowerCase();
+  if (!targetNome) return false;
+  const userDirNome = (userData.diretoriaNome || userData.diretoria || "")
+    .trim()
+    .toLowerCase();
+  return Boolean(userDirNome && userDirNome === targetNome);
+}
+
+async function salvarTrocaComUsuarios({
+  trocaComPorUsuario,
+  usuariosDaEscala,
+  diretoriaId,
+  diretoriaNome,
+  agora,
+}) {
+  if (
+    !trocaComPorUsuario ||
+    typeof trocaComPorUsuario !== "object" ||
+    Array.isArray(trocaComPorUsuario) ||
+    !Array.isArray(usuariosDaEscala) ||
+    usuariosDaEscala.length === 0
+  ) {
+    return;
+  }
+
+  const usuariosSet = new Set(usuariosDaEscala);
+  const usuariosSnap = await adminDb.collection("usuarios").get();
+  const usuariosDataMap = new Map();
+  usuariosSnap.forEach((doc) => {
+    usuariosDataMap.set(doc.id, doc.data() || {});
+  });
+
+  const batch = adminDb.batch();
+  let hasWrites = false;
+
+  for (const uid of usuariosDaEscala) {
+    if (!Object.prototype.hasOwnProperty.call(trocaComPorUsuario, uid)) continue;
+    if (!usuariosDataMap.has(uid)) continue;
+
+    const rawLista = trocaComPorUsuario[uid];
+    if (!Array.isArray(rawLista)) continue;
+
+    const novoTrocaCom = {};
+    for (const colegaUidRaw of rawLista) {
+      const colegaUid =
+        typeof colegaUidRaw === "string" ? colegaUidRaw.trim() : "";
+      if (!colegaUid || colegaUid === uid) continue;
+      if (usuariosSet.has(colegaUid)) continue;
+
+      const colegaData = usuariosDataMap.get(colegaUid);
+      if (!colegaData) continue;
+      if (!usuarioPertenceDiretoria(colegaData, diretoriaId, diretoriaNome)) {
+        continue;
+      }
+
+      novoTrocaCom[colegaUid] = true;
+    }
+
+    const userRef = adminDb.collection("usuarios").doc(uid);
+    batch.set(
+      userRef,
+      { trocaCom: novoTrocaCom, atualizadoEm: agora },
+      { mergeFields: ["trocaCom", "atualizadoEm"] }
+    );
+    hasWrites = true;
+  }
+
+  if (hasWrites) {
+    await batch.commit();
+  }
+}
+
 // GET /api/gerencia/escalas -> Lista escalas, diretorias e usuários disponíveis
 export async function GET() {
   try {
@@ -89,8 +164,15 @@ export async function GET() {
         email: data.email || "",
         cargo: data.cargo || "",
         diretoriaId: data.diretoriaId || "",
-        diretoria: data.diretoria || "",
+        diretoria: data.diretoriaNome || data.diretoria || "",
+        diretoriaNome: data.diretoriaNome || data.diretoria || "",
         tipo: data.tipo || "interno",
+        trocaCom:
+          data.trocaCom &&
+          typeof data.trocaCom === "object" &&
+          !Array.isArray(data.trocaCom)
+            ? data.trocaCom
+            : {},
       };
       usuarios.push(obj);
       usuariosMap.set(doc.id, obj);
@@ -234,6 +316,7 @@ export async function POST(request) {
       saida,
       usuarios,
       vinculos,
+      trocaComPorUsuario,
     } = body ?? {};
 
     if (typeof nome !== "string" || !nome.trim()) {
@@ -333,6 +416,16 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("escalas").add(docData);
 
+    if (normalizedTipo === "12x36") {
+      await salvarTrocaComUsuarios({
+        trocaComPorUsuario,
+        usuariosDaEscala: sanitizedUsuarios,
+        diretoriaId: diretoriaId.trim(),
+        diretoriaNome,
+        agora,
+      });
+    }
+
     await auditLog("escala_criada", {
       ip,
       criadoPorUid: auth.access.uid,
@@ -409,6 +502,7 @@ export async function PATCH(request) {
       saida,
       usuarios,
       vinculos,
+      trocaComPorUsuario,
     } = body ?? {};
 
     if (!id || typeof id !== "string") {
@@ -582,6 +676,19 @@ export async function PATCH(request) {
     };
 
     await docRef.update(updatePayload);
+
+    if (normalizedTipo === "12x36") {
+      await salvarTrocaComUsuarios({
+        trocaComPorUsuario,
+        usuariosDaEscala: novosUsuarios,
+        diretoriaId:
+          typeof diretoriaId === "string" && diretoriaId.trim()
+            ? diretoriaId.trim()
+            : existingData.diretoriaId || "",
+        diretoriaNome: diretoriaNome || "",
+        agora,
+      });
+    }
 
     await auditLog("escala_atualizada", {
       ip,

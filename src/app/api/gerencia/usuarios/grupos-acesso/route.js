@@ -117,6 +117,84 @@ export async function GET() {
       catalogoPermissoes.push(novaPerm);
     }
 
+    if (!catalogoPermissoes.some((p) => p.id === "gerenciar_dop")) {
+      const novaPermDop = {
+        id: "gerenciar_dop",
+        descricao: "Configurar postos da equipe DOP, clientes de plantão e tipos de atuações",
+        categoria: "DOP",
+      };
+      await adminDb
+        .collection("permissoes_sistema")
+        .doc(novaPermDop.id)
+        .set(
+          {
+            ...novaPermDop,
+            criadoEm: Timestamp.now(),
+            atualizadoEm: Timestamp.now(),
+          },
+          { merge: true }
+        )
+        .catch(() => {});
+      catalogoPermissoes.push(novaPermDop);
+    }
+
+    if (
+      !catalogoPermissoes.some((p) => p.id === "gerenciar_padrao_arquivamento")
+    ) {
+      const novaPermArq = {
+        id: "gerenciar_padrao_arquivamento",
+        descricao:
+          "Criar, aprovar e excluir padrões de arquivamento do plantão DOP",
+        categoria: "DOP",
+      };
+      await adminDb
+        .collection("permissoes_sistema")
+        .doc(novaPermArq.id)
+        .set(
+          {
+            ...novaPermArq,
+            criadoEm: Timestamp.now(),
+            atualizadoEm: Timestamp.now(),
+          },
+          { merge: true }
+        )
+        .catch(() => {});
+      catalogoPermissoes.push(novaPermArq);
+    }
+
+    const permissoesWfm = [
+      {
+        id: "solicitar_trocas_wfm",
+        descricao:
+          "Solicitar trocas de folga (12x36) e de home office (5x2) na página Minha Escala",
+        categoria: "Escalas",
+      },
+      {
+        id: "aprovar_trocas_wfm",
+        descricao:
+          "Aprovar ou recusar solicitações de troca de escala (WFM) como supervisor",
+        categoria: "Escalas",
+      },
+    ];
+
+    for (const permWfm of permissoesWfm) {
+      if (!catalogoPermissoes.some((p) => p.id === permWfm.id)) {
+        await adminDb
+          .collection("permissoes_sistema")
+          .doc(permWfm.id)
+          .set(
+            {
+              ...permWfm,
+              criadoEm: Timestamp.now(),
+              atualizadoEm: Timestamp.now(),
+            },
+            { merge: true }
+          )
+          .catch(() => {});
+        catalogoPermissoes.push(permWfm);
+      }
+    }
+
     catalogoPermissoes.sort((a, b) => {
       const catComp = a.categoria.localeCompare(b.categoria, "pt-BR");
       if (catComp !== 0) return catComp;

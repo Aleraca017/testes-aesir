@@ -26,11 +26,44 @@ export async function GET() {
       );
     }
 
-    const [listUsersResult, firestoreSnap, clientesSnap] = await Promise.all([
-      adminAuth.listUsers(200),
-      adminDb.collection("usuarios").get(),
-      adminDb.collection("clientes").get(),
-    ]);
+    const [listUsersResult, firestoreSnap, clientesSnap, uensSnap, diretoriasSnap] =
+      await Promise.all([
+        adminAuth.listUsers(200),
+        adminDb.collection("usuarios").get(),
+        adminDb.collection("clientes").get(),
+        adminDb.collection("uens").get(),
+        adminDb.collection("diretorias").get(),
+      ]);
+
+    const diretoriasMap = new Map();
+    const diretorias = [];
+    diretoriasSnap.forEach((doc) => {
+      const data = doc.data();
+      const item = {
+        id: doc.id,
+        nome: data.nome || "Diretoria sem nome",
+      };
+      diretorias.push(item);
+      diretoriasMap.set(doc.id, item);
+    });
+    diretorias.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+    const uensMap = new Map();
+    const uens = [];
+    uensSnap.forEach((doc) => {
+      const data = doc.data();
+      const rawDirId = data.diretoriaId || data.diretoriaID || "";
+      const dirObj = rawDirId ? diretoriasMap.get(rawDirId) : null;
+      const item = {
+        id: doc.id,
+        nome: data.nome || "UEN sem nome",
+        diretoriaId: rawDirId || null,
+        diretoriaNome: dirObj ? dirObj.nome : null,
+      };
+      uens.push(item);
+      uensMap.set(doc.id, item);
+    });
+    uens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
     const clientesMap = new Map();
     const clientes = [];
@@ -61,6 +94,17 @@ export async function GET() {
       const clienteId = fsData.clienteId || null;
       const clienteObj = clienteId ? clientesMap.get(clienteId) : null;
 
+      const uenId = fsData.uenId || null;
+      const uenObj = uenId ? uensMap.get(uenId) : null;
+      const uenNome = fsData.uenNome || (uenObj ? uenObj.nome : null);
+
+      const diretoriaId =
+        fsData.diretoriaId || (uenObj ? uenObj.diretoriaId : null) || null;
+      const dirObj = diretoriaId ? diretoriasMap.get(diretoriaId) : null;
+      const diretoriaNome =
+        fsData.diretoriaNome ||
+        (dirObj ? dirObj.nome : uenObj ? uenObj.diretoriaNome : null);
+
       return {
         uid: authUser.uid,
         nome: fsData.nome || authUser.displayName || "",
@@ -70,6 +114,10 @@ export async function GET() {
         clienteId: clienteId,
         clienteNome: clienteObj ? clienteObj.nome : null,
         clienteCor: clienteObj ? clienteObj.corSistema : null,
+        uenId,
+        uenNome,
+        diretoriaId,
+        diretoriaNome,
         avatarUrl: fsData.avatarUrl || authUser.photoURL || "",
         disabled: Boolean(authUser.disabled),
         criadoEm: criadoEmDate,
@@ -86,6 +134,8 @@ export async function GET() {
     return NextResponse.json({
       usuarios,
       clientes,
+      uens,
+      diretorias,
       minhasPermissoes: auth.access?.acoes || {},
     });
   } catch (error) {
@@ -131,7 +181,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { nome, email, cargo, role, clienteId } = body ?? {};
+    const { nome, email, cargo, role, clienteId, uenId } = body ?? {};
 
     if (
       typeof nome !== "string" ||
@@ -161,6 +211,32 @@ export async function POST(request) {
         ? clienteId.trim()
         : null;
 
+    let resolvedUenId = null;
+    let resolvedUenNome = null;
+    let resolvedDiretoriaId = null;
+    let resolvedDiretoriaNome = null;
+
+    if (typeof uenId === "string" && uenId.trim()) {
+      const uenSnap = await adminDb.collection("uens").doc(uenId.trim()).get();
+      if (uenSnap.exists) {
+        const uenData = uenSnap.data() || {};
+        resolvedUenId = uenSnap.id;
+        resolvedUenNome = uenData.nome || null;
+
+        const rawDirId = uenData.diretoriaId || uenData.diretoriaID || "";
+        if (rawDirId) {
+          resolvedDiretoriaId = rawDirId;
+          const dirSnap = await adminDb
+            .collection("diretorias")
+            .doc(rawDirId)
+            .get();
+          if (dirSnap.exists) {
+            resolvedDiretoriaNome = dirSnap.data()?.nome || null;
+          }
+        }
+      }
+    }
+
     // 1. Cria o usuário no Firebase Authentication com a senha padrão 'Odeen@' + anoAtual
     const userRecord = await adminAuth.createUser({
       email: normalizedEmail,
@@ -180,6 +256,10 @@ export async function POST(request) {
       email: normalizedEmail,
       cargo: normalizedCargo,
       clienteId: normalizedClienteId,
+      uenId: resolvedUenId,
+      uenNome: resolvedUenNome,
+      diretoriaId: resolvedDiretoriaId,
+      diretoriaNome: resolvedDiretoriaNome,
       criadoEm: criadoEmTimestamp,
     };
 
@@ -193,6 +273,10 @@ export async function POST(request) {
       role: normalizedRole,
       cargo: normalizedCargo,
       clienteId: normalizedClienteId,
+      uenId: resolvedUenId,
+      uenNome: resolvedUenNome,
+      diretoriaId: resolvedDiretoriaId,
+      diretoriaNome: resolvedDiretoriaNome,
     });
 
     return NextResponse.json(
@@ -206,6 +290,10 @@ export async function POST(request) {
           cargo: normalizedCargo,
           role: normalizedRole,
           clienteId: normalizedClienteId,
+          uenId: resolvedUenId,
+          uenNome: resolvedUenNome,
+          diretoriaId: resolvedDiretoriaId,
+          diretoriaNome: resolvedDiretoriaNome,
           disabled: false,
           criadoEm: criadoEmTimestamp.toDate().toISOString(),
           sincronizadoFirestore: true,
@@ -282,6 +370,7 @@ export async function PATCH(request) {
       cargo,
       role,
       clienteId,
+      uenId,
       disabled,
       resetPassword,
     } = body ?? {};
@@ -300,6 +389,7 @@ export async function PATCH(request) {
       typeof cargo === "string" ||
       typeof role === "string" ||
       clienteId !== undefined ||
+      uenId !== undefined ||
       resetPassword === true;
 
     if (!isTogglingBlock && !isEditingUser) {
@@ -359,6 +449,56 @@ export async function PATCH(request) {
       await adminAuth.setCustomUserClaims(uid, { role });
     }
 
+    let uenFieldsUpdate = {};
+    if (uenId !== undefined) {
+      if (typeof uenId === "string" && uenId.trim()) {
+        const uenSnap = await adminDb
+          .collection("uens")
+          .doc(uenId.trim())
+          .get();
+        if (uenSnap.exists) {
+          const uenData = uenSnap.data() || {};
+          const resolvedUenId = uenSnap.id;
+          const resolvedUenNome = uenData.nome || null;
+          let resolvedDiretoriaId = null;
+          let resolvedDiretoriaNome = null;
+
+          const rawDirId = uenData.diretoriaId || uenData.diretoriaID || "";
+          if (rawDirId) {
+            resolvedDiretoriaId = rawDirId;
+            const dirSnap = await adminDb
+              .collection("diretorias")
+              .doc(rawDirId)
+              .get();
+            if (dirSnap.exists) {
+              resolvedDiretoriaNome = dirSnap.data()?.nome || null;
+            }
+          }
+
+          uenFieldsUpdate = {
+            uenId: resolvedUenId,
+            uenNome: resolvedUenNome,
+            diretoriaId: resolvedDiretoriaId,
+            diretoriaNome: resolvedDiretoriaNome,
+          };
+        } else {
+          uenFieldsUpdate = {
+            uenId: null,
+            uenNome: null,
+            diretoriaId: null,
+            diretoriaNome: null,
+          };
+        }
+      } else {
+        uenFieldsUpdate = {
+          uenId: null,
+          uenNome: null,
+          diretoriaId: null,
+          diretoriaNome: null,
+        };
+      }
+    }
+
     // Atualiza ou cria o documento correspondente no Firestore (db 'interno')
     const docRef = adminDb.collection("usuarios").doc(uid);
     const firestorePayload = {
@@ -377,6 +517,7 @@ export async function PATCH(request) {
                 : null,
           }
         : {}),
+      ...uenFieldsUpdate,
     };
 
     if (Object.keys(firestorePayload).length > 0) {
@@ -401,6 +542,7 @@ export async function PATCH(request) {
       disabled: typeof disabled === "boolean" ? disabled : undefined,
       role: role || undefined,
       clienteId: clienteId !== undefined ? clienteId : undefined,
+      ...(uenId !== undefined ? uenFieldsUpdate : {}),
     });
 
     return NextResponse.json({

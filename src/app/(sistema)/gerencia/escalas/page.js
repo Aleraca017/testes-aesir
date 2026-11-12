@@ -24,7 +24,9 @@ import {
   CalendarDays,
   History,
   CheckCircle2,
+  ArrowLeftRight,
 } from "lucide-react";
+import { extractTrocaComUids } from "@/lib/escalas-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -172,7 +174,9 @@ export default function GerenciaEscalasPage() {
   const [saida, setSaida] = useState("17:00");
   const [usuariosSelecionados, setUsuariosSelecionados] = useState([]); // array de UIDs
   const [usuariosVinculos, setUsuariosVinculos] = useState({}); // { [uid]: { dataInicioVinculo: string, dataFimVinculo: string } }
+  const [trocaComPorUsuario, setTrocaComPorUsuario] = useState({}); // { [uid]: string[] }
   const [buscaUsuarioForm, setBuscaUsuarioForm] = useState("");
+  const [buscaTrocaColega, setBuscaTrocaColega] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const podeGerenciarEscalas = Boolean(minhasPermissoes?.gerenciar_escalas);
@@ -280,7 +284,9 @@ export default function GerenciaEscalasPage() {
     setSaida("17:00");
     setUsuariosSelecionados([]);
     setUsuariosVinculos({});
+    setTrocaComPorUsuario({});
     setBuscaUsuarioForm("");
+    setBuscaTrocaColega("");
     setSheetOpen(true);
   };
 
@@ -326,6 +332,9 @@ export default function GerenciaEscalasPage() {
     }
 
     const uidsAtivos = Array.isArray(esc.usuarios) ? esc.usuarios : [];
+    const uidsAtivosSet = new Set(uidsAtivos);
+    const trocaInicial = {};
+
     uidsAtivos.forEach((uid) => {
       if (!vincMap[uid]) {
         vincMap[uid] = {
@@ -333,11 +342,17 @@ export default function GerenciaEscalasPage() {
           dataFimVinculo: "",
         };
       }
+      const uObj = usuariosDisponiveis.find((usr) => usr.uid === uid);
+      trocaInicial[uid] = extractTrocaComUids(uObj?.trocaCom, uid).filter(
+        (cid) => !uidsAtivosSet.has(cid)
+      );
     });
 
     setUsuariosSelecionados(uidsAtivos);
     setUsuariosVinculos(vincMap);
+    setTrocaComPorUsuario(trocaInicial);
     setBuscaUsuarioForm("");
+    setBuscaTrocaColega("");
     setSheetOpen(true);
   };
 
@@ -367,6 +382,9 @@ export default function GerenciaEscalasPage() {
       if (prev.includes(uid)) {
         return prev.filter((id) => id !== uid);
       }
+      const nextSelected = [...prev, uid];
+      const nextSelectedSet = new Set(nextSelected);
+
       setUsuariosVinculos((vMap) => ({
         ...vMap,
         [uid]: vMap[uid] || {
@@ -374,7 +392,54 @@ export default function GerenciaEscalasPage() {
           dataFimVinculo: "",
         },
       }));
-      return [...prev, uid];
+
+      setTrocaComPorUsuario((prevTroca) => {
+        const updated = {};
+        for (const [key, lista] of Object.entries(prevTroca)) {
+          updated[key] = (Array.isArray(lista) ? lista : []).filter(
+            (cid) => cid !== uid
+          );
+        }
+        if (!updated[uid]) {
+          const uObj = usuariosDisponiveis.find((usr) => usr.uid === uid);
+          updated[uid] = extractTrocaComUids(uObj?.trocaCom, uid).filter(
+            (cid) => !nextSelectedSet.has(cid)
+          );
+        }
+        return updated;
+      });
+
+      return nextSelected;
+    });
+  };
+
+  // Alternar colega permitido no trocaCom de um colaborador da escala 12x36
+  const handleToggleTrocaCom = (userUid, colegaUid) => {
+    if (!podeGerenciarEscalas) return;
+    setTrocaComPorUsuario((prev) => {
+      const atual = Array.isArray(prev[userUid]) ? prev[userUid] : [];
+      const existe = atual.includes(colegaUid);
+      return {
+        ...prev,
+        [userUid]: existe
+          ? atual.filter((id) => id !== colegaUid)
+          : [...atual, colegaUid],
+      };
+    });
+  };
+
+  const handleToggleTodosTrocaCom = (userUid, colegaUids, selecionar) => {
+    if (!podeGerenciarEscalas) return;
+    setTrocaComPorUsuario((prev) => {
+      const atual = new Set(Array.isArray(prev[userUid]) ? prev[userUid] : []);
+      for (const cid of colegaUids) {
+        if (selecionar) atual.add(cid);
+        else atual.delete(cid);
+      }
+      return {
+        ...prev,
+        [userUid]: Array.from(atual),
+      };
     });
   };
 
@@ -445,6 +510,7 @@ export default function GerenciaEscalasPage() {
       saida: saida.trim(),
       usuarios: usuariosSelecionados,
       vinculos: vinculosPayload,
+      ...(tipo === "12x36" ? { trocaComPorUsuario } : {}),
     };
 
     try {
@@ -601,6 +667,51 @@ export default function GerenciaEscalasPage() {
       );
     });
   }, [usuariosDisponiveis, buscaUsuarioForm]);
+
+  // Mapa de outras escalas ativas por UID (para exibir referência de escala de colegas)
+  const escalasPorUsuarioMap = useMemo(() => {
+    const map = new Map();
+    for (const esc of escalas) {
+      if (selectedEscala?.id && esc.id === selectedEscala.id) continue;
+      if (!Array.isArray(esc.usuarios)) continue;
+      for (const uid of esc.usuarios) {
+        if (!map.has(uid)) map.set(uid, []);
+        map.get(uid).push({ id: esc.id, nome: esc.nome, tipo: esc.tipo });
+      }
+    }
+    return map;
+  }, [escalas, selectedEscala]);
+
+  // Colegas elegíveis para troca de folga (mesma diretoria e fora da escala atual)
+  const colegasElegiveisTroca = useMemo(() => {
+    const dirSelecionada = diretorias.find((d) => d.id === diretoriaId);
+    const alvoDirNome = (dirSelecionada?.nome || "").trim().toLowerCase();
+    const selecionadosSet = new Set(usuariosSelecionados);
+
+    return usuariosDisponiveis.filter((u) => {
+      if (selecionadosSet.has(u.uid)) return false;
+
+      const uDirNome = (u.diretoriaNome || u.diretoria || "")
+        .trim()
+        .toLowerCase();
+      const mesmaDiretoria =
+        (diretoriaId && u.diretoriaId === diretoriaId) ||
+        (alvoDirNome && uDirNome === alvoDirNome);
+
+      return Boolean(mesmaDiretoria);
+    });
+  }, [usuariosDisponiveis, usuariosSelecionados, diretorias, diretoriaId]);
+
+  const colegasElegiveisTrocaFiltrados = useMemo(() => {
+    const termo = buscaTrocaColega.toLowerCase().trim();
+    if (!termo) return colegasElegiveisTroca;
+    return colegasElegiveisTroca.filter(
+      (u) =>
+        u.nome?.toLowerCase().includes(termo) ||
+        u.cargo?.toLowerCase().includes(termo) ||
+        u.email?.toLowerCase().includes(termo)
+    );
+  }, [colegasElegiveisTroca, buscaTrocaColega]);
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
@@ -1344,6 +1455,163 @@ export default function GerenciaEscalasPage() {
                         );
                       })}
                     </div>
+                  </div>
+                )}
+
+                {/* Configurar Troca de Folga (exclusivo 12x36) */}
+                {tipo === "12x36" && usuariosSelecionados.length > 0 && (
+                  <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <ArrowLeftRight className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                        Configurar Troca de Folga (trocaCom)
+                      </Label>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight">
+                        Exclusivo para escalas 12x36: selecione os colaboradores da mesma diretoria (de outras escalas) com quem cada membro poderá trocar folgas.
+                      </p>
+                    </div>
+
+                    {!diretoriaId ? (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                        Selecione uma diretoria acima para listar os colegas elegíveis para troca de folga.
+                      </div>
+                    ) : colegasElegiveisTroca.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-zinc-200 bg-white p-3 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+                        Nenhum colaborador da mesma diretoria encontrado fora desta escala para compor o mapa <code className="font-mono">trocaCom</code>.
+                      </div>
+                    ) : (
+                      <>
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                          <Input
+                            type="search"
+                            placeholder="Filtrar colegas elegíveis por nome ou cargo..."
+                            value={buscaTrocaColega}
+                            onChange={(e) => setBuscaTrocaColega(e.target.value)}
+                            className="pl-8 h-8 text-xs bg-white dark:bg-zinc-950"
+                          />
+                        </div>
+
+                        <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                          {usuariosSelecionados.map((uid) => {
+                            const u = usuariosDisponiveis.find(
+                              (usr) => usr.uid === uid
+                            );
+                            const selecionadosColegas = Array.isArray(
+                              trocaComPorUsuario[uid]
+                            )
+                              ? trocaComPorUsuario[uid]
+                              : [];
+                            const visiveisUids = colegasElegiveisTrocaFiltrados.map(
+                              (c) => c.uid
+                            );
+                            const todosVisiveisMarcados =
+                              visiveisUids.length > 0 &&
+                              visiveisUids.every((cid) =>
+                                selecionadosColegas.includes(cid)
+                              );
+
+                            return (
+                              <div
+                                key={uid}
+                                className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-950 shadow-2xs"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2 dark:border-zinc-800/80">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 truncate">
+                                      {u?.nome || "Colaborador"}
+                                    </p>
+                                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                      Pode trocar folga com{" "}
+                                      <strong>{selecionadosColegas.length}</strong>{" "}
+                                      colega(s)
+                                    </p>
+                                  </div>
+
+                                  {visiveisUids.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleToggleTodosTrocaCom(
+                                          uid,
+                                          visiveisUids,
+                                          !todosVisiveisMarcados
+                                        )
+                                      }
+                                      className="text-[11px] font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100 underline-offset-2 hover:underline cursor-pointer"
+                                    >
+                                      {todosVisiveisMarcados
+                                        ? "Desmarcar visíveis"
+                                        : "Selecionar visíveis"}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {colegasElegiveisTrocaFiltrados.length === 0 ? (
+                                  <p className="text-[11px] italic text-zinc-400 py-1">
+                                    Nenhum colega correspondente ao filtro.
+                                  </p>
+                                ) : (
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-1">
+                                    {colegasElegiveisTrocaFiltrados.map(
+                                      (colega) => {
+                                        const marcado =
+                                          selecionadosColegas.includes(
+                                            colega.uid
+                                          );
+                                        const outrasEscalas =
+                                          escalasPorUsuarioMap.get(colega.uid) ||
+                                          [];
+
+                                        return (
+                                          <label
+                                            key={colega.uid}
+                                            className={cn(
+                                              "flex items-start gap-2 rounded-md border p-2 text-xs transition-colors cursor-pointer select-none",
+                                              marcado
+                                                ? "border-amber-500/40 bg-amber-500/10 dark:border-amber-500/35 dark:bg-amber-500/15"
+                                                : "border-zinc-200 bg-zinc-50/70 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900/40 dark:hover:bg-zinc-900"
+                                            )}
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={marcado}
+                                              onChange={() =>
+                                                handleToggleTrocaCom(
+                                                  uid,
+                                                  colega.uid
+                                                )
+                                              }
+                                              className="mt-0.5 h-3.5 w-3.5 rounded accent-amber-600 cursor-pointer shrink-0"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                              <p className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                                                {colega.nome}
+                                              </p>
+                                              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                                                {outrasEscalas.length > 0
+                                                  ? outrasEscalas
+                                                      .map(
+                                                        (e) =>
+                                                          `${e.nome} (${e.tipo})`
+                                                      )
+                                                      .join(", ")
+                                                  : colega.cargo ||
+                                                    "Mesma diretoria"}
+                                              </p>
+                                            </div>
+                                          </label>
+                                        );
+                                      }
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

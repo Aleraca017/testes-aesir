@@ -12,6 +12,8 @@ import {
   ScrollText,
   Terminal,
   CalendarRange,
+  CalendarDays,
+  ArrowLeftRight,
   Coins,
 } from "lucide-react";
 
@@ -64,6 +66,39 @@ export const SIDEBAR_MENU = [
         label: "Valores",
         href: "/gerencia/valores",
         icon: Coins,
+      },
+      {
+        id: "gerencia-dop",
+        label: "DOP",
+        href: "/gerencia/dop",
+        icon: Radio,
+      },
+    ],
+  },
+  {
+    id: "escalas",
+    label: "Escalas",
+    href: "/escalas",
+    icon: CalendarRange,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "escalas-minha-escala",
+        label: "Minha Escala",
+        href: "/escalas/minha-escala",
+        icon: CalendarDays,
+      },
+      {
+        id: "escalas-aprovar-trocas",
+        label: "Aprovar Trocas",
+        href: "/escalas/aprovar-trocas",
+        icon: ArrowLeftRight,
       },
     ],
   },

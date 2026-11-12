@@ -12,6 +12,8 @@ import {
   Mail,
   Briefcase,
   Building,
+  Building2,
+  GitBranch,
   Search,
   RefreshCw,
   Loader2,
@@ -67,6 +69,8 @@ export default function GerenciaUsuariosPage() {
 
   const [usuarios, setUsuarios] = useState([]);
   const [clientes, setClientes] = useState([]);
+  const [uens, setUens] = useState([]);
+  const [diretorias, setDiretorias] = useState([]);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -88,6 +92,7 @@ export default function GerenciaUsuariosPage() {
   const [cargo, setCargo] = useState("");
   const [role, setRole] = useState("operador");
   const [clienteId, setClienteId] = useState("");
+  const [uenId, setUenId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resettingInSheet, setResettingInSheet] = useState(false);
 
@@ -109,6 +114,8 @@ export default function GerenciaUsuariosPage() {
 
       setUsuarios(data.usuarios || []);
       setClientes(data.clientes || []);
+      setUens(data.uens || []);
+      setDiretorias(data.diretorias || []);
       if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
         setMinhasPermissoes(data.minhasPermissoes);
       }
@@ -148,6 +155,8 @@ export default function GerenciaUsuariosPage() {
 
           setUsuarios(data.usuarios || []);
           setClientes(data.clientes || []);
+          setUens(data.uens || []);
+          setDiretorias(data.diretorias || []);
           if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
             setMinhasPermissoes(data.minhasPermissoes);
           }
@@ -185,6 +194,7 @@ export default function GerenciaUsuariosPage() {
     setCargo("");
     setRole("operador");
     setClienteId("");
+    setUenId("");
     setSheetOpen(true);
   };
 
@@ -203,6 +213,7 @@ export default function GerenciaUsuariosPage() {
     setCargo(user.cargo || "");
     setRole(user.role || "operador");
     setClienteId(user.clienteId || "");
+    setUenId(user.uenId || "");
     setSheetOpen(true);
   };
 
@@ -226,6 +237,11 @@ export default function GerenciaUsuariosPage() {
 
     setSubmitting(true);
 
+    const uenObj = uens.find((u) => u.id === (uenId || null));
+    const dirObj = uenObj?.diretoriaId
+      ? diretorias.find((d) => d.id === uenObj.diretoriaId)
+      : null;
+
     try {
       if (sheetMode === "create") {
         const response = await fetch("/api/gerencia/usuarios", {
@@ -237,6 +253,7 @@ export default function GerenciaUsuariosPage() {
             cargo,
             role,
             clienteId: clienteId || null,
+            uenId: uenId || null,
           }),
         });
 
@@ -266,6 +283,13 @@ export default function GerenciaUsuariosPage() {
           clienteId: clienteId || null,
           clienteNome: clienteObj ? clienteObj.nome : null,
           clienteCor: clienteObj ? clienteObj.corSistema : null,
+          uenId: data.usuario.uenId ?? (uenObj ? uenObj.id : null),
+          uenNome: data.usuario.uenNome ?? (uenObj ? uenObj.nome : null),
+          diretoriaId:
+            data.usuario.diretoriaId ?? (uenObj ? uenObj.diretoriaId : null),
+          diretoriaNome:
+            data.usuario.diretoriaNome ??
+            (dirObj ? dirObj.nome : uenObj?.diretoriaNome || null),
         };
 
         setUsuarios((prev) => [novoUsuario, ...prev]);
@@ -281,6 +305,7 @@ export default function GerenciaUsuariosPage() {
             cargo,
             role,
             clienteId: clienteId || null,
+            uenId: uenId || null,
           }),
         });
 
@@ -317,6 +342,12 @@ export default function GerenciaUsuariosPage() {
                   clienteId: clienteId || null,
                   clienteNome: clienteObj ? clienteObj.nome : null,
                   clienteCor: clienteObj ? clienteObj.corSistema : null,
+                  uenId: uenObj ? uenObj.id : null,
+                  uenNome: uenObj ? uenObj.nome : null,
+                  diretoriaId: uenObj ? uenObj.diretoriaId : null,
+                  diretoriaNome: uenObj
+                    ? dirObj?.nome || uenObj.diretoriaNome || null
+                    : null,
                 }
               : u
           )
@@ -449,6 +480,29 @@ export default function GerenciaUsuariosPage() {
     }));
   }, [clientes]);
 
+  const opcoesUens = React.useMemo(() => {
+    return uens.map((u) => {
+      const dir = diretorias.find((d) => d.id === u.diretoriaId);
+      const dirNome = dir?.nome || u.diretoriaNome;
+      return {
+        value: u.id,
+        label: u.nome,
+        description: dirNome ? `Diretoria: ${dirNome}` : undefined,
+      };
+    });
+  }, [uens, diretorias]);
+
+  const uenSelecionadaInfo = React.useMemo(() => {
+    if (!uenId) return null;
+    const u = uens.find((item) => item.id === uenId);
+    if (!u) return null;
+    const dir = diretorias.find((d) => d.id === u.diretoriaId);
+    return {
+      ...u,
+      diretoriaNome: dir?.nome || u.diretoriaNome || null,
+    };
+  }, [uenId, uens, diretorias]);
+
   const usuariosFiltrados = usuarios.filter((u) => {
     const termo = searchQuery.toLowerCase().trim();
     if (!termo) return true;
@@ -456,7 +510,9 @@ export default function GerenciaUsuariosPage() {
       u.nome?.toLowerCase().includes(termo) ||
       u.email?.toLowerCase().includes(termo) ||
       u.cargo?.toLowerCase().includes(termo) ||
-      u.clienteNome?.toLowerCase().includes(termo)
+      u.clienteNome?.toLowerCase().includes(termo) ||
+      u.uenNome?.toLowerCase().includes(termo) ||
+      u.diretoriaNome?.toLowerCase().includes(termo)
     );
   });
 
@@ -537,7 +593,7 @@ export default function GerenciaUsuariosPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
                 <Input
                   type="search"
-                  placeholder="Buscar por nome, e-mail ou cargo..."
+                  placeholder="Buscar por nome, e-mail, cargo ou UEN..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 h-9 text-xs"
@@ -576,6 +632,7 @@ export default function GerenciaUsuariosPage() {
                       <TableHead>Nome</TableHead>
                       <TableHead>E-mail</TableHead>
                       <TableHead>Cargo</TableHead>
+                      <TableHead>UEN / Diretoria</TableHead>
                       <TableHead>Cliente / Vínculo</TableHead>
                       <TableHead className="text-right">Ações</TableHead>
                     </TableRow>
@@ -615,6 +672,28 @@ export default function GerenciaUsuariosPage() {
                           {/* Coluna: Cargo */}
                           <TableCell className="text-zinc-700 dark:text-zinc-300">
                             {u.cargo || "—"}
+                          </TableCell>
+
+                          {/* Coluna: UEN / Diretoria */}
+                          <TableCell className="text-zinc-700 dark:text-zinc-300">
+                            {u.uenId || u.uenNome ? (
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                  <GitBranch className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                                  <span>{u.uenNome || "UEN definida"}</span>
+                                </div>
+                                {u.diretoriaNome && (
+                                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                                    <Building2 className="h-3 w-3 text-zinc-400 shrink-0" />
+                                    <span>{u.diretoriaNome}</span>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                                —
+                              </span>
+                            )}
                           </TableCell>
 
                           {/* Coluna: Cliente / Vínculo */}
@@ -784,6 +863,50 @@ export default function GerenciaUsuariosPage() {
                     onChange={(e) => setCargo(e.target.value)}
                     className="pl-9"
                   />
+                </div>
+              </div>
+
+              {/* UEN e Diretoria (Vinculada automaticamente à UEN) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="sheet-uen" className="flex items-center gap-2">
+                    <GitBranch className="h-4 w-4 text-zinc-500" />
+                    UEN (Unidade)
+                  </Label>
+                  <SearchableSelect
+                    id="sheet-uen"
+                    value={uenId}
+                    onValueChange={(val) => setUenId(val || "")}
+                    options={opcoesUens}
+                    placeholder="Selecione uma UEN..."
+                    searchPlaceholder="Buscar UEN por nome..."
+                    emptyMessage="Nenhuma UEN encontrada."
+                    clearOptionLabel="Nenhuma UEN vinculada"
+                    clearOptionValue=""
+                    allowClear
+                    icon={GitBranch}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-zinc-500" />
+                    Diretoria Vinculada
+                  </Label>
+                  <div className="flex h-10 w-full items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                    <Building2 className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                    {uenSelecionadaInfo?.diretoriaNome ? (
+                      <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                        {uenSelecionadaInfo.diretoriaNome}
+                      </span>
+                    ) : (
+                      <span className="truncate italic text-zinc-400 dark:text-zinc-500">
+                        {uenId
+                          ? "Sem diretoria vinculada"
+                          : "Preenchida conforme a UEN"}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
