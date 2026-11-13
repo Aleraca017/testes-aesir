@@ -67,6 +67,7 @@ import {
   resolverEscalaParaData,
   toDateKey,
 } from "@/lib/escalas-utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const DIAS_SEMANA_CABECALHO = [
   { key: "dom", label: "Dom", full: "Domingo" },
@@ -331,8 +332,8 @@ function resolverDiaCalendario(
   return resolved;
 }
 
-async function fetchMinhaEscala() {
-  const res = await fetch("/api/escalas/minha-escala", {
+async function fetchMinhaEscala(apiFetch) {
+  const res = await apiFetch("/api/escalas/minha-escala", {
     cache: "no-store",
   });
   const data = await res.json();
@@ -343,6 +344,7 @@ async function fetchMinhaEscala() {
 }
 
 export default function MinhaEscalaPage() {
+  const { apiFetch } = useApiAuth();
   const hoje = useMemo(() => new Date(), []);
   const hojeKey = useMemo(
     () => toDateKey(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()),
@@ -392,18 +394,18 @@ export default function MinhaEscalaPage() {
   const carregarMinhaEscala = useCallback(async () => {
     setRefreshing(true);
     try {
-      const data = await fetchMinhaEscala();
+      const data = await fetchMinhaEscala(apiFetch);
       aplicarDados(data);
     } catch (err) {
       toast.error(err?.message || "Erro de comunicação ao buscar sua escala.");
     } finally {
       setRefreshing(false);
     }
-  }, [aplicarDados]);
+  }, [aplicarDados, apiFetch]);
 
   useEffect(() => {
     let cancelado = false;
-    fetchMinhaEscala()
+    fetchMinhaEscala(apiFetch)
       .then((data) => {
         if (!cancelado) aplicarDados(data);
       })
@@ -421,7 +423,7 @@ export default function MinhaEscalaPage() {
     return () => {
       cancelado = true;
     };
-  }, [aplicarDados]);
+  }, [aplicarDados, apiFetch]);
 
   const escalaPrincipal = useMemo(() => {
     if (escalas.length === 0) return null;
@@ -741,7 +743,7 @@ export default function MinhaEscalaPage() {
 
     setSubmittingTroca(true);
     try {
-      const res = await fetch("/api/escalas/trocas", {
+      const res = await apiFetch("/api/escalas/trocas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -786,7 +788,7 @@ export default function MinhaEscalaPage() {
   const executarAcaoTroca = async (id, action, extraPayload = {}) => {
     setProcessingTrocaId(id);
     try {
-      const res = await fetch("/api/escalas/trocas", {
+      const res = await apiFetch("/api/escalas/trocas", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action, ...extraPayload }),

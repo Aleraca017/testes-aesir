@@ -36,8 +36,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 export default function GerenciaEquipesPage() {
+  const { apiFetch } = useApiAuth();
   const [diretorias, setDiretorias] = useState([]);
   const [uens, setUens] = useState([]);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
@@ -67,7 +69,7 @@ export default function GerenciaEquipesPage() {
 
   const carregarEquipes = useCallback(async () => {
     try {
-      const response = await fetch("/api/gerencia/equipes", {
+      const response = await apiFetch("/api/gerencia/equipes", {
         method: "GET",
         cache: "no-store",
       });
@@ -93,7 +95,7 @@ export default function GerenciaEquipesPage() {
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = () => {
     setLoadingList(true);
@@ -105,7 +107,7 @@ export default function GerenciaEquipesPage() {
 
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/equipes", {
+        const response = await apiFetch("/api/gerencia/equipes", {
           method: "GET",
           cache: "no-store",
         });
@@ -146,7 +148,7 @@ export default function GerenciaEquipesPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // 1. Abrir Sheet para Cadastrar Nova Diretoria (e já permitir vincular UENs iniciais)
   const handleOpenCreateDiretoria = () => {
@@ -247,7 +249,7 @@ export default function GerenciaEquipesPage() {
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/gerencia/equipes", {
+      const response = await apiFetch("/api/gerencia/equipes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -327,7 +329,7 @@ export default function GerenciaEquipesPage() {
           listaFinalUens.push(novasUensInput.trim());
         }
 
-        const response = await fetch("/api/gerencia/equipes", {
+        const response = await apiFetch("/api/gerencia/equipes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -374,7 +376,7 @@ export default function GerenciaEquipesPage() {
 
         setSheetOpen(false);
       } else if (sheetMode === "edit-diretoria" && selectedDiretoria) {
-        const response = await fetch("/api/gerencia/equipes", {
+        const response = await apiFetch("/api/gerencia/equipes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -412,7 +414,7 @@ export default function GerenciaEquipesPage() {
         });
         setSheetOpen(false);
       } else if (sheetMode === "create-uen") {
-        const response = await fetch("/api/gerencia/equipes", {
+        const response = await apiFetch("/api/gerencia/equipes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -449,7 +451,7 @@ export default function GerenciaEquipesPage() {
         });
         setSheetOpen(false);
       } else if (sheetMode === "edit-uen" && selectedUen) {
-        const response = await fetch("/api/gerencia/equipes", {
+        const response = await apiFetch("/api/gerencia/equipes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -519,7 +521,7 @@ export default function GerenciaEquipesPage() {
 
     setDeletingId(item.id);
     try {
-      const response = await fetch("/api/gerencia/equipes", {
+      const response = await apiFetch("/api/gerencia/equipes", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tipo, id: item.id }),

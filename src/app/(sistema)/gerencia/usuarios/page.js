@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const ROLE_OPTIONS = [
   {
@@ -64,6 +65,7 @@ const ROLE_OPTIONS = [
 ];
 
 export default function GerenciaUsuariosPage() {
+  const { apiFetch } = useApiAuth();
   const anoAtual = new Date().getFullYear();
   const senhaPadrao = `Odeen@${anoAtual}`;
 
@@ -98,7 +100,7 @@ export default function GerenciaUsuariosPage() {
 
   const carregarUsuarios = useCallback(async () => {
     try {
-      const response = await fetch("/api/gerencia/usuarios", {
+      const response = await apiFetch("/api/gerencia/usuarios", {
         method: "GET",
         cache: "no-store",
       });
@@ -126,7 +128,7 @@ export default function GerenciaUsuariosPage() {
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = () => {
     setLoadingList(true);
@@ -138,7 +140,7 @@ export default function GerenciaUsuariosPage() {
 
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/usuarios", {
+        const response = await apiFetch("/api/gerencia/usuarios", {
           method: "GET",
           cache: "no-store",
         });
@@ -177,7 +179,7 @@ export default function GerenciaUsuariosPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Abre a Sheet de metade de tela para cadastrar novo usuário
   const handleOpenCreateSheet = () => {
@@ -244,7 +246,7 @@ export default function GerenciaUsuariosPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/usuarios", {
+        const response = await apiFetch("/api/gerencia/usuarios", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -295,7 +297,7 @@ export default function GerenciaUsuariosPage() {
         setUsuarios((prev) => [novoUsuario, ...prev]);
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedUser) {
-        const response = await fetch("/api/gerencia/usuarios", {
+        const response = await apiFetch("/api/gerencia/usuarios", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -376,7 +378,7 @@ export default function GerenciaUsuariosPage() {
     setActionLoadingUid(user.uid);
 
     try {
-      const response = await fetch("/api/gerencia/usuarios", {
+      const response = await apiFetch("/api/gerencia/usuarios", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -436,7 +438,7 @@ export default function GerenciaUsuariosPage() {
 
     setResettingInSheet(true);
     try {
-      const response = await fetch("/api/gerencia/usuarios", {
+      const response = await apiFetch("/api/gerencia/usuarios", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

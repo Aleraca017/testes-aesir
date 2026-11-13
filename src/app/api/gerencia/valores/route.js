@@ -10,9 +10,9 @@ function parseNonNegativeNumber(val) {
 }
 
 // GET /api/gerencia/valores -> Lista todos os tipos de acionamento na coleção 'valores'
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-valores" });
+    const auth = await authorize({ rota: "gerencia-valores", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -86,6 +86,7 @@ export async function POST(request) {
       rota: "gerencia-valores",
       acao: "gerenciar_valores",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -193,6 +194,7 @@ export async function PATCH(request) {
       rota: "gerencia-valores",
       acao: "gerenciar_valores",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -305,6 +307,7 @@ export async function DELETE(request) {
       rota: "gerencia-valores",
       acao: "gerenciar_valores",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

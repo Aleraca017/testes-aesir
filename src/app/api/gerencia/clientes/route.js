@@ -51,9 +51,9 @@ function sanitizeTiposPermitidos(tiposPermitidos) {
 }
 
 // GET /api/gerencia/clientes -> Lista clientes e dados auxiliares (uens, diretorias, solicitacoes)
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-clientes" });
+    const auth = await authorize({ rota: "gerencia-clientes", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -180,6 +180,7 @@ export async function POST(request) {
       rota: "gerencia-clientes",
       acao: "gerenciar_clientes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -314,6 +315,7 @@ export async function PATCH(request) {
       rota: "gerencia-clientes",
       acao: "gerenciar_clientes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -427,6 +429,7 @@ export async function DELETE(request) {
       rota: "gerencia-clientes",
       acao: "gerenciar_clientes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

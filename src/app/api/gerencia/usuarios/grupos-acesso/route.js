@@ -46,8 +46,11 @@ function sanitizePermissoesMap(input) {
 
 // GET /api/gerencia/usuarios/grupos-acesso
 // Retorna grupos de acesso e dados auxiliares (diretorias e usuários) para montagem do formulário
-export async function GET() {
+export async function GET(request) {
   try {
+    const auth = await authorize({ rota: "gerencia-usuarios", request });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -55,9 +58,6 @@ export async function GET() {
         { status: 401 }
       );
     }
-
-    const auth = await authorize({ rota: "gerencia-usuarios" });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb || !adminAuth) {
       return NextResponse.json(
@@ -337,6 +337,14 @@ export async function POST(request) {
       );
     }
 
+    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -344,13 +352,6 @@ export async function POST(request) {
         { status: 401 }
       );
     }
-
-    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(
@@ -470,6 +471,14 @@ export async function PATCH(request) {
       );
     }
 
+    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -477,13 +486,6 @@ export async function PATCH(request) {
         { status: 401 }
       );
     }
-
-    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(
@@ -635,6 +637,14 @@ export async function DELETE(request) {
       );
     }
 
+    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -642,13 +652,6 @@ export async function DELETE(request) {
         { status: 401 }
       );
     }
-
-    // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(

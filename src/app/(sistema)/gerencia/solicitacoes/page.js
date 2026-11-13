@@ -45,6 +45,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const TIPOS_RESPOSTA = [
   {
@@ -74,6 +75,7 @@ const TIPOS_RESPOSTA = [
 ];
 
 export default function GerenciaSolicitacoesPage() {
+  const { apiFetch } = useApiAuth();
   const [solicitacoes, setSolicitacoes] = useState([]);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
@@ -102,7 +104,7 @@ export default function GerenciaSolicitacoesPage() {
 
   const carregarSolicitacoes = useCallback(async () => {
     try {
-      const response = await fetch("/api/gerencia/solicitacoes", {
+      const response = await apiFetch("/api/gerencia/solicitacoes", {
         method: "GET",
         cache: "no-store",
       });
@@ -127,7 +129,7 @@ export default function GerenciaSolicitacoesPage() {
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = () => {
     setLoadingList(true);
@@ -139,7 +141,7 @@ export default function GerenciaSolicitacoesPage() {
 
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/solicitacoes", {
+        const response = await apiFetch("/api/gerencia/solicitacoes", {
           method: "GET",
           cache: "no-store",
         });
@@ -179,7 +181,7 @@ export default function GerenciaSolicitacoesPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Abertura para Criação
   const handleOpenCreateSheet = () => {
@@ -336,7 +338,7 @@ export default function GerenciaSolicitacoesPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/solicitacoes", {
+        const response = await apiFetch("/api/gerencia/solicitacoes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -368,7 +370,7 @@ export default function GerenciaSolicitacoesPage() {
         );
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedSolicitacao) {
-        const response = await fetch("/api/gerencia/solicitacoes", {
+        const response = await apiFetch("/api/gerencia/solicitacoes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -436,7 +438,7 @@ export default function GerenciaSolicitacoesPage() {
 
     setDeletingId(item.id);
     try {
-      const response = await fetch("/api/gerencia/solicitacoes", {
+      const response = await apiFetch("/api/gerencia/solicitacoes", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),

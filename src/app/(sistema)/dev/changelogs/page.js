@@ -50,6 +50,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const TIPOS_CHANGELOG = [
   {
@@ -160,6 +161,7 @@ function formatarData(dataIso) {
 }
 
 export default function GerenciaChangelogsPage() {
+  const { apiFetch } = useApiAuth();
   const [changelogs, setChangelogs] = useState([]);
   const [gruposAcesso, setGruposAcesso] = useState([]);
   const [ultimaVersao, setUltimaVersao] = useState("1.0.0");
@@ -200,7 +202,7 @@ export default function GerenciaChangelogsPage() {
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
     try {
-      const response = await fetch("/api/dev/changelogs", {
+      const response = await apiFetch("/api/dev/changelogs", {
         method: "GET",
         cache: "no-store",
       });
@@ -225,7 +227,7 @@ export default function GerenciaChangelogsPage() {
     } finally {
       if (!silent) setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = useCallback(() => {
     setLoadingList(true);
@@ -236,7 +238,7 @@ export default function GerenciaChangelogsPage() {
     let isMounted = true;
     async function initialFetch() {
       try {
-        const response = await fetch("/api/dev/changelogs", {
+        const response = await apiFetch("/api/dev/changelogs", {
           method: "GET",
           cache: "no-store",
         });
@@ -272,7 +274,7 @@ export default function GerenciaChangelogsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Quando o tipo de incremento mudar na criação, recalcula a versão sugerida
   const handleSelectTipoIncremento = (novoTipo) => {
@@ -450,7 +452,7 @@ export default function GerenciaChangelogsPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/dev/changelogs", {
+        const response = await apiFetch("/api/dev/changelogs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -474,7 +476,7 @@ export default function GerenciaChangelogsPage() {
         setUltimaVersao(data.changelog.versao);
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedChangelog) {
-        const response = await fetch("/api/dev/changelogs", {
+        const response = await apiFetch("/api/dev/changelogs", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -521,7 +523,7 @@ export default function GerenciaChangelogsPage() {
 
     setDeletingId(ch.id);
     try {
-      const response = await fetch("/api/dev/changelogs", {
+      const response = await apiFetch("/api/dev/changelogs", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: ch.id }),

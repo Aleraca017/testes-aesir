@@ -1,15 +1,27 @@
 import React, { Suspense } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { ChangelogListener } from "@/components/changelog/changelog-listener";
+import { ApiAuthProvider } from "@/components/providers/api-auth-provider";
 import { getSession } from "@/lib/session";
 import { getCurrentAccess } from "@/lib/authorize";
 import { getAllowedRouteIds } from "@/lib/access";
+import { createApiAuthToken } from "@/lib/api-token";
+import { SESSION_COOKIE_NAME } from "@/lib/session-config";
 
 // Valida a sessão no servidor a cada acesso; sem sessão válida volta para o login
 async function AuthenticatedShell({ children }) {
   const session = await getSession();
   if (!session) redirect("/");
+
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const apiToken = createApiAuthToken({
+    uid: session.uid,
+    sessionCookie,
+  });
+  if (!apiToken) redirect("/");
 
   // Rotas liberadas só controlam o que o menu exibe; o bloqueio real é feito no proxy e nas APIs
   const access = await getCurrentAccess();
@@ -24,14 +36,16 @@ async function AuthenticatedShell({ children }) {
   };
 
   return (
-    <div
-      suppressHydrationWarning
-      className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
-    >
-      <Sidebar user={user} allowedRoutes={allowedRoutes} />
-      <main className="flex-1 overflow-y-auto">{children}</main>
-      <ChangelogListener userUid={session.uid} />
-    </div>
+    <ApiAuthProvider token={apiToken}>
+      <div
+        suppressHydrationWarning
+        className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
+      >
+        <Sidebar user={user} allowedRoutes={allowedRoutes} />
+        <main className="flex-1 overflow-y-auto">{children}</main>
+        <ChangelogListener userUid={session.uid} />
+      </div>
+    </ApiAuthProvider>
   );
 }
 

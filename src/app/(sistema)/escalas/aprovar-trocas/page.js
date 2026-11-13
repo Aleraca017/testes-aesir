@@ -39,6 +39,7 @@ import {
   formatDateBr,
   getTrocaStatusBadgeClass,
 } from "@/lib/escalas-utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const TABS = [
   { id: "aguardando supervisor", label: "Aguardando Supervisor" },
@@ -47,8 +48,8 @@ const TABS = [
   { id: "todas", label: "Todas" },
 ];
 
-async function fetchTrocasSupervisor() {
-  const res = await fetch("/api/escalas/aprovar-trocas", {
+async function fetchTrocasSupervisor(apiFetch) {
+  const res = await apiFetch("/api/escalas/aprovar-trocas", {
     cache: "no-store",
   });
   const data = await res.json();
@@ -59,6 +60,7 @@ async function fetchTrocasSupervisor() {
 }
 
 export default function AprovarTrocasPage() {
+  const { apiFetch } = useApiAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [trocas, setTrocas] = useState([]);
@@ -75,18 +77,18 @@ export default function AprovarTrocasPage() {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const data = await fetchTrocasSupervisor();
+      const data = await fetchTrocasSupervisor(apiFetch);
       aplicarDados(data);
     } catch (err) {
       toast.error(err?.message || "Erro ao atualizar solicitações de troca.");
     } finally {
       setRefreshing(false);
     }
-  }, [aplicarDados]);
+  }, [aplicarDados, apiFetch]);
 
   useEffect(() => {
     let cancelado = false;
-    fetchTrocasSupervisor()
+    fetchTrocasSupervisor(apiFetch)
       .then((data) => {
         if (!cancelado) aplicarDados(data);
       })
@@ -104,7 +106,7 @@ export default function AprovarTrocasPage() {
     return () => {
       cancelado = true;
     };
-  }, [aplicarDados]);
+  }, [aplicarDados, apiFetch]);
 
   const contadores = useMemo(() => {
     let aguardandoSupervisor = 0;
@@ -173,7 +175,7 @@ export default function AprovarTrocasPage() {
 
     setProcessingId(troca.id);
     try {
-      const res = await fetch("/api/escalas/aprovar-trocas", {
+      const res = await apiFetch("/api/escalas/aprovar-trocas", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: troca.id, action }),

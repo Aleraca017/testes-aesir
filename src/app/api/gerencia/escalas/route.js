@@ -123,9 +123,9 @@ async function salvarTrocaComUsuarios({
 }
 
 // GET /api/gerencia/escalas -> Lista escalas, diretorias e usuários disponíveis
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-escalas" });
+    const auth = await authorize({ rota: "gerencia-escalas", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -292,6 +292,7 @@ export async function POST(request) {
       rota: "gerencia-escalas",
       acao: "gerenciar_escalas",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -477,6 +478,7 @@ export async function PATCH(request) {
       rota: "gerencia-escalas",
       acao: "gerenciar_escalas",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -727,6 +729,7 @@ export async function DELETE(request) {
       rota: "gerencia-escalas",
       acao: "gerenciar_escalas",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

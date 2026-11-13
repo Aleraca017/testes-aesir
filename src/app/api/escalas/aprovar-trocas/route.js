@@ -10,9 +10,9 @@ import {
 } from "@/lib/trocas-wfm-server";
 
 // GET /api/escalas/aprovar-trocas -> Lista todas as trocas WFM para supervisores
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "escalas-aprovar-trocas" });
+    const auth = await authorize({ rota: "escalas-aprovar-trocas", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -65,6 +65,7 @@ export async function PATCH(request) {
     const auth = await authorize({
       rota: "escalas-aprovar-trocas",
       acao: "aprovar_trocas_wfm",
+      request,
     });
     if (!auth.ok) return auth.response;
 

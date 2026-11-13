@@ -4,9 +4,9 @@ import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 // GET /api/gerencia/equipes -> Lista diretorias e uens cadastradas
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-equipes" });
+    const auth = await authorize({ rota: "gerencia-equipes", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -82,7 +82,7 @@ export async function POST(request) {
       );
     }
 
-    const baseAuth = await authorize({ rota: "gerencia-equipes" });
+    const baseAuth = await authorize({ rota: "gerencia-equipes", request });
     if (!baseAuth.ok) return baseAuth.response;
 
     if (!adminDb) {
@@ -104,6 +104,7 @@ export async function POST(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_diretoria",
         strict: true,
+        request,
       });
       if (!authDir.ok) return authDir.response;
 
@@ -115,6 +116,7 @@ export async function POST(request) {
           rota: "gerencia-equipes",
           acao: "gerenciar_equipes",
           strict: true,
+          request,
         });
         if (!authUen.ok) return authUen.response;
       }
@@ -187,6 +189,7 @@ export async function POST(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_equipes",
         strict: true,
+        request,
       });
       if (!authUen.ok) return authUen.response;
 
@@ -284,7 +287,7 @@ export async function PATCH(request) {
       );
     }
 
-    const baseAuth = await authorize({ rota: "gerencia-equipes" });
+    const baseAuth = await authorize({ rota: "gerencia-equipes", request });
     if (!baseAuth.ok) return baseAuth.response;
 
     if (!adminDb) {
@@ -318,6 +321,7 @@ export async function PATCH(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_diretoria",
         strict: true,
+        request,
       });
       if (!authDir.ok) return authDir.response;
 
@@ -340,6 +344,7 @@ export async function PATCH(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_equipes",
         strict: true,
+        request,
       });
       if (!authUen.ok) return authUen.response;
 
@@ -389,7 +394,7 @@ export async function DELETE(request) {
       );
     }
 
-    const baseAuth = await authorize({ rota: "gerencia-equipes" });
+    const baseAuth = await authorize({ rota: "gerencia-equipes", request });
     if (!baseAuth.ok) return baseAuth.response;
 
     if (!adminDb) {
@@ -417,6 +422,7 @@ export async function DELETE(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_diretoria",
         strict: true,
+        request,
       });
       if (!authDir.ok) return authDir.response;
 
@@ -448,6 +454,7 @@ export async function DELETE(request) {
         rota: "gerencia-equipes",
         acao: "gerenciar_equipes",
         strict: true,
+        request,
       });
       if (!authUen.ok) return authUen.response;
 

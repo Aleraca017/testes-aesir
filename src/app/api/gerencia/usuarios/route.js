@@ -11,9 +11,9 @@ function getDefaultPassword() {
 }
 
 // GET /api/gerencia/usuarios -> Lista usuários do Auth mesclados com o Firestore (db 'interno')
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-usuarios" });
+    const auth = await authorize({ rota: "gerencia-usuarios", request });
     if (!auth.ok) return auth.response;
 
     if (!adminAuth || !adminDb) {
@@ -167,6 +167,7 @@ export async function POST(request) {
       rota: "gerencia-usuarios",
       acao: "criar_usuario",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -349,7 +350,7 @@ export async function PATCH(request) {
       );
     }
 
-    const baseAuth = await authorize({ rota: "gerencia-usuarios" });
+    const baseAuth = await authorize({ rota: "gerencia-usuarios", request });
     if (!baseAuth.ok) return baseAuth.response;
 
     if (!adminAuth || !adminDb) {
@@ -405,6 +406,7 @@ export async function PATCH(request) {
         rota: "gerencia-usuarios",
         acao: "bloquear_usuarios",
         strict: true,
+        request,
       });
       if (!blockAuth.ok) return blockAuth.response;
     }
@@ -415,6 +417,7 @@ export async function PATCH(request) {
         rota: "gerencia-usuarios",
         acao: "editar_usuario",
         strict: true,
+        request,
       });
       if (!editAuth.ok) return editAuth.response;
     }

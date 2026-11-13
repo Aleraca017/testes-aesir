@@ -19,6 +19,9 @@ function normalizePermissaoId(input) {
 // GET /api/gerencia/usuarios/grupos-acesso/catalogo-permissoes
 export async function GET(request) {
   try {
+    const auth = await authorize({ rota: "gerencia-usuarios", request });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -26,9 +29,6 @@ export async function GET(request) {
         { status: 401 }
       );
     }
-
-    const auth = await authorize({ rota: "gerencia-usuarios" });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(
@@ -122,6 +122,14 @@ export async function POST(request) {
       );
     }
 
+    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -129,13 +137,6 @@ export async function POST(request) {
         { status: 401 }
       );
     }
-
-    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(
@@ -279,6 +280,14 @@ export async function DELETE(request) {
       );
     }
 
+    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -286,13 +295,6 @@ export async function DELETE(request) {
         { status: 401 }
       );
     }
-
-    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(
@@ -358,6 +360,14 @@ export async function PATCH(request) {
       );
     }
 
+    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -365,13 +375,6 @@ export async function PATCH(request) {
         { status: 401 }
       );
     }
-
-    // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(

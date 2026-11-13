@@ -38,9 +38,9 @@ function sanitizePublicoAlvo(publicoAlvo) {
 }
 
 // GET /api/gerencia/changelogs -> Lista changelogs, grupos de acesso e última versão
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-changelogs" });
+    const auth = await authorize({ rota: "gerencia-changelogs", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -167,6 +167,7 @@ export async function POST(request) {
       rota: "gerencia-changelogs",
       acao: "gerenciar_changelogs",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -309,6 +310,7 @@ export async function PATCH(request) {
       rota: "gerencia-changelogs",
       acao: "gerenciar_changelogs",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -407,6 +409,7 @@ export async function DELETE(request) {
       rota: "gerencia-changelogs",
       acao: "gerenciar_changelogs",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

@@ -48,6 +48,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const TIPOS_GRUPO = [
   {
@@ -80,6 +81,7 @@ const TIPOS_INTERNOS = [
 ];
 
 export default function GruposAcessoPage() {
+  const { apiFetch } = useApiAuth();
   const [grupos, setGrupos] = useState([]);
   const [auxiliares, setAuxiliares] = useState({
     diretorias: [],
@@ -137,7 +139,7 @@ export default function GruposAcessoPage() {
   // Carrega os dados da API
   const carregarDados = useCallback(async () => {
     try {
-      const response = await fetch("/api/gerencia/usuarios/grupos-acesso", {
+      const response = await apiFetch("/api/gerencia/usuarios/grupos-acesso", {
         method: "GET",
         cache: "no-store",
       });
@@ -166,7 +168,7 @@ export default function GruposAcessoPage() {
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = () => {
     setLoadingList(true);
@@ -178,7 +180,7 @@ export default function GruposAcessoPage() {
 
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/usuarios/grupos-acesso", {
+        const response = await apiFetch("/api/gerencia/usuarios/grupos-acesso", {
           method: "GET",
           cache: "no-store",
         });
@@ -218,7 +220,7 @@ export default function GruposAcessoPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Lista de todos os IDs de permissões possíveis (rotas e subrotas)
   const todasPermissoesIds = useMemo(() => {
@@ -410,7 +412,7 @@ export default function GruposAcessoPage() {
       const url = "/api/gerencia/usuarios/grupos-acesso/catalogo-permissoes";
       const method = isCreate ? "POST" : "PATCH";
 
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -479,7 +481,7 @@ export default function GruposAcessoPage() {
 
     setDeletingPermId(perm.id);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/gerencia/usuarios/grupos-acesso/catalogo-permissoes?id=${encodeURIComponent(
           perm.id
         )}`,
@@ -516,7 +518,7 @@ export default function GruposAcessoPage() {
   const handleSeedDefaultPerms = async () => {
     setSeedingDefault(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         "/api/gerencia/usuarios/grupos-acesso/catalogo-permissoes",
         {
           method: "POST",
@@ -553,7 +555,7 @@ export default function GruposAcessoPage() {
 
     setSavingUserPerms(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         "/api/gerencia/usuarios/grupos-acesso/permissoes-usuario",
         {
           method: "PATCH",
@@ -739,7 +741,7 @@ export default function GruposAcessoPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/usuarios/grupos-acesso", {
+        const response = await apiFetch("/api/gerencia/usuarios/grupos-acesso", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -769,7 +771,7 @@ export default function GruposAcessoPage() {
         setGrupos((prev) => [novoGrupo, ...prev]);
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedGrupo) {
-        const response = await fetch("/api/gerencia/usuarios/grupos-acesso", {
+        const response = await apiFetch("/api/gerencia/usuarios/grupos-acesso", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -825,7 +827,7 @@ export default function GruposAcessoPage() {
 
     setDeletingId(grupo.id);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/gerencia/usuarios/grupos-acesso?id=${encodeURIComponent(grupo.id)}`,
         {
           method: "DELETE",

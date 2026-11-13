@@ -5,6 +5,7 @@ import {
   getRequiredRoutePermission,
   resolveAccess,
 } from "@/lib/access";
+import { extractBearerToken, verifyApiAuthToken } from "@/lib/api-token";
 
 
 function withSecurityHeaders(response) {
@@ -35,6 +36,20 @@ export async function proxy(request) {
       return withSecurityHeaders(NextResponse.redirect(new URL("/", request.url)));
     }
 
+    let apiTokenUid = null;
+    if (isApi) {
+      const token = extractBearerToken(request);
+      const tokenCheck = verifyApiAuthToken(token, sessionCookie);
+      if (!tokenCheck.ok) {
+        return denyApi(
+          401,
+          "UNAUTHORIZED",
+          "Token de autenticação ausente ou inválido."
+        );
+      }
+      apiTokenUid = tokenCheck.uid;
+    }
+
     const requiredRoute = getRequiredRoutePermission(pathname);
 
     if (requiredRoute) {
@@ -55,6 +70,14 @@ export async function proxy(request) {
         }
         return withSecurityHeaders(
           NextResponse.redirect(new URL("/home?acesso=indisponivel", request.url))
+        );
+      }
+
+      if (isApi && apiTokenUid && result.access.uid !== apiTokenUid) {
+        return denyApi(
+          401,
+          "UNAUTHORIZED",
+          "Token de autenticação incompatível com a sessão."
         );
       }
 

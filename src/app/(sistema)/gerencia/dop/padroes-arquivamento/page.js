@@ -41,6 +41,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 function formatDataHora(isoString) {
   if (!isoString) return "—";
@@ -60,6 +61,7 @@ function formatDataHora(isoString) {
 }
 
 export default function PadroesArquivamentoPage() {
+  const { apiFetch } = useApiAuth();
   const [padroes, setPadroes] = useState([]);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loading, setLoading] = useState(true);
@@ -82,7 +84,7 @@ export default function PadroesArquivamentoPage() {
   const carregarPadroes = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const response = await fetch("/api/gerencia/dop/padroes-arquivamento", {
+      const response = await apiFetch("/api/gerencia/dop/padroes-arquivamento", {
         method: "GET",
         cache: "no-store",
       });
@@ -108,7 +110,7 @@ export default function PadroesArquivamentoPage() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     carregarPadroes();
@@ -169,7 +171,7 @@ export default function PadroesArquivamentoPage() {
 
     setSubmitting(true);
     try {
-      const response = await fetch("/api/gerencia/dop/padroes-arquivamento", {
+      const response = await apiFetch("/api/gerencia/dop/padroes-arquivamento", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -221,7 +223,7 @@ export default function PadroesArquivamentoPage() {
     }
     setProcessingId(item.id);
     try {
-      const response = await fetch("/api/gerencia/dop/padroes-arquivamento", {
+      const response = await apiFetch("/api/gerencia/dop/padroes-arquivamento", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -271,7 +273,7 @@ export default function PadroesArquivamentoPage() {
     }
     setProcessingId(item.id);
     try {
-      const response = await fetch("/api/gerencia/dop/padroes-arquivamento", {
+      const response = await apiFetch("/api/gerencia/dop/padroes-arquivamento", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

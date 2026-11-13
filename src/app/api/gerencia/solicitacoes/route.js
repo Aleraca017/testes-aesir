@@ -33,9 +33,9 @@ function sanitizeTiposConclusao(tipos) {
 }
 
 // GET /api/gerencia/solicitacoes -> Lista todas as configurações de solicitações
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-solicitacoes" });
+    const auth = await authorize({ rota: "gerencia-solicitacoes", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb) {
@@ -104,6 +104,7 @@ export async function POST(request) {
       rota: "gerencia-solicitacoes",
       acao: "gerenciar_solicitacoes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -217,6 +218,7 @@ export async function PATCH(request) {
       rota: "gerencia-solicitacoes",
       acao: "gerenciar_solicitacoes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -315,6 +317,7 @@ export async function DELETE(request) {
       rota: "gerencia-solicitacoes",
       acao: "gerenciar_solicitacoes",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

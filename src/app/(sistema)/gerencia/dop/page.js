@@ -36,6 +36,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const POSTOS = [
   {
@@ -77,6 +78,7 @@ const POSTOS = [
 ];
 
 export default function GerenciaDopPage() {
+  const { apiFetch } = useApiAuth();
   const [loading, setLoading] = useState(true);
   const [plantaoAtual, setPlantaoAtual] = useState({
     alfa: null,
@@ -111,7 +113,7 @@ export default function GerenciaDopPage() {
   const carregarDadosDop = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
     try {
-      const response = await fetch("/api/gerencia/dop", {
+      const response = await apiFetch("/api/gerencia/dop", {
         method: "GET",
         cache: "no-store",
       });
@@ -148,7 +150,7 @@ export default function GerenciaDopPage() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     carregarDadosDop();
@@ -242,7 +244,7 @@ export default function GerenciaDopPage() {
     }
     setSavingPostos(true);
     try {
-      const response = await fetch("/api/gerencia/dop", {
+      const response = await apiFetch("/api/gerencia/dop", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -301,7 +303,7 @@ export default function GerenciaDopPage() {
     );
 
     try {
-      const response = await fetch("/api/gerencia/dop", {
+      const response = await apiFetch("/api/gerencia/dop", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -367,7 +369,7 @@ export default function GerenciaDopPage() {
 
     setAddingTipo(true);
     try {
-      const response = await fetch("/api/gerencia/dop", {
+      const response = await apiFetch("/api/gerencia/dop", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -414,7 +416,7 @@ export default function GerenciaDopPage() {
     }
     setRemovingTipo(tipoNome);
     try {
-      const response = await fetch("/api/gerencia/dop", {
+      const response = await apiFetch("/api/gerencia/dop", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

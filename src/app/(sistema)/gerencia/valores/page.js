@@ -39,6 +39,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 function formatMoeda(valor) {
   const num = Number(valor) || 0;
@@ -59,6 +60,7 @@ function formatNumero(valor) {
 }
 
 export default function GerenciaValoresPage() {
+  const { apiFetch } = useApiAuth();
   const [valores, setValores] = useState([]);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
@@ -84,7 +86,7 @@ export default function GerenciaValoresPage() {
   const carregarValores = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
     try {
-      const response = await fetch("/api/gerencia/valores", {
+      const response = await apiFetch("/api/gerencia/valores", {
         method: "GET",
         cache: "no-store",
       });
@@ -108,7 +110,7 @@ export default function GerenciaValoresPage() {
     } finally {
       if (!silent) setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = () => {
     setLoadingList(true);
@@ -120,7 +122,7 @@ export default function GerenciaValoresPage() {
 
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/valores", {
+        const response = await apiFetch("/api/gerencia/valores", {
           method: "GET",
           cache: "no-store",
         });
@@ -160,7 +162,7 @@ export default function GerenciaValoresPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Abertura para Criação
   const handleOpenCreateSheet = () => {
@@ -227,7 +229,7 @@ export default function GerenciaValoresPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/valores", {
+        const response = await apiFetch("/api/gerencia/valores", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -259,7 +261,7 @@ export default function GerenciaValoresPage() {
         );
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedValor) {
-        const response = await fetch("/api/gerencia/valores", {
+        const response = await apiFetch("/api/gerencia/valores", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -324,7 +326,7 @@ export default function GerenciaValoresPage() {
 
     setDeletingId(item.id);
     try {
-      const response = await fetch("/api/gerencia/valores", {
+      const response = await apiFetch("/api/gerencia/valores", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),

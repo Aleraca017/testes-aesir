@@ -10,9 +10,9 @@ import {
 } from "@/lib/trocas-wfm-server";
 
 // GET /api/escalas/minha-escala -> Retorna escalas, colegas de troca (trocaCom) e solicitações WFM do usuário
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "escalas-minha-escala" });
+    const auth = await authorize({ rota: "escalas-minha-escala", request });
     if (!auth.ok) return auth.response;
 
     const session = await getSession();

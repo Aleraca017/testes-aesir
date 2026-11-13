@@ -6,9 +6,9 @@ import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 // GET /api/gerencia/dop/padroes-arquivamento
 // Lista documentos da coleção 'arquivamento_opcoes' (db 'centrais') com ativo !== false
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-dop" });
+    const auth = await authorize({ rota: "gerencia-dop", request });
     if (!auth.ok) return auth.response;
 
     if (!centraisDb) {
@@ -92,6 +92,7 @@ export async function POST(request) {
       rota: "gerencia-dop",
       acao: "gerenciar_padrao_arquivamento",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -201,6 +202,7 @@ export async function PATCH(request) {
       rota: "gerencia-dop",
       acao: "gerenciar_padrao_arquivamento",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

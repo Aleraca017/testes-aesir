@@ -33,6 +33,14 @@ export async function PATCH(request) {
       );
     }
 
+    // Alterar permissões exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
+    const auth = await authorize({
+      rota: "gerencia-usuarios",
+      acao: "gerenciar_permissoes",
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
     const session = await getSession();
     if (!session) {
       return NextResponse.json(
@@ -40,13 +48,6 @@ export async function PATCH(request) {
         { status: 401 }
       );
     }
-
-    // Alterar permissões exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
-    const auth = await authorize({
-      rota: "gerencia-usuarios",
-      acao: "gerenciar_permissoes",
-    });
-    if (!auth.ok) return auth.response;
 
     if (!adminDb) {
       return NextResponse.json(

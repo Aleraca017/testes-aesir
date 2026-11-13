@@ -1,17 +1,13 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase";
-import { getSession } from "@/lib/session";
+import { requireApiSession } from "@/lib/authorize";
 
 // GET /api/changelogs/ativos -> Retorna os changelogs aplicáveis ao usuário logado
-export async function GET() {
+export async function GET(request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json(
-        { code: "UNAUTHORIZED", error: "Sessão inválida ou expirada." },
-        { status: 401 }
-      );
-    }
+    const sessionAuth = await requireApiSession(request);
+    if (!sessionAuth.ok) return sessionAuth.response;
+    const { session } = sessionAuth;
 
     if (!adminDb) {
       return NextResponse.json(

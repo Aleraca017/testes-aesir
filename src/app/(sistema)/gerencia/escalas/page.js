@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const DIAS_SEMANA = [
   { id: "seg", label: "Seg", full: "Segunda-feira" },
@@ -143,6 +144,7 @@ function isDataFutura(dateVal) {
 }
 
 export default function GerenciaEscalasPage() {
+  const { apiFetch } = useApiAuth();
   const [escalas, setEscalas] = useState([]);
   const [diretorias, setDiretorias] = useState([]);
   const [usuariosDisponiveis, setUsuariosDisponiveis] = useState([]);
@@ -184,7 +186,7 @@ export default function GerenciaEscalasPage() {
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
     try {
-      const response = await fetch("/api/gerencia/escalas", {
+      const response = await apiFetch("/api/gerencia/escalas", {
         method: "GET",
         cache: "no-store",
       });
@@ -208,7 +210,7 @@ export default function GerenciaEscalasPage() {
     } finally {
       if (!silent) setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = useCallback(() => {
     setLoadingList(true);
@@ -219,7 +221,7 @@ export default function GerenciaEscalasPage() {
     let isMounted = true;
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/escalas", {
+        const response = await apiFetch("/api/gerencia/escalas", {
           method: "GET",
           cache: "no-store",
         });
@@ -253,7 +255,7 @@ export default function GerenciaEscalasPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Selecionar Tipo de Escala (12x36 não contempla Home Office)
   const handleSelectTipo = (novoTipo) => {
@@ -515,7 +517,7 @@ export default function GerenciaEscalasPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/escalas", {
+        const response = await apiFetch("/api/gerencia/escalas", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -538,7 +540,7 @@ export default function GerenciaEscalasPage() {
         carregarDados({ silent: true });
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedEscala) {
-        const response = await fetch("/api/gerencia/escalas", {
+        const response = await apiFetch("/api/gerencia/escalas", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -585,7 +587,7 @@ export default function GerenciaEscalasPage() {
 
     setDeletingId(esc.id);
     try {
-      const response = await fetch("/api/gerencia/escalas", {
+      const response = await apiFetch("/api/gerencia/escalas", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: esc.id }),

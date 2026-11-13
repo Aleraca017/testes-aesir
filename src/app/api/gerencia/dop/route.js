@@ -26,9 +26,9 @@ function isDopString(val) {
 // 3. Configuração de postos (db 'centrais', coleção 'config_plantao_dop', doc 'cargos_equipe')
 // 4. Tipos de atuações (db 'centrais', coleção 'config_plantao_dop', doc 'tipo_atuacoes')
 // 5. Plantão atual (db 'centrais', coleção 'plantao_dop', doc 'atual' -> map 'postosAtivos')
-export async function GET() {
+export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-dop" });
+    const auth = await authorize({ rota: "gerencia-dop", request });
     if (!auth.ok) return auth.response;
 
     if (!adminDb || !centraisDb) {
@@ -285,6 +285,7 @@ export async function PATCH(request) {
       rota: "gerencia-dop",
       acao: "gerenciar_dop",
       strict: true,
+      request,
     });
     if (!auth.ok) return auth.response;
 

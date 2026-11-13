@@ -34,6 +34,7 @@ export async function POST(request) {
     const auth = await authorize({
       rota: "escalas-minha-escala",
       acao: "solicitar_trocas_wfm",
+      request,
     });
     if (!auth.ok) return auth.response;
 
@@ -319,7 +320,7 @@ export async function PATCH(request) {
       );
     }
 
-    const auth = await authorize({ rota: "escalas-minha-escala" });
+    const auth = await authorize({ rota: "escalas-minha-escala", request });
     if (!auth.ok) return auth.response;
 
     const session = await getSession();

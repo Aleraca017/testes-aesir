@@ -19,6 +19,7 @@ import {
   ScrollText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 import { cn } from "@/lib/utils";
 
 const TIPOS_CHANGELOG = {
@@ -109,6 +110,7 @@ function formatarData(dataIso) {
 }
 
 export function ChangelogListener({ userUid = "global" }) {
+  const { apiFetch } = useApiAuth();
   const pathname = usePathname();
   const prevPathnameRef = useRef(pathname);
 
@@ -149,7 +151,7 @@ export function ChangelogListener({ userUid = "global" }) {
   const registrarVisualizacaoNoServidor = useCallback(async (changelogId) => {
     if (!changelogId) return;
     try {
-      await fetch("/api/changelogs/visto", {
+      await apiFetch("/api/changelogs/visto", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ changelogId }),
@@ -157,12 +159,12 @@ export function ChangelogListener({ userUid = "global" }) {
     } catch (err) {
       console.error("[CHANGELOG_VISTO_SYNC]", err);
     }
-  }, []);
+  }, [apiFetch]);
 
   // Busca changelogs ativos da API
   const buscarChangelogs = useCallback(async () => {
     try {
-      const response = await fetch("/api/changelogs/ativos", {
+      const response = await apiFetch("/api/changelogs/ativos", {
         method: "GET",
         cache: "no-store",
       });
@@ -172,7 +174,7 @@ export function ChangelogListener({ userUid = "global" }) {
     } catch {
       return [];
     }
-  }, []);
+  }, [apiFetch]);
 
   // Avalia se há changelog a ser exibido para a rota atual
   const avaliarExibicao = useCallback(

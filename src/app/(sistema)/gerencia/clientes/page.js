@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const MODULOS_DEFINICAO = [
   {
@@ -95,6 +96,7 @@ const CORES_PRESET = [
 ];
 
 export default function GerenciaClientesPage() {
+  const { apiFetch } = useApiAuth();
   const [clientes, setClientes] = useState([]);
   const [auxiliares, setAuxiliares] = useState({
     uens: [],
@@ -132,7 +134,7 @@ export default function GerenciaClientesPage() {
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
     try {
-      const response = await fetch("/api/gerencia/clientes", {
+      const response = await apiFetch("/api/gerencia/clientes", {
         method: "GET",
         cache: "no-store",
       });
@@ -157,7 +159,7 @@ export default function GerenciaClientesPage() {
     } finally {
       if (!silent) setLoadingList(false);
     }
-  }, []);
+  }, [apiFetch]);
 
   const handleRefresh = useCallback(() => {
     setLoadingList(true);
@@ -168,7 +170,7 @@ export default function GerenciaClientesPage() {
     let isMounted = true;
     async function initialFetch() {
       try {
-        const response = await fetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/clientes", {
           method: "GET",
           cache: "no-store",
         });
@@ -203,7 +205,7 @@ export default function GerenciaClientesPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   // Abertura para Criação
   const handleOpenCreateSheet = () => {
@@ -389,7 +391,7 @@ export default function GerenciaClientesPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await fetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/clientes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -416,7 +418,7 @@ export default function GerenciaClientesPage() {
         );
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedCliente) {
-        const response = await fetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/clientes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -462,7 +464,7 @@ export default function GerenciaClientesPage() {
     }
     setDeletingId(cliente.id);
     try {
-      const response = await fetch("/api/gerencia/clientes", {
+      const response = await apiFetch("/api/gerencia/clientes", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: cliente.id }),
