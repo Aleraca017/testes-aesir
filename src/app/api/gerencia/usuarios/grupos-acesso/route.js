@@ -163,18 +163,7 @@ export async function GET(request) {
     }
 
     const permissoesWfm = [
-      {
-        id: "solicitar_trocas_wfm",
-        descricao:
-          "Solicitar trocas de folga (12x36) e de home office (5x2) na página Minha Escala",
-        categoria: "Escalas",
-      },
-      {
-        id: "aprovar_trocas_wfm",
-        descricao:
-          "Aprovar ou recusar solicitações de troca de escala (WFM) como supervisor",
-        categoria: "Escalas",
-      },
+     
     ];
 
     for (const permWfm of permissoesWfm) {

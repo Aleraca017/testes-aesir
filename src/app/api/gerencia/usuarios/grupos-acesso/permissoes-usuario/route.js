@@ -93,17 +93,7 @@ export async function PATCH(request) {
     // Só aceita ids existentes no catálogo (permissoes_sistema) ou IDs padrão do sistema
     const catalogSnap = await adminDb.collection("permissoes_sistema").get();
     const IDS_PADRAO = new Set([
-      "criar_usuario",
-      "editar_usuario",
-      "bloquear_usuarios",
-      "excluir_usuario",
-      "gerenciar_permissoes",
-      "gerenciar_diretoria",
-      "gerenciar_equipes",
-      "gerenciar_solicitacoes",
-      "gerenciar_clientes",
-      "gerenciar_changelogs",
-      "gerenciar_escalas",
+    
     ]);
     const idsValidos = new Set([
       ...catalogSnap.docs.map((d) => d.id),

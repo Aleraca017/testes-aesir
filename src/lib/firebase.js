@@ -1,6 +1,6 @@
 import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, FieldValue, GeoPoint } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 
 let app = getApps()[0] ?? null;
@@ -37,4 +37,4 @@ const adminDb = app ? getFirestore(app, databaseId) : null;
 const centraisDb = app ? getFirestore(app, "centrais") : null;
 const adminStorage = app ? getStorage(app) : null;
 
-export { app, adminAuth, adminDb, centraisDb, adminStorage, Timestamp, FieldValue };
+export { app, adminAuth, adminDb, centraisDb, adminStorage, Timestamp, FieldValue, GeoPoint };
