@@ -18,9 +18,39 @@ import {
   UserSearch,
   UserCheck,
   ClipboardCheck,
+  Ticket,
+  FilePlus2,
+  ClipboardList as ClipboardListIcon,
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
+  {
+    id: "tickets",
+    label: "Tickets",
+    href: "/tickets",
+    icon: Ticket,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "tickets-cliente-nova",
+        label: "Nova Solicitação",
+        href: "/tickets/cliente/nova",
+        icon: FilePlus2,
+      },
+      {
+        id: "tickets-interno-tratativas",
+        label: "Tratativas",
+        href: "/tickets/interno/tratativas",
+        icon: ClipboardListIcon,
+      },
+    ],
+  },
   {
     id: "gerencia",
     label: "Gerência",

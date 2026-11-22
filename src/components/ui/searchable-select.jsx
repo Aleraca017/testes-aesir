@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronsUpDown, Search, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -37,6 +37,8 @@ export function SearchableSelect({
   clearOptionValue = "",
   allowClear = false,
   disabled = false,
+  loading = false,
+  onOpenChange,
   icon: LeadingIcon,
   className,
   popoverClassName,
@@ -119,6 +121,7 @@ export function SearchableSelect({
     setOpen((prev) => {
       const next = !prev;
       if (next) setSearch("");
+      onOpenChange?.(next);
       return next;
     });
   };
@@ -265,7 +268,12 @@ export function SearchableSelect({
                 </button>
               )}
 
-              {filteredOptions.length === 0 ? (
+              {loading ? (
+                <div className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-500 dark:text-zinc-400">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Carregando opções...</span>
+                </div>
+              ) : filteredOptions.length === 0 ? (
                 <div className="py-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
                   {emptyMessage}
                 </div>

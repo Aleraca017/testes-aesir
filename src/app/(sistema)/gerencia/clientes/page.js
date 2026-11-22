@@ -27,6 +27,7 @@ import {
   Radar,
   Globe,
   Smile,
+  Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,8 @@ export default function GerenciaClientesPage() {
     diretorias: [],
     solicitacoes: [],
   });
+  const [loadingUens, setLoadingUens] = useState(false);
+  const [loadingSolicitacoes, setLoadingSolicitacoes] = useState(false);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -120,6 +123,7 @@ export default function GerenciaClientesPage() {
   const [corSistema, setCorSistema] = useState("#3b82f6");
   const [uenResponsavelId, setUenResponsavelId] = useState("");
   const [times, setTimes] = useState([]);
+  const [visibilidadeTimes, setVisibilidadeTimes] = useState({});
   const [novoTimeInput, setNovoTimeInput] = useState("");
   const [modulosContratados, setModulosContratados] = useState({
     monitoramentoWebRedesSociais: { ativo: false },
@@ -148,9 +152,6 @@ export default function GerenciaClientesPage() {
       }
 
       setClientes(data.clientes || []);
-      setAuxiliares(
-        data.auxiliares || { uens: [], diretorias: [], solicitacoes: [] }
-      );
       setMinhasPermissoes(data.minhasPermissoes || {});
     } catch {
       toast.error("Falha de conexão", {
@@ -186,9 +187,6 @@ export default function GerenciaClientesPage() {
         }
 
         setClientes(data.clientes || []);
-        setAuxiliares(
-          data.auxiliares || { uens: [], diretorias: [], solicitacoes: [] }
-        );
         setMinhasPermissoes(data.minhasPermissoes || {});
       } catch {
         if (isMounted) {
@@ -207,6 +205,67 @@ export default function GerenciaClientesPage() {
     };
   }, [apiFetch]);
 
+  // Busca UENs e Diretorias em tempo real apenas quando o usuário clica no select de UEN
+  const handleFetchUensOnOpen = useCallback(
+    async (isOpen) => {
+      if (!isOpen) return;
+      setLoadingUens(true);
+      try {
+        const response = await apiFetch("/api/gerencia/clientes?scope=uens", {
+          method: "GET",
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (response.ok) {
+          setAuxiliares((prev) => ({
+            ...prev,
+            uens: data.uens || [],
+            diretorias: data.diretorias || [],
+          }));
+        }
+      } catch {
+        toast.error("Erro ao carregar UENs", {
+          description: "Não foi possível buscar a lista atualizada de UENs.",
+        });
+      } finally {
+        setLoadingUens(false);
+      }
+    },
+    [apiFetch]
+  );
+
+  // Busca modelos de Solicitações em tempo real apenas quando o usuário clica no select para adicionar uma solicitação permitida
+  const handleFetchSolicitacoesOnOpen = useCallback(
+    async (isOpen) => {
+      if (!isOpen) return;
+      setLoadingSolicitacoes(true);
+      try {
+        const response = await apiFetch(
+          "/api/gerencia/clientes?scope=solicitacoes",
+          {
+            method: "GET",
+            cache: "no-store",
+          }
+        );
+        const data = await response.json();
+        if (response.ok) {
+          setAuxiliares((prev) => ({
+            ...prev,
+            solicitacoes: data.solicitacoes || [],
+          }));
+        }
+      } catch {
+        toast.error("Erro ao carregar solicitações", {
+          description:
+            "Não foi possível buscar os modelos de solicitação cadastrados.",
+        });
+      } finally {
+        setLoadingSolicitacoes(false);
+      }
+    },
+    [apiFetch]
+  );
+
   // Abertura para Criação
   const handleOpenCreateSheet = () => {
     if (!podeGerenciarClientes) {
@@ -220,8 +279,9 @@ export default function GerenciaClientesPage() {
     setSelectedCliente(null);
     setNome("");
     setCorSistema("#3b82f6");
-    setUenResponsavelId(auxiliares.uens[0]?.id || "");
+    setUenResponsavelId("");
     setTimes([]);
+    setVisibilidadeTimes({});
     setNovoTimeInput("");
     setModulosContratados({
       monitoramentoWebRedesSociais: { ativo: false },
@@ -247,8 +307,19 @@ export default function GerenciaClientesPage() {
     setSelectedCliente(cliente);
     setNome(cliente.nome || "");
     setCorSistema(cliente.corSistema || "#3b82f6");
-    setUenResponsavelId(cliente.uenResponsavelId || auxiliares.uens[0]?.id || "");
-    setTimes(Array.isArray(cliente.times) ? [...cliente.times] : []);
+    setUenResponsavelId(cliente.uenResponsavelId || "");
+    const clienteTimes = Array.isArray(cliente.times) ? [...cliente.times] : [];
+    setTimes(clienteTimes);
+    const initialVisibilidade = {};
+    for (const t of clienteTimes) {
+      const savedList = Array.isArray(cliente.visibilidadeTimes?.[t])
+        ? cliente.visibilidadeTimes[t].filter((v) => clienteTimes.includes(v))
+        : [t];
+      initialVisibilidade[t] = savedList.includes(t)
+        ? savedList
+        : [t, ...savedList];
+    }
+    setVisibilidadeTimes(initialVisibilidade);
     setNovoTimeInput("");
     setModulosContratados(
       cliente.modulosContratados || {
@@ -273,6 +344,10 @@ export default function GerenciaClientesPage() {
       return;
     }
     setTimes((prev) => [...prev, trimmed]);
+    setVisibilidadeTimes((prev) => ({
+      ...prev,
+      [trimmed]: [trimmed],
+    }));
     setNovoTimeInput("");
   };
 
@@ -280,6 +355,17 @@ export default function GerenciaClientesPage() {
   const handleRemoveTime = (timeToRemove) => {
     if (!podeGerenciarClientes) return;
     setTimes((prev) => prev.filter((t) => t !== timeToRemove));
+    // Remove o time do mapa de visibilidade entre times
+    setVisibilidadeTimes((prev) => {
+      const updated = {};
+      for (const [origem, lista] of Object.entries(prev)) {
+        if (origem === timeToRemove) continue;
+        updated[origem] = Array.isArray(lista)
+          ? lista.filter((t) => t !== timeToRemove)
+          : [origem];
+      }
+      return updated;
+    });
     // Limpa o time removido das configurações de solicitações permitidas
     setTiposPermitidos((prev) => {
       const updated = { ...prev };
@@ -295,6 +381,32 @@ export default function GerenciaClientesPage() {
     });
   };
 
+  // Alternar se o `timeOrigem` pode visualizar solicitações do `timeAlvo`
+  const handleToggleVisibilidadeTime = (timeOrigem, timeAlvo) => {
+    if (!podeGerenciarClientes) return;
+    // Um time sempre enxerga suas próprias solicitações
+    if (timeOrigem === timeAlvo) return;
+
+    setVisibilidadeTimes((prev) => {
+      const listaAtual = Array.isArray(prev[timeOrigem])
+        ? prev[timeOrigem]
+        : [timeOrigem];
+      const jaEnxerga = listaAtual.includes(timeAlvo);
+      const novaLista = jaEnxerga
+        ? listaAtual.filter((t) => t !== timeAlvo)
+        : [...listaAtual, timeAlvo];
+
+      if (!novaLista.includes(timeOrigem)) {
+        novaLista.unshift(timeOrigem);
+      }
+
+      return {
+        ...prev,
+        [timeOrigem]: novaLista,
+      };
+    });
+  };
+
   // Alternar Módulo Contratado
   const handleToggleModulo = (chave) => {
     if (!podeGerenciarClientes) return;
@@ -304,40 +416,67 @@ export default function GerenciaClientesPage() {
     }));
   };
 
-  // Alternar Permissão de Solicitação
-  const handleToggleSolicitacaoPermitida = (solic) => {
-    if (!podeGerenciarClientes) return;
-    setTiposPermitidos((prev) => {
-      const exists = Boolean(prev[solic.id]);
-      if (exists) {
-        const copy = { ...prev };
-        delete copy[solic.id];
-        return copy;
-      }
+  // Adicionar ou Remover Permissão de Solicitação
+  const handleAddSolicitacaoPermitida = (solicId) => {
+    if (!podeGerenciarClientes || !solicId) return;
+    const solic = auxiliares.solicitacoes.find((s) => s.id === solicId);
+    if (!solic) return;
 
-      // Adiciona com valores herdados da solicitação ou da UEN do cliente
+    setTiposPermitidos((prev) => {
+      if (prev[solic.id]) return prev;
+      const uenObj = auxiliares.uens.find((u) => u.id === uenResponsavelId);
+      const resolvedUenNome =
+        uenObj?.nome ||
+        (sheetMode === "edit" &&
+        selectedCliente?.uenResponsavelId === uenResponsavelId
+          ? selectedCliente?.uenResponsavelNome
+          : "") ||
+        "";
+
       return {
         ...prev,
         [solic.id]: {
+          nome: solic.nome || "Solicitação",
           sla: solic.slaPadrao ?? 24,
           valor: solic.valorPadrao ?? 0,
-          uenId: uenResponsavelId || auxiliares.uens[0]?.id || "",
+          uenId: uenResponsavelId || "",
+          uenNome: resolvedUenNome,
           times: [],
         },
       };
     });
   };
 
+  const handleRemoveSolicitacaoPermitida = (solicId) => {
+    if (!podeGerenciarClientes) return;
+    setTiposPermitidos((prev) => {
+      const copy = { ...prev };
+      delete copy[solicId];
+      return copy;
+    });
+  };
+
   // Atualizar campo em solicitação permitida
   const handleUpdateTipoPermitido = (solicId, field, value) => {
     if (!podeGerenciarClientes) return;
-    setTiposPermitidos((prev) => ({
-      ...prev,
-      [solicId]: {
-        ...prev[solicId],
-        [field]: value,
-      },
-    }));
+    setTiposPermitidos((prev) => {
+      const current = prev[solicId] || {};
+      const extra = {};
+      if (field === "uenId") {
+        const foundUen = auxiliares.uens.find((u) => u.id === value);
+        if (foundUen) {
+          extra.uenNome = foundUen.nome;
+        }
+      }
+      return {
+        ...prev,
+        [solicId]: {
+          ...current,
+          [field]: value,
+          ...extra,
+        },
+      };
+    });
   };
 
   // Alternar Time vinculado a uma solicitação permitida
@@ -380,11 +519,21 @@ export default function GerenciaClientesPage() {
       listaTimesFinal.push(pendingTime);
     }
 
+    const visibilidadeFinal = { ...visibilidadeTimes };
+    for (const t of listaTimesFinal) {
+      if (!Array.isArray(visibilidadeFinal[t])) {
+        visibilidadeFinal[t] = [t];
+      } else if (!visibilidadeFinal[t].includes(t)) {
+        visibilidadeFinal[t] = [t, ...visibilidadeFinal[t]];
+      }
+    }
+
     const payload = {
       nome,
       corSistema,
       uenResponsavelId,
       times: listaTimesFinal,
+      visibilidadeTimes: visibilidadeFinal,
       modulosContratados,
       tiposPermitidos,
     };
@@ -493,20 +642,79 @@ export default function GerenciaClientesPage() {
     }
   };
 
-  const uenSelecionadaInfo = auxiliares.uens.find(
-    (u) => u.id === uenResponsavelId
-  );
+  const uenSelecionadaInfo = React.useMemo(() => {
+    if (!uenResponsavelId) return null;
+    const found = auxiliares.uens.find((u) => u.id === uenResponsavelId);
+    if (found) return found;
+    if (
+      sheetMode === "edit" &&
+      selectedCliente?.uenResponsavelId === uenResponsavelId
+    ) {
+      return {
+        id: selectedCliente.uenResponsavelId,
+        nome: selectedCliente.uenResponsavelNome || "UEN vinculada",
+        diretoriaID: selectedCliente.diretoriaResponsavelId || "",
+        diretoriaNome: selectedCliente.diretoriaResponsavelNome || "",
+      };
+    }
+    return null;
+  }, [uenResponsavelId, auxiliares.uens, sheetMode, selectedCliente]);
 
   const opcoesUens = React.useMemo(() => {
-    return auxiliares.uens.map((u) => {
+    const base = auxiliares.uens.map((u) => {
       const dir = auxiliares.diretorias.find((d) => d.id === u.diretoriaID);
+      const dirNome = dir?.nome || u.diretoriaNome;
       return {
         value: u.id,
         label: u.nome,
-        description: dir ? `Diretoria: ${dir.nome}` : undefined,
+        description: dirNome ? `Diretoria: ${dirNome}` : undefined,
       };
     });
-  }, [auxiliares.uens, auxiliares.diretorias]);
+
+    if (
+      sheetMode === "edit" &&
+      selectedCliente?.uenResponsavelId &&
+      !base.some((opt) => opt.value === selectedCliente.uenResponsavelId)
+    ) {
+      base.unshift({
+        value: selectedCliente.uenResponsavelId,
+        label: selectedCliente.uenResponsavelNome || "UEN vinculada",
+        description: selectedCliente.diretoriaResponsavelNome
+          ? `Diretoria: ${selectedCliente.diretoriaResponsavelNome}`
+          : undefined,
+      });
+    }
+
+    for (const cfg of Object.values(tiposPermitidos)) {
+      if (
+        cfg?.uenId &&
+        !base.some((opt) => opt.value === cfg.uenId)
+      ) {
+        base.push({
+          value: cfg.uenId,
+          label: cfg.uenNome || "UEN vinculada",
+        });
+      }
+    }
+
+    return base;
+  }, [
+    auxiliares.uens,
+    auxiliares.diretorias,
+    sheetMode,
+    selectedCliente,
+    tiposPermitidos,
+  ]);
+
+  const opcoesSolicitacoesParaAdicionar = React.useMemo(() => {
+    return auxiliares.solicitacoes
+      .filter((s) => !tiposPermitidos[s.id])
+      .map((s) => ({
+        value: s.id,
+        label: s.nome,
+        description: `SLA padrão: ${s.slaPadrao ?? 24}h • Valor padrão: R$ ${s.valorPadrao ?? 0}`,
+      }));
+  }, [auxiliares.solicitacoes, tiposPermitidos]);
 
   const clientesFiltrados = clientes.filter((c) => {
     const termo = searchQuery.toLowerCase().trim();
@@ -858,13 +1066,20 @@ export default function GerenciaClientesPage() {
                 {/* UEN Responsável e Diretoria Responsável (automática) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="cliente-uen">UEN Responsável</Label>
+                    <Label htmlFor="cliente-uen" className="flex items-center gap-2">
+                      <span>UEN Responsável</span>
+                      {loadingUens && (
+                        <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />
+                      )}
+                    </Label>
                     <SearchableSelect
                       id="cliente-uen"
                       value={uenResponsavelId}
+                      onOpenChange={handleFetchUensOnOpen}
+                      loading={loadingUens}
                       onValueChange={(val) => setUenResponsavelId(val || "")}
                       options={opcoesUens}
-                      placeholder="Selecione a UEN responsável..."
+                      placeholder="Selecione uma UEN..."
                       searchPlaceholder="Buscar UEN..."
                       emptyMessage="Nenhuma UEN encontrada."
                       icon={Network}
@@ -971,6 +1186,100 @@ export default function GerenciaClientesPage() {
                     Nenhum time cadastrado ainda.
                   </p>
                 )}
+
+                {/* VISIBILIDADE DE SOLICITAÇÕES ENTRE TIMES (Exibido apenas quando há mais de 1 time) */}
+                {times.length > 1 && (
+                  <div className="mt-3 pt-3.5 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2.5">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        <Eye className="h-3.5 w-3.5 text-zinc-500" />
+                        <span>Visibilidade de Solicitações entre Times</span>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Configure quais times podem visualizar as solicitações abertas por outros times deste cliente. Cada time já visualiza as próprias solicitações por padrão.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      {times.map((timeOrigem) => {
+                        const listaVisiveis = Array.isArray(
+                          visibilidadeTimes[timeOrigem]
+                        )
+                          ? visibilidadeTimes[timeOrigem]
+                          : [timeOrigem];
+
+                        return (
+                          <div
+                            key={timeOrigem}
+                            className="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                <Users className="h-3.5 w-3.5 text-zinc-500" />
+                                <span>Integrantes do time: {timeOrigem}</span>
+                              </div>
+                              <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                                Vê solicitações de{" "}
+                                <strong>{listaVisiveis.length}</strong> time(s)
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] text-zinc-500 mr-1">
+                                Pode ver solicitações de:
+                              </span>
+                              {times.map((timeAlvo) => {
+                                const isSelf = timeOrigem === timeAlvo;
+                                const isSelected =
+                                  isSelf || listaVisiveis.includes(timeAlvo);
+
+                                return (
+                                  <button
+                                    key={timeAlvo}
+                                    type="button"
+                                    disabled={isSelf || !podeGerenciarClientes}
+                                    onClick={() =>
+                                      handleToggleVisibilidadeTime(
+                                        timeOrigem,
+                                        timeAlvo
+                                      )
+                                    }
+                                    title={
+                                      isSelf
+                                        ? "O time sempre visualiza as próprias solicitações"
+                                        : isSelected
+                                        ? `Clique para remover a visibilidade sobre ${timeAlvo}`
+                                        : `Clique para permitir que ${timeOrigem} veja solicitações de ${timeAlvo}`
+                                    }
+                                    className={cn(
+                                      "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-all",
+                                      isSelf
+                                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 cursor-default"
+                                        : !podeGerenciarClientes
+                                        ? "opacity-60 cursor-not-allowed"
+                                        : isSelected
+                                        ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 cursor-pointer shadow-2xs"
+                                        : "border-zinc-200 bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 cursor-pointer"
+                                    )}
+                                  >
+                                    <Eye className="h-3 w-3" />
+                                    <span>
+                                      {timeAlvo}
+                                      {isSelf ? " (Próprio)" : ""}
+                                    </span>
+                                    {isSelected && (
+                                      <Check className="h-3 w-3 ml-0.5" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* MÓDULOS CONTRATADOS */}
@@ -1058,66 +1367,80 @@ export default function GerenciaClientesPage() {
                     <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                       {Object.keys(tiposPermitidos).length}
                     </span>
+                    {loadingSolicitacoes && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+                    )}
                   </div>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Defina quais modelos de solicitação este cliente pode abrir, parametrizando SLA, valor, UEN e times autorizados.
+                    Clique no seletor abaixo para buscar e vincular solicitações permitidas a este cliente, parametrizando SLA, valor, UEN e times autorizados.
                   </p>
                 </div>
 
-                {auxiliares.solicitacoes.length === 0 ? (
+                {/* Select sob demanda para buscar solicitações apenas ao clicar */}
+                <div className="pt-1">
+                  <SearchableSelect
+                    value=""
+                    onOpenChange={handleFetchSolicitacoesOnOpen}
+                    loading={loadingSolicitacoes}
+                    onValueChange={(solicId) =>
+                      handleAddSolicitacaoPermitida(solicId)
+                    }
+                    options={opcoesSolicitacoesParaAdicionar}
+                    placeholder="Selecione uma solicitação para vincular..."
+                    searchPlaceholder="Buscar modelo de solicitação..."
+                    emptyMessage="Nenhuma solicitação disponível para adicionar."
+                    disabled={!podeGerenciarClientes}
+                    icon={Plus}
+                  />
+                </div>
+
+                {Object.keys(tiposPermitidos).length === 0 ? (
                   <p className="text-xs italic text-zinc-400 py-2">
-                    Nenhuma solicitação cadastrada no sistema. Cadastre modelos em Gerência &gt; Solicitações antes de parametrizar clientes.
+                    Nenhuma solicitação vinculada a este cliente ainda. Use o campo &ldquo;Selecione uma solicitação para vincular...&rdquo; acima para adicionar.
                   </p>
                 ) : (
                   <div className="space-y-3 pt-1">
-                    {auxiliares.solicitacoes.map((solic) => {
-                      const permitida = Boolean(tiposPermitidos[solic.id]);
-                      const config = tiposPermitidos[solic.id] || {};
+                    {Object.entries(tiposPermitidos).map(
+                      ([solicId, config]) => {
+                        const solicCatalogo = auxiliares.solicitacoes.find(
+                          (s) => s.id === solicId
+                        );
+                        const nomeSolic =
+                          solicCatalogo?.nome ||
+                          config?.nome ||
+                          `Solicitação (${solicId.slice(0, 6)})`;
 
-                      return (
-                        <div
-                          key={solic.id}
-                          className={cn(
-                            "rounded-xl border transition-all",
-                            permitida
-                              ? "border-zinc-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-950 shadow-xs"
-                              : "border-zinc-200 bg-zinc-50/50 p-3 dark:border-zinc-800/80 dark:bg-zinc-900/30"
-                          )}
-                        >
-                          {/* Topo do Card de Solicitação: Checkbox / Toggle */}
-                          <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2.5 font-semibold text-xs text-zinc-900 dark:text-zinc-100 cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                disabled={!podeGerenciarClientes}
-                                checked={permitida}
-                                onChange={() =>
-                                  handleToggleSolicitacaoPermitida(solic)
-                                }
-                                className={cn(
-                                  "h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100",
-                                  !podeGerenciarClientes
-                                    ? "cursor-not-allowed opacity-60"
-                                    : "cursor-pointer"
-                                )}
-                              />
-                              <span>{solic.nome}</span>
-                            </label>
+                        return (
+                          <div
+                            key={solicId}
+                            className="rounded-xl border border-zinc-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-950 shadow-xs transition-all"
+                          >
+                            {/* Topo do Card de Solicitação Vinculada */}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 font-semibold text-xs text-zinc-900 dark:text-zinc-100">
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>{nomeSolic}</span>
+                              </div>
 
-                            <span
-                              className={cn(
-                                "text-[11px] font-medium px-2 py-0.5 rounded-full border",
-                                permitida
-                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                  : "border-zinc-200 bg-zinc-100 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-800"
-                              )}
-                            >
-                              {permitida ? "Permitida" : "Desabilitada"}
-                            </span>
-                          </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                                  Permitida
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={!podeGerenciarClientes}
+                                  onClick={() =>
+                                    handleRemoveSolicitacaoPermitida(solicId)
+                                  }
+                                  title="Remover esta solicitação do cliente"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
 
-                          {/* Se permitida, exibe os campos de SLA, Valor, UEN e Times */}
-                          {permitida && (
+                            {/* Campos de SLA, Valor, UEN e Times */}
                             <div className="mt-3.5 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3 text-xs">
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 {/* SLA Customizado */}
@@ -1130,10 +1453,10 @@ export default function GerenciaClientesPage() {
                                     <Input
                                       type="number"
                                       min={0}
-                                      value={config.sla ?? 24}
+                                      value={config?.sla ?? 24}
                                       onChange={(e) =>
                                         handleUpdateTipoPermitido(
-                                          solic.id,
+                                          solicId,
                                           "sla",
                                           parseInt(e.target.value, 10) || 0
                                         )
@@ -1153,10 +1476,10 @@ export default function GerenciaClientesPage() {
                                     <Input
                                       type="number"
                                       min={0}
-                                      value={config.valor ?? 0}
+                                      value={config?.valor ?? 0}
                                       onChange={(e) =>
                                         handleUpdateTipoPermitido(
-                                          solic.id,
+                                          solicId,
                                           "valor",
                                           parseInt(e.target.value, 10) || 0
                                         )
@@ -1166,22 +1489,24 @@ export default function GerenciaClientesPage() {
                                   </div>
                                 </div>
 
-                                {/* UEN Selecionável */}
+                                {/* UEN Selecionável sob demanda */}
                                 <div className="space-y-1">
                                   <Label className="text-[11px] text-zinc-500">
                                     UEN Responsável
                                   </Label>
                                   <SearchableSelect
-                                    value={config.uenId || ""}
+                                    value={config?.uenId || ""}
+                                    onOpenChange={handleFetchUensOnOpen}
+                                    loading={loadingUens}
                                     onValueChange={(val) =>
                                       handleUpdateTipoPermitido(
-                                        solic.id,
+                                        solicId,
                                         "uenId",
                                         val || ""
                                       )
                                     }
                                     options={opcoesUens}
-                                    placeholder="Selecione a UEN..."
+                                    placeholder="Selecione uma UEN..."
                                     searchPlaceholder="Buscar UEN..."
                                     emptyMessage="Nenhuma UEN encontrada."
                                     className="h-8 text-xs px-2.5"
@@ -1202,7 +1527,7 @@ export default function GerenciaClientesPage() {
                                   <div className="flex flex-wrap gap-1.5">
                                     {times.map((timeNome) => {
                                       const isSelected =
-                                        Array.isArray(config.times) &&
+                                        Array.isArray(config?.times) &&
                                         config.times.includes(timeNome);
 
                                       return (
@@ -1212,7 +1537,7 @@ export default function GerenciaClientesPage() {
                                           disabled={!podeGerenciarClientes}
                                           onClick={() =>
                                             handleToggleTimeInTipoPermitido(
-                                              solic.id,
+                                              solicId,
                                               timeNome
                                             )
                                           }
@@ -1243,10 +1568,10 @@ export default function GerenciaClientesPage() {
                                 )}
                               </div>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                          </div>
+                        );
+                      }
+                    )}
                   </div>
                 )}
               </div>

@@ -1,0 +1,12 @@
+steps:
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - "run"
+      - "deploy"
+      - "aesir-2.0"
+      - "--source"
+      - "."
+      - "--region"
+      - "southamerica-east1"
+      - "--allow-unauthenticated"

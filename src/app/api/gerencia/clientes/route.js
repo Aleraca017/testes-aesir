@@ -18,6 +18,36 @@ function sanitizeTimes(times) {
     .filter((t) => t.length > 0);
 }
 
+function sanitizeVisibilidadeTimes(visibilidadeTimes, timesValidos) {
+  const result = {};
+  const validSet = new Set(Array.isArray(timesValidos) ? timesValidos : []);
+  if (validSet.size === 0) return result;
+
+  const rawMap =
+    visibilidadeTimes && typeof visibilidadeTimes === "object"
+      ? visibilidadeTimes
+      : {};
+
+  for (const timeOrigem of validSet) {
+    const listaRaw = Array.isArray(rawMap[timeOrigem])
+      ? rawMap[timeOrigem]
+      : [timeOrigem];
+    const filtrados = Array.from(
+      new Set(
+        listaRaw
+          .map((t) => (typeof t === "string" ? t.trim() : ""))
+          .filter((t) => validSet.has(t))
+      )
+    );
+    if (!filtrados.includes(timeOrigem)) {
+      filtrados.unshift(timeOrigem);
+    }
+    result[timeOrigem] = filtrados;
+  }
+
+  return result;
+}
+
 function sanitizeModulos(modulos) {
   const result = {};
   for (const mod of MODULOS_DISPONIVEIS) {
@@ -39,18 +69,27 @@ function sanitizeTiposPermitidos(tiposPermitidos) {
     const valor = parseInt(config.valor, 10);
 
     result[solicId] = {
+      ...(typeof config.nome === "string" && config.nome.trim()
+        ? { nome: config.nome.trim() }
+        : {}),
       sla: isNaN(sla) || sla < 0 ? 0 : sla,
       valor: isNaN(valor) || valor < 0 ? 0 : valor,
       uenId: typeof config.uenId === "string" ? config.uenId.trim() : "",
+      ...(typeof config.uenNome === "string" && config.uenNome.trim()
+        ? { uenNome: config.uenNome.trim() }
+        : {}),
       times: Array.isArray(config.times)
-        ? config.times.filter((t) => typeof t === "string" && t.trim()).map((t) => t.trim())
+        ? config.times
+            .filter((t) => typeof t === "string" && t.trim())
+            .map((t) => t.trim())
         : [],
     };
   }
   return result;
 }
 
-// GET /api/gerencia/clientes -> Lista clientes e dados auxiliares (uens, diretorias, solicitacoes)
+// GET /api/gerencia/clientes -> Lista apenas os clientes na abertura da página.
+// Dados de outras coleções (uens, diretorias, solicitacoes) são buscados sob demanda via ?scope=uens ou ?scope=solicitacoes
 export async function GET(request) {
   try {
     const auth = await authorize({ rota: "gerencia-clientes", request });
@@ -66,70 +105,84 @@ export async function GET(request) {
       );
     }
 
-    const [clientesSnap, uensSnap, diretoriasSnap, solicitacoesSnap] =
-      await Promise.all([
-        adminDb.collection("clientes").get(),
+    const { searchParams } = new URL(request.url);
+    const scope = searchParams.get("scope");
+
+    // Busca sob demanda de UENs e Diretorias (ao clicar no select de UEN)
+    if (scope === "uens") {
+      const [uensSnap, diretoriasSnap] = await Promise.all([
         adminDb.collection("uens").get(),
         adminDb.collection("diretorias").get(),
-        adminDb.collection("config_solicitacoes").get(),
       ]);
 
-    // Mapeamento auxiliar de diretorias
-    const diretorias = [];
-    const diretoriasMap = new Map();
-    diretoriasSnap.forEach((doc) => {
-      const data = doc.data();
-      const obj = { id: doc.id, nome: data.nome || "" };
-      diretorias.push(obj);
-      diretoriasMap.set(doc.id, data.nome || "");
-    });
-
-    // Mapeamento auxiliar de UENs
-    const uens = [];
-    const uensMap = new Map();
-    uensSnap.forEach((doc) => {
-      const data = doc.data();
-      const obj = {
-        id: doc.id,
-        nome: data.nome || "",
-        diretoriaID: data.diretoriaID || "",
-        diretoriaNome: diretoriasMap.get(data.diretoriaID) || "",
-      };
-      uens.push(obj);
-      uensMap.set(doc.id, obj);
-    });
-
-    // Mapeamento auxiliar de configurações de solicitações
-    const solicitacoes = [];
-    solicitacoesSnap.forEach((doc) => {
-      const data = doc.data();
-      solicitacoes.push({
-        id: doc.id,
-        nome: data.nome || "",
-        slaPadrao: typeof data.slaPadrao === "number" ? data.slaPadrao : 0,
-        valorPadrao: typeof data.valorPadrao === "number" ? data.valorPadrao : 0,
+      const diretorias = [];
+      const diretoriasMap = new Map();
+      diretoriasSnap.forEach((doc) => {
+        const data = doc.data();
+        const obj = { id: doc.id, nome: data.nome || "" };
+        diretorias.push(obj);
+        diretoriasMap.set(doc.id, data.nome || "");
       });
-    });
 
-    // Clientes
+      const uens = [];
+      uensSnap.forEach((doc) => {
+        const data = doc.data();
+        const dirId = data.diretoriaID || data.diretoriaId || "";
+        uens.push({
+          id: doc.id,
+          nome: data.nome || "",
+          diretoriaID: dirId,
+          diretoriaNome: diretoriasMap.get(dirId) || "",
+        });
+      });
+
+      uens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      diretorias.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+      return NextResponse.json({ uens, diretorias });
+    }
+
+    // Busca sob demanda de Solicitações (ao clicar no select para vincular solicitação ao cliente)
+    if (scope === "solicitacoes") {
+      const solicitacoesSnap = await adminDb
+        .collection("config_solicitacoes")
+        .get();
+      const solicitacoes = [];
+      solicitacoesSnap.forEach((doc) => {
+        const data = doc.data();
+        solicitacoes.push({
+          id: doc.id,
+          nome: data.nome || "",
+          slaPadrao: typeof data.slaPadrao === "number" ? data.slaPadrao : 0,
+          valorPadrao:
+            typeof data.valorPadrao === "number" ? data.valorPadrao : 0,
+        });
+      });
+      solicitacoes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      return NextResponse.json({ solicitacoes });
+    }
+
+    // Listagem padrão da página: consulta APENAS a coleção 'clientes'
+    const clientesSnap = await adminDb.collection("clientes").get();
+
     const clientes = [];
     clientesSnap.forEach((doc) => {
       const data = doc.data();
-      const uenInfo = uensMap.get(data.uenResponsavelId);
-      const diretoriaNome =
-        diretoriasMap.get(data.diretoriaResponsavelId) ||
-        uenInfo?.diretoriaNome ||
-        "";
+      const rawTimes = Array.isArray(data.times) ? data.times : [];
 
       clientes.push({
         id: doc.id,
         nome: data.nome || "",
         corSistema: data.corSistema || "#3b82f6",
         uenResponsavelId: data.uenResponsavelId || "",
-        uenResponsavelNome: uenInfo?.nome || "",
-        diretoriaResponsavelId: data.diretoriaResponsavelId || uenInfo?.diretoriaID || "",
-        diretoriaResponsavelNome: diretoriaNome,
-        times: Array.isArray(data.times) ? data.times : [],
+        uenResponsavelNome: data.uenResponsavelNome || "",
+        diretoriaResponsavelId: data.diretoriaResponsavelId || "",
+        diretoriaResponsavelNome: data.diretoriaResponsavelNome || "",
+        times: rawTimes,
+        visibilidadeTimes: sanitizeVisibilidadeTimes(
+          data.visibilidadeTimes,
+          rawTimes
+        ),
         modulosContratados: sanitizeModulos(data.modulosContratados),
         tiposPermitidos: data.tiposPermitidos || {},
         criadoEm: data.criadoEm?.toDate
@@ -139,17 +192,9 @@ export async function GET(request) {
     });
 
     clientes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    uens.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    diretorias.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    solicitacoes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
     return NextResponse.json({
       clientes,
-      auxiliares: {
-        uens,
-        diretorias,
-        solicitacoes,
-      },
       minhasPermissoes: auth.access?.acoes || {},
     });
   } catch (error) {
@@ -200,6 +245,7 @@ export async function POST(request) {
       corSistema,
       uenResponsavelId,
       times,
+      visibilidadeTimes,
       modulosContratados,
       tiposPermitidos,
     } = body ?? {};
@@ -239,7 +285,21 @@ export async function POST(request) {
       );
     }
 
-    const diretoriaResponsavelId = uenDoc.data()?.diretoriaID || "";
+    const uenData = uenDoc.data() || {};
+    const uenResponsavelNome = uenData.nome || "";
+    const diretoriaResponsavelId =
+      uenData.diretoriaID || uenData.diretoriaId || "";
+    let diretoriaResponsavelNome = "";
+    if (diretoriaResponsavelId) {
+      const dirDoc = await adminDb
+        .collection("diretorias")
+        .doc(diretoriaResponsavelId)
+        .get();
+      if (dirDoc.exists) {
+        diretoriaResponsavelNome = dirDoc.data()?.nome || "";
+      }
+    }
+
     const normalizedNome = nome.trim();
     const normalizedCor =
       typeof corSistema === "string" && corSistema.trim()
@@ -247,6 +307,10 @@ export async function POST(request) {
         : "#3b82f6";
 
     const sanitizedTimes = sanitizeTimes(times);
+    const sanitizedVisibilidadeTimes = sanitizeVisibilidadeTimes(
+      visibilidadeTimes,
+      sanitizedTimes
+    );
     const sanitizedModulos = sanitizeModulos(modulosContratados);
     const sanitizedTipos = sanitizeTiposPermitidos(tiposPermitidos);
     const criadoEm = Timestamp.now();
@@ -255,8 +319,11 @@ export async function POST(request) {
       nome: normalizedNome,
       corSistema: normalizedCor,
       uenResponsavelId: uenResponsavelId.trim(),
+      uenResponsavelNome,
       diretoriaResponsavelId,
+      diretoriaResponsavelNome,
       times: sanitizedTimes,
+      visibilidadeTimes: sanitizedVisibilidadeTimes,
       modulosContratados: sanitizedModulos,
       tiposPermitidos: sanitizedTipos,
       criadoEm,
@@ -336,6 +403,7 @@ export async function PATCH(request) {
       corSistema,
       uenResponsavelId,
       times,
+      visibilidadeTimes,
       modulosContratados,
       tiposPermitidos,
     } = body ?? {};
@@ -358,16 +426,34 @@ export async function PATCH(request) {
       );
     }
 
+    let uenResponsavelNome = undefined;
     let diretoriaResponsavelId = undefined;
+    let diretoriaResponsavelNome = undefined;
     if (typeof uenResponsavelId === "string" && uenResponsavelId.trim()) {
       const uenDoc = await adminDb
         .collection("uens")
         .doc(uenResponsavelId.trim())
         .get();
       if (uenDoc.exists) {
-        diretoriaResponsavelId = uenDoc.data()?.diretoriaID || "";
+        const uenData = uenDoc.data() || {};
+        uenResponsavelNome = uenData.nome || "";
+        diretoriaResponsavelId =
+          uenData.diretoriaID || uenData.diretoriaId || "";
+        diretoriaResponsavelNome = "";
+        if (diretoriaResponsavelId) {
+          const dirDoc = await adminDb
+            .collection("diretorias")
+            .doc(diretoriaResponsavelId)
+            .get();
+          if (dirDoc.exists) {
+            diretoriaResponsavelNome = dirDoc.data()?.nome || "";
+          }
+        }
       }
     }
+
+    const sanitizedTimesPatch =
+      times !== undefined ? sanitizeTimes(times) : undefined;
 
     const updatePayload = {
       nome: nome.trim(),
@@ -377,10 +463,24 @@ export async function PATCH(request) {
       ...(typeof uenResponsavelId === "string" && uenResponsavelId.trim()
         ? { uenResponsavelId: uenResponsavelId.trim() }
         : {}),
+      ...(uenResponsavelNome !== undefined ? { uenResponsavelNome } : {}),
       ...(diretoriaResponsavelId !== undefined
         ? { diretoriaResponsavelId }
         : {}),
-      ...(times !== undefined ? { times: sanitizeTimes(times) } : {}),
+      ...(diretoriaResponsavelNome !== undefined
+        ? { diretoriaResponsavelNome }
+        : {}),
+      ...(sanitizedTimesPatch !== undefined
+        ? { times: sanitizedTimesPatch }
+        : {}),
+      ...(visibilidadeTimes !== undefined && sanitizedTimesPatch !== undefined
+        ? {
+            visibilidadeTimes: sanitizeVisibilidadeTimes(
+              visibilidadeTimes,
+              sanitizedTimesPatch
+            ),
+          }
+        : {}),
       ...(modulosContratados !== undefined
         ? { modulosContratados: sanitizeModulos(modulosContratados) }
         : {}),

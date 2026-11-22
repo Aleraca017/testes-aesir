@@ -42,7 +42,9 @@ async function AuthenticatedShell({ children }) {
         className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
       >
         <Sidebar user={user} allowedRoutes={allowedRoutes} />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+          {children}
+        </main>
         <ChangelogListener userUid={session.uid} />
       </div>
     </ApiAuthProvider>

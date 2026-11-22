@@ -73,6 +73,8 @@ export default function GerenciaUsuariosPage() {
   const [clientes, setClientes] = useState([]);
   const [uens, setUens] = useState([]);
   const [diretorias, setDiretorias] = useState([]);
+  const [loadingClientes, setLoadingClientes] = useState(false);
+  const [loadingUens, setLoadingUens] = useState(false);
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -94,6 +96,7 @@ export default function GerenciaUsuariosPage() {
   const [cargo, setCargo] = useState("");
   const [role, setRole] = useState("operador");
   const [clienteId, setClienteId] = useState("");
+  const [timeCliente, setTimeCliente] = useState("");
   const [uenId, setUenId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resettingInSheet, setResettingInSheet] = useState(false);
@@ -115,9 +118,6 @@ export default function GerenciaUsuariosPage() {
       }
 
       setUsuarios(data.usuarios || []);
-      setClientes(data.clientes || []);
-      setUens(data.uens || []);
-      setDiretorias(data.diretorias || []);
       if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
         setMinhasPermissoes(data.minhasPermissoes);
       }
@@ -156,9 +156,6 @@ export default function GerenciaUsuariosPage() {
           }
 
           setUsuarios(data.usuarios || []);
-          setClientes(data.clientes || []);
-          setUens(data.uens || []);
-          setDiretorias(data.diretorias || []);
           if (data.minhasPermissoes && typeof data.minhasPermissoes === "object") {
             setMinhasPermissoes(data.minhasPermissoes);
           }
@@ -181,6 +178,60 @@ export default function GerenciaUsuariosPage() {
     };
   }, [apiFetch]);
 
+  // Busca clientes em tempo real sempre que o usuário clica para abrir o select de Cliente (sem cache antigo)
+  const handleFetchClientesOnOpen = useCallback(
+    async (isOpen) => {
+      if (!isOpen) return;
+      setLoadingClientes(true);
+      try {
+        const response = await apiFetch(
+          "/api/gerencia/usuarios?scope=clientes",
+          {
+            method: "GET",
+            cache: "no-store",
+          }
+        );
+        const data = await response.json();
+        if (response.ok) {
+          setClientes(data.clientes || []);
+        }
+      } catch {
+        toast.error("Erro ao carregar clientes", {
+          description: "Não foi possível buscar a lista atualizada de clientes.",
+        });
+      } finally {
+        setLoadingClientes(false);
+      }
+    },
+    [apiFetch]
+  );
+
+  // Busca UENs e Diretorias em tempo real sempre que o usuário clica para abrir o select de UEN (sem cache antigo)
+  const handleFetchUensOnOpen = useCallback(
+    async (isOpen) => {
+      if (!isOpen) return;
+      setLoadingUens(true);
+      try {
+        const response = await apiFetch("/api/gerencia/usuarios?scope=uens", {
+          method: "GET",
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (response.ok) {
+          setUens(data.uens || []);
+          setDiretorias(data.diretorias || []);
+        }
+      } catch {
+        toast.error("Erro ao carregar UENs", {
+          description: "Não foi possível buscar a lista atualizada de UENs.",
+        });
+      } finally {
+        setLoadingUens(false);
+      }
+    },
+    [apiFetch]
+  );
+
   // Abre a Sheet de metade de tela para cadastrar novo usuário
   const handleOpenCreateSheet = () => {
     if (!podeCriar) {
@@ -196,6 +247,7 @@ export default function GerenciaUsuariosPage() {
     setCargo("");
     setRole("operador");
     setClienteId("");
+    setTimeCliente("");
     setUenId("");
     setSheetOpen(true);
   };
@@ -215,6 +267,7 @@ export default function GerenciaUsuariosPage() {
     setCargo(user.cargo || "");
     setRole(user.role || "operador");
     setClienteId(user.clienteId || "");
+    setTimeCliente(user.timeCliente || "");
     setUenId(user.uenId || "");
     setSheetOpen(true);
   };
@@ -244,6 +297,41 @@ export default function GerenciaUsuariosPage() {
       ? diretorias.find((d) => d.id === uenObj.diretoriaId)
       : null;
 
+    const clienteObj = clientes.find((c) => c.id === (clienteId || null));
+    const fallbackClienteNome =
+      sheetMode === "edit" && selectedUser?.clienteId === clienteId
+        ? selectedUser?.clienteNome
+        : null;
+    const fallbackClienteCor =
+      sheetMode === "edit" && selectedUser?.clienteId === clienteId
+        ? selectedUser?.clienteCor
+        : null;
+    const fallbackUenNome =
+      sheetMode === "edit" && selectedUser?.uenId === uenId
+        ? selectedUser?.uenNome
+        : null;
+    const fallbackDiretoriaId =
+      sheetMode === "edit" && selectedUser?.uenId === uenId
+        ? selectedUser?.diretoriaId
+        : null;
+    const fallbackDiretoriaNome =
+      sheetMode === "edit" && selectedUser?.uenId === uenId
+        ? selectedUser?.diretoriaNome
+        : null;
+
+    const clienteTimes = Array.isArray(clienteObj?.times)
+      ? clienteObj.times
+      : [];
+    const resolvedTimeCliente = !clienteId
+      ? null
+      : clienteObj
+      ? clienteTimes.length > 0 && timeCliente
+        ? timeCliente
+        : clienteTimes.length === 1
+        ? clienteTimes[0]
+        : null
+      : timeCliente || null;
+
     try {
       if (sheetMode === "create") {
         const response = await apiFetch("/api/gerencia/usuarios", {
@@ -255,6 +343,7 @@ export default function GerenciaUsuariosPage() {
             cargo,
             role,
             clienteId: clienteId || null,
+            timeCliente: resolvedTimeCliente,
             uenId: uenId || null,
           }),
         });
@@ -279,12 +368,12 @@ export default function GerenciaUsuariosPage() {
           description: `${data.usuario.nome} cadastrado com sucesso.`,
         });
 
-        const clienteObj = clientes.find((c) => c.id === (clienteId || null));
         const novoUsuario = {
           ...data.usuario,
           clienteId: clienteId || null,
           clienteNome: clienteObj ? clienteObj.nome : null,
           clienteCor: clienteObj ? clienteObj.corSistema : null,
+          timeCliente: resolvedTimeCliente,
           uenId: data.usuario.uenId ?? (uenObj ? uenObj.id : null),
           uenNome: data.usuario.uenNome ?? (uenObj ? uenObj.nome : null),
           diretoriaId:
@@ -307,6 +396,7 @@ export default function GerenciaUsuariosPage() {
             cargo,
             role,
             clienteId: clienteId || null,
+            timeCliente: resolvedTimeCliente,
             uenId: uenId || null,
           }),
         });
@@ -331,7 +421,6 @@ export default function GerenciaUsuariosPage() {
           description: `Dados de ${nome} atualizados com sucesso.`,
         });
 
-        const clienteObj = clientes.find((c) => c.id === (clienteId || null));
         setUsuarios((prev) =>
           prev.map((u) =>
             u.uid === selectedUser.uid
@@ -342,13 +431,22 @@ export default function GerenciaUsuariosPage() {
                   cargo,
                   role,
                   clienteId: clienteId || null,
-                  clienteNome: clienteObj ? clienteObj.nome : null,
-                  clienteCor: clienteObj ? clienteObj.corSistema : null,
-                  uenId: uenObj ? uenObj.id : null,
-                  uenNome: uenObj ? uenObj.nome : null,
-                  diretoriaId: uenObj ? uenObj.diretoriaId : null,
-                  diretoriaNome: uenObj
-                    ? dirObj?.nome || uenObj.diretoriaNome || null
+                  clienteNome: clienteId
+                    ? clienteObj?.nome || fallbackClienteNome
+                    : null,
+                  clienteCor: clienteId
+                    ? clienteObj?.corSistema || fallbackClienteCor
+                    : null,
+                  timeCliente: resolvedTimeCliente,
+                  uenId: uenId || null,
+                  uenNome: uenId ? uenObj?.nome || fallbackUenNome : null,
+                  diretoriaId: uenId
+                    ? uenObj?.diretoriaId || fallbackDiretoriaId
+                    : null,
+                  diretoriaNome: uenId
+                    ? dirObj?.nome ||
+                      uenObj?.diretoriaNome ||
+                      fallbackDiretoriaNome
                     : null,
                 }
               : u
@@ -475,15 +573,27 @@ export default function GerenciaUsuariosPage() {
   };
 
   const opcoesClientes = React.useMemo(() => {
-    return clientes.map((c) => ({
+    const base = clientes.map((c) => ({
       value: c.id,
       label: c.nome,
       color: c.corSistema,
     }));
-  }, [clientes]);
+    if (
+      sheetMode === "edit" &&
+      selectedUser?.clienteId &&
+      !base.some((opt) => opt.value === selectedUser.clienteId)
+    ) {
+      base.unshift({
+        value: selectedUser.clienteId,
+        label: selectedUser.clienteNome || "Cliente vinculado",
+        color: selectedUser.clienteCor || "#3b82f6",
+      });
+    }
+    return base;
+  }, [clientes, sheetMode, selectedUser]);
 
   const opcoesUens = React.useMemo(() => {
-    return uens.map((u) => {
+    const base = uens.map((u) => {
       const dir = diretorias.find((d) => d.id === u.diretoriaId);
       const dirNome = dir?.nome || u.diretoriaNome;
       return {
@@ -492,18 +602,70 @@ export default function GerenciaUsuariosPage() {
         description: dirNome ? `Diretoria: ${dirNome}` : undefined,
       };
     });
-  }, [uens, diretorias]);
+    if (
+      sheetMode === "edit" &&
+      selectedUser?.uenId &&
+      !base.some((opt) => opt.value === selectedUser.uenId)
+    ) {
+      base.unshift({
+        value: selectedUser.uenId,
+        label: selectedUser.uenNome || "UEN vinculada",
+        description: selectedUser.diretoriaNome
+          ? `Diretoria: ${selectedUser.diretoriaNome}`
+          : undefined,
+      });
+    }
+    return base;
+  }, [uens, diretorias, sheetMode, selectedUser]);
 
   const uenSelecionadaInfo = React.useMemo(() => {
     if (!uenId) return null;
     const u = uens.find((item) => item.id === uenId);
-    if (!u) return null;
-    const dir = diretorias.find((d) => d.id === u.diretoriaId);
-    return {
-      ...u,
-      diretoriaNome: dir?.nome || u.diretoriaNome || null,
-    };
-  }, [uenId, uens, diretorias]);
+    if (u) {
+      const dir = diretorias.find((d) => d.id === u.diretoriaId);
+      return {
+        ...u,
+        diretoriaNome: dir?.nome || u.diretoriaNome || null,
+      };
+    }
+    if (sheetMode === "edit" && selectedUser?.uenId === uenId) {
+      return {
+        id: selectedUser.uenId,
+        nome: selectedUser.uenNome,
+        diretoriaId: selectedUser.diretoriaId,
+        diretoriaNome: selectedUser.diretoriaNome || null,
+      };
+    }
+    return null;
+  }, [uenId, uens, diretorias, sheetMode, selectedUser]);
+
+  const clienteSelecionadoInfo = React.useMemo(() => {
+    if (!clienteId) return null;
+    const found = clientes.find((c) => c.id === clienteId);
+    if (found) return found;
+    if (sheetMode === "edit" && selectedUser?.clienteId === clienteId) {
+      return {
+        id: selectedUser.clienteId,
+        nome: selectedUser.clienteNome || "Cliente vinculado",
+        corSistema: selectedUser.clienteCor || "#3b82f6",
+        times: selectedUser.timeCliente ? [selectedUser.timeCliente] : [],
+      };
+    }
+    return null;
+  }, [clienteId, clientes, sheetMode, selectedUser]);
+
+  const opcoesTimesCliente = React.useMemo(() => {
+    const lista = Array.isArray(clienteSelecionadoInfo?.times)
+      ? [...clienteSelecionadoInfo.times]
+      : [];
+    if (timeCliente && !lista.includes(timeCliente)) {
+      lista.unshift(timeCliente);
+    }
+    return lista.map((t) => ({
+      value: t,
+      label: t,
+    }));
+  }, [clienteSelecionadoInfo, timeCliente]);
 
   const usuariosFiltrados = usuarios.filter((u) => {
     const termo = searchQuery.toLowerCase().trim();
@@ -513,6 +675,7 @@ export default function GerenciaUsuariosPage() {
       u.email?.toLowerCase().includes(termo) ||
       u.cargo?.toLowerCase().includes(termo) ||
       u.clienteNome?.toLowerCase().includes(termo) ||
+      u.timeCliente?.toLowerCase().includes(termo) ||
       u.uenNome?.toLowerCase().includes(termo) ||
       u.diretoriaNome?.toLowerCase().includes(termo)
     );
@@ -701,12 +864,20 @@ export default function GerenciaUsuariosPage() {
                           {/* Coluna: Cliente / Vínculo */}
                           <TableCell className="text-zinc-700 dark:text-zinc-300">
                             {u.clienteId ? (
-                              <div className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
-                                <span
-                                  className="h-2 w-2 rounded-full shrink-0"
-                                  style={{ backgroundColor: u.clienteCor || "#3b82f6" }}
-                                />
-                                <span>{u.clienteNome || "Cliente vinculado"}</span>
+                              <div className="flex flex-col items-start gap-1">
+                                <div className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+                                  <span
+                                    className="h-2 w-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: u.clienteCor || "#3b82f6" }}
+                                  />
+                                  <span>{u.clienteNome || "Cliente vinculado"}</span>
+                                </div>
+                                {u.timeCliente && (
+                                  <span className="inline-flex items-center gap-1 rounded border border-zinc-200/80 bg-zinc-100/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-300">
+                                    <Users className="h-2.5 w-2.5" />
+                                    Time: {u.timeCliente}
+                                  </span>
+                                )}
                               </div>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:bg-zinc-900/60 dark:text-zinc-400">
@@ -874,11 +1045,16 @@ export default function GerenciaUsuariosPage() {
                   <Label htmlFor="sheet-uen" className="flex items-center gap-2">
                     <GitBranch className="h-4 w-4 text-zinc-500" />
                     UEN (Unidade)
+                    {loadingUens && (
+                      <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />
+                    )}
                   </Label>
                   <SearchableSelect
                     id="sheet-uen"
                     value={uenId}
                     onValueChange={(val) => setUenId(val || "")}
+                    onOpenChange={handleFetchUensOnOpen}
+                    loading={loadingUens}
                     options={opcoesUens}
                     placeholder="Selecione uma UEN..."
                     searchPlaceholder="Buscar UEN por nome..."
@@ -952,52 +1128,121 @@ export default function GerenciaUsuariosPage() {
                 </div>
               </div>
 
-              {/* Cliente Vinculado */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="sheet-cliente" className="flex items-center gap-2">
-                    <Building className="h-4 w-4 text-zinc-500" />
-                    Cliente Vinculado
-                  </Label>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Deixe como Interno se não pertencer a um cliente
-                  </span>
-                </div>
+              {/* Cliente Vinculado e Time do Usuário */}
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="sheet-cliente" className="flex items-center gap-2">
+                      <Building className="h-4 w-4 text-zinc-500" />
+                      Cliente Vinculado
+                      {loadingClientes && (
+                        <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />
+                      )}
+                    </Label>
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Deixe como Interno se não pertencer a um cliente
+                    </span>
+                  </div>
 
-                <SearchableSelect
-                  id="sheet-cliente"
-                  value={clienteId}
-                  onValueChange={(val) => setClienteId(val || "")}
-                  options={opcoesClientes}
-                  placeholder="Selecione um cliente vinculado..."
-                  searchPlaceholder="Buscar cliente por nome..."
-                  emptyMessage="Nenhum cliente encontrado com este nome."
-                  clearOptionLabel="Interno (Sem vínculo a cliente)"
-                  clearOptionValue=""
-                  allowClear
-                  icon={Building}
-                />
-
-                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {clienteId ? (
-                    (() => {
-                      const c = clientes.find((item) => item.id === clienteId);
-                      return (
-                        <div className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full inline-block shrink-0 ring-1 ring-white dark:ring-zinc-900"
-                            style={{ backgroundColor: c?.corSistema || "#3b82f6" }}
-                          />
-                          <span>
-                            Vínculo definido: <strong>{c?.nome || "Cliente selecionado"}</strong>
-                          </span>
-                        </div>
+                  <SearchableSelect
+                    id="sheet-cliente"
+                    value={clienteId}
+                    onOpenChange={handleFetchClientesOnOpen}
+                    loading={loadingClientes}
+                    onValueChange={(val) => {
+                      const nextClienteId = val || "";
+                      setClienteId(nextClienteId);
+                      const nextCliente = clientes.find(
+                        (c) => c.id === nextClienteId
                       );
-                    })()
-                  ) : (
-                    <span>Colaborador interno da organização (sem vínculo exclusivo a cliente).</span>
-                  )}
+                      const nextTimes = Array.isArray(nextCliente?.times)
+                        ? nextCliente.times
+                        : [];
+                      if (nextTimes.length === 1) {
+                        setTimeCliente(nextTimes[0]);
+                      } else {
+                        setTimeCliente("");
+                      }
+                    }}
+                    options={opcoesClientes}
+                    placeholder="Selecione um cliente vinculado..."
+                    searchPlaceholder="Buscar cliente por nome..."
+                    emptyMessage="Nenhum cliente encontrado com este nome."
+                    clearOptionLabel="Interno (Sem vínculo a cliente)"
+                    clearOptionValue=""
+                    allowClear
+                    icon={Building}
+                  />
+
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {clienteSelecionadoInfo ? (
+                      <div className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full inline-block shrink-0 ring-1 ring-white dark:ring-zinc-900"
+                          style={{
+                            backgroundColor:
+                              clienteSelecionadoInfo.corSistema || "#3b82f6",
+                          }}
+                        />
+                        <span>
+                          Vínculo definido:{" "}
+                          <strong>{clienteSelecionadoInfo.nome}</strong>
+                        </span>
+                      </div>
+                    ) : (
+                      <span>
+                        Colaborador interno da organização (sem vínculo exclusivo a cliente).
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                {/* Seleção do Time do Usuário (Exibido sempre que houver um cliente vinculado para permitir escolher ou buscar o time no cliente) */}
+                {Boolean(clienteId) && (
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/40 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor="sheet-time-cliente"
+                        className="flex items-center gap-2 text-xs font-semibold"
+                      >
+                        <Users className="h-4 w-4 text-zinc-500" />
+                        Time do Usuário no Cliente
+                        {loadingClientes && (
+                          <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />
+                        )}
+                      </Label>
+                      {opcoesTimesCliente.length > 0 && (
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {opcoesTimesCliente.length} time(s) disponível(is)
+                        </span>
+                      )}
+                    </div>
+
+                    <SearchableSelect
+                      id="sheet-time-cliente"
+                      value={timeCliente}
+                      onOpenChange={handleFetchClientesOnOpen}
+                      loading={loadingClientes}
+                      onValueChange={(val) => setTimeCliente(val || "")}
+                      options={opcoesTimesCliente}
+                      placeholder="Selecione um time..."
+                      searchPlaceholder="Buscar time do cliente..."
+                      emptyMessage="Este cliente não possui times cadastrados."
+                      clearOptionLabel="Sem time vinculado"
+                      clearOptionValue=""
+                      allowClear
+                      icon={Users}
+                    />
+
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Define a qual time de{" "}
+                      <strong>
+                        {clienteSelecionadoInfo?.nome || "cliente"}
+                      </strong>{" "}
+                      este usuário é vinculado para abertura e visibilidade de solicitações.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Seção de Senha Padrão (Criação vs Edição/Reset) */}

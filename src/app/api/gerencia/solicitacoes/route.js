@@ -5,6 +5,80 @@ import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 const TIPOS_RESPOSTA_VALIDOS = ["texto_curto", "texto_longo", "data", "link"];
 
+const CRITICIDADES_VALIDAS = ["baixa", "media", "alta", "critica"];
+
+const RESOURCES_DISPONIVEIS = [
+  "mapaInterativo",
+  "yggdrasil",
+  "checklistInicial",
+  "estadoCidade",
+];
+
+function sanitizeResources(resources) {
+  const result = {};
+  for (const key of RESOURCES_DISPONIVEIS) {
+    result[key] = Boolean(resources?.[key]);
+  }
+  return result;
+}
+
+function sanitizeChecklist(checklist) {
+  if (!Array.isArray(checklist)) return [];
+
+  return checklist
+    .map((bloco, blocoIdx) => {
+      const id =
+        typeof bloco?.id === "string" && bloco.id.trim()
+          ? bloco.id.trim()
+          : `bloco_${blocoIdx + 1}`;
+      const titulo =
+        typeof bloco?.titulo === "string" ? bloco.titulo.trim() : "";
+      const criticidade = CRITICIDADES_VALIDAS.includes(bloco?.criticidade)
+        ? bloco.criticidade
+        : "media";
+
+      const perguntas = Array.isArray(bloco?.perguntas)
+        ? bloco.perguntas
+            .map((p, pIdx) => {
+              const pId =
+                typeof p?.id === "string" && p.id.trim()
+                  ? p.id.trim()
+                  : `perg_${blocoIdx + 1}_${pIdx + 1}`;
+              const pTitulo =
+                typeof p?.titulo === "string" ? p.titulo.trim() : "";
+              const pCrit = CRITICIDADES_VALIDAS.includes(p?.criticidade)
+                ? p.criticidade
+                : "media";
+              const pObrig = Boolean(p?.obrigatorio);
+
+              return {
+                id: pId,
+                titulo: pTitulo,
+                criticidade: pCrit,
+                obrigatorio: pObrig,
+                ordem: pIdx + 1,
+              };
+            })
+            .filter((p) => p.titulo.length > 0)
+            .map((p, idx) => ({ ...p, ordem: idx + 1 }))
+        : [];
+
+      return {
+        id,
+        titulo,
+        criticidade,
+        ordem: blocoIdx + 1,
+        perguntas,
+      };
+    })
+    .filter((b) => b.titulo.length > 0 || b.perguntas.length > 0)
+    .map((b, idx) => ({
+      ...b,
+      titulo: b.titulo || `Bloco ${idx + 1}`,
+      ordem: idx + 1,
+    }));
+}
+
 function sanitizePerguntas(perguntas) {
   if (!Array.isArray(perguntas)) return [];
 
@@ -61,6 +135,8 @@ export async function GET(request) {
         tiposConclusao: Array.isArray(data.tiposConclusao)
           ? data.tiposConclusao
           : [],
+        resources: sanitizeResources(data.resources),
+        checklist: sanitizeChecklist(data.checklist),
         slaPadrao: typeof data.slaPadrao === "number" ? data.slaPadrao : 0,
         valorPadrao: typeof data.valorPadrao === "number" ? data.valorPadrao : 0,
         criadoEm: data.criadoEm?.toDate
@@ -124,6 +200,8 @@ export async function POST(request) {
       descricao,
       perguntas,
       tiposConclusao,
+      resources,
+      checklist,
       slaPadrao,
       valorPadrao,
     } = body ?? {};
@@ -148,6 +226,10 @@ export async function POST(request) {
     const normalizedValor = isNaN(parsedValor) || parsedValor < 0 ? 0 : parsedValor;
     const sanitizedPerguntas = sanitizePerguntas(perguntas);
     const sanitizedTiposConclusao = sanitizeTiposConclusao(tiposConclusao);
+    const sanitizedResources = sanitizeResources(resources);
+    const sanitizedChecklist = sanitizedResources.checklistInicial
+      ? sanitizeChecklist(checklist)
+      : [];
 
     const criadoEm = Timestamp.now();
     const docData = {
@@ -155,6 +237,8 @@ export async function POST(request) {
       descricao: normalizedDescricao,
       perguntas: sanitizedPerguntas,
       tiposConclusao: sanitizedTiposConclusao,
+      resources: sanitizedResources,
+      checklist: sanitizedChecklist,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
       criadoEm,
@@ -169,6 +253,8 @@ export async function POST(request) {
       nome: normalizedNome,
       qtdPerguntas: sanitizedPerguntas.length,
       qtdTiposConclusao: sanitizedTiposConclusao.length,
+      qtdBlocosChecklist: sanitizedChecklist.length,
+      resources: sanitizedResources,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
     });
@@ -182,6 +268,8 @@ export async function POST(request) {
           descricao: normalizedDescricao,
           perguntas: sanitizedPerguntas,
           tiposConclusao: sanitizedTiposConclusao,
+          resources: sanitizedResources,
+          checklist: sanitizedChecklist,
           slaPadrao: normalizedSla,
           valorPadrao: normalizedValor,
           criadoEm: criadoEm.toDate().toISOString(),
@@ -239,6 +327,8 @@ export async function PATCH(request) {
       descricao,
       perguntas,
       tiposConclusao,
+      resources,
+      checklist,
       slaPadrao,
       valorPadrao,
     } = body ?? {};
@@ -267,12 +357,18 @@ export async function PATCH(request) {
     const normalizedValor = isNaN(parsedValor) || parsedValor < 0 ? 0 : parsedValor;
     const sanitizedPerguntas = sanitizePerguntas(perguntas);
     const sanitizedTiposConclusao = sanitizeTiposConclusao(tiposConclusao);
+    const sanitizedResources = sanitizeResources(resources);
+    const sanitizedChecklist = sanitizedResources.checklistInicial
+      ? sanitizeChecklist(checklist)
+      : [];
 
     const updatePayload = {
       nome: nome.trim(),
       descricao: typeof descricao === "string" ? descricao.trim() : "",
       perguntas: sanitizedPerguntas,
       tiposConclusao: sanitizedTiposConclusao,
+      resources: sanitizedResources,
+      checklist: sanitizedChecklist,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
       atualizadoEm: Timestamp.now(),
