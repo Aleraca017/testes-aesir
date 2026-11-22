@@ -13,7 +13,10 @@ import { SESSION_COOKIE_NAME } from "@/lib/session-config";
 // Valida a sessão no servidor a cada acesso; sem sessão válida volta para o login
 async function AuthenticatedShell({ children }) {
   const session = await getSession();
-  if (!session) redirect("/");
+  if (!session) {
+    console.warn("[SISTEMA_LAYOUT] Sessão inválida ou ausente ao acessar rota protegida.");
+    redirect("/");
+  }
 
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -21,7 +24,10 @@ async function AuthenticatedShell({ children }) {
     uid: session.uid,
     sessionCookie,
   });
-  if (!apiToken) redirect("/");
+  if (!apiToken) {
+    console.error("[SISTEMA_LAYOUT] Falha ao gerar apiToken (verifique API_AUTH_SECRET / FIREBASE_PRIVATE_KEY).");
+    redirect("/");
+  }
 
   // Rotas liberadas só controlam o que o menu exibe; o bloqueio real é feito no proxy e nas APIs
   const access = await getCurrentAccess();
