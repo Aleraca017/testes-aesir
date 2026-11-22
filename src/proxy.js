@@ -8,6 +8,18 @@ import {
 import { extractBearerToken, verifyApiAuthToken } from "@/lib/api-token";
 
 
+function buildPublicUrl(path, request) {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (host) {
+    const proto = forwardedProto || request.nextUrl.protocol.replace(":", "") || "https";
+    return new URL(path, `${proto}://${host}`);
+  }
+  return new URL(path, request.url);
+}
+
 function withSecurityHeaders(response) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
@@ -33,7 +45,7 @@ export async function proxy(request) {
       if (isApi) {
         return denyApi(401, "UNAUTHORIZED", "Sessão ausente ou expirada.");
       }
-      return withSecurityHeaders(NextResponse.redirect(new URL("/", request.url)));
+      return withSecurityHeaders(NextResponse.redirect(buildPublicUrl("/", request)));
     }
 
     let apiTokenUid = null;
@@ -59,7 +71,7 @@ export async function proxy(request) {
         if (isApi) {
           return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.");
         }
-        const response = NextResponse.redirect(new URL("/", request.url));
+        const response = NextResponse.redirect(buildPublicUrl("/", request));
         response.cookies.delete(SESSION_COOKIE_NAME);
         return withSecurityHeaders(response);
       }
@@ -69,7 +81,7 @@ export async function proxy(request) {
           return denyApi(503, "SERVER_ERROR", "Não foi possível validar suas permissões.");
         }
         return withSecurityHeaders(
-          NextResponse.redirect(new URL("/home?acesso=indisponivel", request.url))
+          NextResponse.redirect(buildPublicUrl("/home?acesso=indisponivel", request))
         );
       }
 
@@ -86,7 +98,7 @@ export async function proxy(request) {
           return denyApi(403, "FORBIDDEN", "Você não tem acesso a este módulo.");
         }
         return withSecurityHeaders(
-          NextResponse.redirect(new URL("/home?acesso=negado", request.url))
+          NextResponse.redirect(buildPublicUrl("/home?acesso=negado", request))
         );
       }
     }

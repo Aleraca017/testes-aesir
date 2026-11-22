@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -63,7 +62,6 @@ const AUTH_ERROR_MESSAGES = {
 };
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -113,7 +111,7 @@ export function LoginForm() {
         duration: 3000,
       });
 
-      router.push("/home");
+      window.location.assign("/home");
     } catch {
       const netErr = AUTH_ERROR_MESSAGES.NETWORK_ERROR;
       toast.error(netErr.title, {

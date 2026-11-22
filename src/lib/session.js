@@ -7,7 +7,10 @@ import { getUserProfile } from "@/lib/user-profile";
 // Valida o session cookie no servidor (assinatura, expiração e revogação).
 // Retorna null se não houver sessão válida.
 export async function getSession() {
-  if (!adminAuth) return null;
+  if (!adminAuth) {
+    console.error("[SESSION] adminAuth não inicializado.");
+    return null;
+  }
 
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -16,7 +19,11 @@ export async function getSession() {
   let decoded;
   try {
     decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
+  } catch (error) {
+    console.error(
+      "[SESSION] Falha ao validar session cookie:",
+      error?.code || error?.message || "erro desconhecido"
+    );
     return null;
   }
 
