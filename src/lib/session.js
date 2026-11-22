@@ -8,7 +8,7 @@ import { getUserProfile } from "@/lib/user-profile";
 // Retorna null se não houver sessão válida.
 export async function getSession() {
   if (!adminAuth) {
-    console.error("[SESSION] adminAuth não inicializado.");
+    console.info("[AUDIT]", JSON.stringify({ event: "session_sem_admin_auth" }));
     return null;
   }
 
@@ -20,9 +20,13 @@ export async function getSession() {
   try {
     decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
   } catch (error) {
-    console.error(
-      "[SESSION] Falha ao validar session cookie:",
-      error?.code || error?.message || "erro desconhecido"
+    console.info(
+      "[AUDIT]",
+      JSON.stringify({
+        event: "session_cookie_invalido",
+        code: error?.code || "desconhecido",
+        message: error?.message || "erro desconhecido",
+      })
     );
     return null;
   }

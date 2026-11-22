@@ -14,7 +14,7 @@ import { SESSION_COOKIE_NAME } from "@/lib/session-config";
 async function AuthenticatedShell({ children }) {
   const session = await getSession();
   if (!session) {
-    console.warn("[SISTEMA_LAYOUT] Sessão inválida ou ausente ao acessar rota protegida.");
+    console.info("[AUDIT]", JSON.stringify({ event: "sistema_layout_sem_sessao" }));
     redirect("/");
   }
 
@@ -25,7 +25,7 @@ async function AuthenticatedShell({ children }) {
     sessionCookie,
   });
   if (!apiToken) {
-    console.error("[SISTEMA_LAYOUT] Falha ao gerar apiToken (verifique API_AUTH_SECRET / FIREBASE_PRIVATE_KEY).");
+    console.info("[AUDIT]", JSON.stringify({ event: "sistema_layout_sem_api_token" }));
     redirect("/");
   }
 
