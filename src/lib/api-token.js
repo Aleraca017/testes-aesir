@@ -11,7 +11,10 @@ function getSigningKey() {
     return createHmac("sha256", KEY_DOMAIN).update(customSecret).digest();
   }
 
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY
+    ?.trim()
+    ?.replace(/^["']|["']$/g, "")
+    ?.replace(/\\n/g, "\n");
   if (!privateKey || privateKey.includes("SUA_CHAVE_PRIVADA_AQUI")) {
     return null;
   }

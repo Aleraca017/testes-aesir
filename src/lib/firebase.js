@@ -5,10 +5,18 @@ import { getStorage } from "firebase-admin/storage";
 
 let app = getApps()[0] ?? null;
 
+function normalizeEnv(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/^["']|["']$/g, "");
+}
+
 if (!app) {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const projectId = normalizeEnv(process.env.FIREBASE_PROJECT_ID);
+  const clientEmail = normalizeEnv(process.env.FIREBASE_CLIENT_EMAIL);
+  const privateKey = normalizeEnv(process.env.FIREBASE_PRIVATE_KEY).replace(
+    /\\n/g,
+    "\n"
+  );
 
   if (
     projectId &&
@@ -17,18 +25,22 @@ if (!app) {
     projectId !== "seu_project_id" &&
     !privateKey.includes("SUA_CHAVE_PRIVADA_AQUI")
   ) {
-    app = initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
-      storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
-    });
+    try {
+      app = initializeApp({
+        credential: cert({
+          projectId,
+          clientEmail,
+          privateKey,
+        }),
+        storageBucket: normalizeEnv(process.env.FIREBASE_STORAGE_BUCKET),
+      });
+    } catch (error) {
+      console.error("[FIREBASE] Falha ao inicializar Firebase Admin:", error?.message);
+    }
   }
 }
 
-const databaseId = process.env.FIREBASE_DATABASE_ID;
+const databaseId = normalizeEnv(process.env.FIREBASE_DATABASE_ID) || "(default)";
 
 const adminAuth = app ? getAuth(app) : null;
 // Conecta ao banco Firestore com id 'interno'

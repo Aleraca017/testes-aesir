@@ -18,13 +18,20 @@ function normalizeHost(rawHost, protocol = "https:") {
 }
 
 // Proteção CSRF: aceita apenas requisições originadas do próprio domínio
-// Considera x-forwarded-host e host para funcionar atrás de proxies reversos (ex: Cloud Run)
+// Considera x-forwarded-host, host e referer para funcionar atrás de Load Balancers / Cloud Run
 export function isSameOrigin(request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
+  const originHeader =
+    request.headers.get("origin") || request.headers.get("referer");
+  if (!originHeader || originHeader === "null") {
+    // Em navegadores modernos, fetch same-origin envia Sec-Fetch-Site: same-origin
+    const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
+    return fetchSite === "same-origin";
+  }
+
   try {
-    const originUrl = new URL(origin);
+    const originUrl = new URL(originHeader);
     const originHost = originUrl.host.toLowerCase();
+    const originHostname = originUrl.hostname.toLowerCase();
     const protocol = originUrl.protocol;
 
     const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
@@ -32,8 +39,10 @@ export function isSameOrigin(request) {
       .map((item) => item.trim().toLowerCase().replace(/\/+$/, ""))
       .filter(Boolean);
     if (
+      allowedOrigins.includes("*") ||
       allowedOrigins.includes(originUrl.origin.toLowerCase()) ||
-      allowedOrigins.includes(originHost)
+      allowedOrigins.includes(originHost) ||
+      allowedOrigins.includes(originHostname)
     ) {
       return true;
     }
@@ -44,7 +53,21 @@ export function isSameOrigin(request) {
       request.nextUrl?.host?.toLowerCase() || null,
     ].filter(Boolean);
 
-    return candidates.includes(originHost);
+    if (candidates.includes(originHost)) {
+      return true;
+    }
+
+    const candidateHostnames = candidates.map((h) => h.split(":")[0]);
+    if (candidateHostnames.includes(originHostname)) {
+      return true;
+    }
+
+    const fetchSite = request.headers.get("sec-fetch-site")?.toLowerCase();
+    if (fetchSite === "same-origin") {
+      return true;
+    }
+
+    return false;
   } catch {
     return false;
   }

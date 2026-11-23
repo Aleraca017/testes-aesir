@@ -80,15 +80,25 @@ export function LoginForm() {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await response.json();
+      let data = null;
+      const contentType = response.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        data = await response.json().catch(() => null);
+      } else {
+        const rawText = await response.text().catch(() => "");
+        console.error("[LOGIN] Resposta não-JSON da API:", response.status, rawText.slice(0, 200));
+      }
 
-      if (!response.ok) {
-        const customError = AUTH_ERROR_MESSAGES[data.code];
-        const title = customError?.title || data.title || "Falha no acesso";
+      if (!response.ok || !data) {
+        const customError = data?.code ? AUTH_ERROR_MESSAGES[data.code] : null;
+        const title =
+          customError?.title ||
+          data?.title ||
+          `Falha no acesso (HTTP ${response.status})`;
         const description =
           customError?.description ||
-          data.error ||
-          "Não foi possível realizar o login.";
+          data?.error ||
+          "O servidor retornou uma resposta inesperada ao processar o login.";
 
         if (data.code === "TOO_MANY_REQUESTS" || response.status === 429) {
           toast.warning(title, {

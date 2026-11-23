@@ -59,7 +59,7 @@ export async function POST(request) {
     const rateKey = `${ip}:${normalizedEmail}`;
 
     // Falha fechado: sem Admin SDK ou sem chave da API, nenhum login é permitido
-    const apiKey = process.env.FIREBASE_API_KEY;
+    const apiKey = process.env.FIREBASE_API_KEY?.trim()?.replace(/^["']|["']$/g, "");
     if (!adminAuth || !apiKey || apiKey === "sua_api_key_aqui") {
       console.error("[AUTH] Firebase Admin/API Key não configurados. Login bloqueado.");
       return fail(
