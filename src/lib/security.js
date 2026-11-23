@@ -29,18 +29,22 @@ export function isSameOrigin(request) {
 
     const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
       .split(",")
-      .map((item) => item.trim().toLowerCase())
+      .map((item) => item.trim().toLowerCase().replace(/\/+$/, ""))
       .filter(Boolean);
-    if (allowedOrigins.includes(originUrl.origin.toLowerCase())) {
+    if (
+      allowedOrigins.includes(originUrl.origin.toLowerCase()) ||
+      allowedOrigins.includes(originHost)
+    ) {
       return true;
     }
 
-    const forwardedHost = normalizeHost(request.headers.get("x-forwarded-host"), protocol);
-    const headerHost = normalizeHost(request.headers.get("host"), protocol);
-    const nextHost = request.nextUrl?.host?.toLowerCase() || null;
+    const candidates = [
+      normalizeHost(request.headers.get("x-forwarded-host"), protocol),
+      normalizeHost(request.headers.get("host"), protocol),
+      request.nextUrl?.host?.toLowerCase() || null,
+    ].filter(Boolean);
 
-    const expectedHost = forwardedHost || headerHost || nextHost;
-    return Boolean(expectedHost && originHost === expectedHost);
+    return candidates.includes(originHost);
   } catch {
     return false;
   }

@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/session-config";
+import { readSessionCookieFromStore } from "@/lib/session-config";
 import { canAccessRoute, hasPermission, resolveAccess } from "@/lib/access";
 import { extractBearerToken, verifyApiAuthToken } from "@/lib/api-token";
 import { getSession } from "@/lib/session";
@@ -9,7 +9,7 @@ import { getSession } from "@/lib/session";
 // Acesso efetivo do usuário logado (ou null). Use em layouts/páginas de servidor.
 export async function getCurrentAccess() {
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = readSessionCookieFromStore(cookieStore);
   if (!sessionCookie) return null;
 
   const result = await resolveAccess(sessionCookie);
@@ -28,7 +28,7 @@ async function validateApiToken(sessionCookie, request) {
 // Exige sessão válida + Bearer token no header Authorization para rotas de API sem regra de rota/ação.
 export async function requireApiSession(request) {
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = readSessionCookieFromStore(cookieStore);
   if (!sessionCookie) {
     return {
       ok: false,
@@ -61,7 +61,7 @@ export async function requireApiSession(request) {
 
 export async function authorize({ rota, acao, strict = false, request } = {}) {
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = readSessionCookieFromStore(cookieStore);
   if (!sessionCookie) {
     return { ok: false, response: deny(401, "UNAUTHORIZED", "Sessão inválida ou expirada.") };
   }

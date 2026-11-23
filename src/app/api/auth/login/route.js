@@ -4,7 +4,7 @@ import { getUserProfile } from "@/lib/user-profile";
 import {
   SESSION_COOKIE_NAME,
   SESSION_DURATION_SECONDS,
-  sessionCookieOptions,
+  getSessionCookieOptions,
 } from "@/lib/session-config";
 import {
   auditLog,
@@ -183,7 +183,7 @@ export async function POST(request) {
     });
 
     response.cookies.set(SESSION_COOKIE_NAME, sessionCookie, {
-      ...sessionCookieOptions,
+      ...getSessionCookieOptions(request),
       maxAge: SESSION_DURATION_SECONDS,
     });
     response.headers.set("Cache-Control", "no-store");

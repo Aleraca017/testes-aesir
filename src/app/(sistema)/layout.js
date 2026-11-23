@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 import { getCurrentAccess } from "@/lib/authorize";
 import { getAllowedRouteIds } from "@/lib/access";
 import { createApiAuthToken } from "@/lib/api-token";
-import { SESSION_COOKIE_NAME } from "@/lib/session-config";
+import { readSessionCookieFromStore } from "@/lib/session-config";
 
 // Valida a sessão no servidor a cada acesso; sem sessão válida volta para o login
 async function AuthenticatedShell({ children }) {
@@ -19,7 +19,7 @@ async function AuthenticatedShell({ children }) {
   }
 
   const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = readSessionCookieFromStore(cookieStore);
   const apiToken = createApiAuthToken({
     uid: session.uid,
     sessionCookie,

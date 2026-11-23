@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { adminAuth } from "@/lib/firebase";
-import { SESSION_COOKIE_NAME } from "@/lib/session-config";
+import { readSessionCookieFromStore } from "@/lib/session-config";
 import { getUserProfile } from "@/lib/user-profile";
 
 // Valida o session cookie no servidor (assinatura, expiração e revogação).
@@ -16,7 +16,7 @@ export async function getSession() {
     return null;
   }
 
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionCookie = readSessionCookieFromStore(cookieStore);
   if (!sessionCookie) return null;
 
   let decoded;

@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/session-config";
+import {
+  LEGACY_SESSION_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  isHttpsRequest,
+  readSessionCookieFromStore,
+} from "@/lib/session-config";
 import {
   canAccessRoute,
   getRequiredRoutePermission,
@@ -20,17 +25,19 @@ function buildPublicUrl(path, request) {
   return new URL(path, request.url);
 }
 
-function withSecurityHeaders(response) {
+function withSecurityHeaders(response, request) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (!request || isHttpsRequest(request)) {
+    response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
 
-function denyApi(status, code, error) {
-  return withSecurityHeaders(NextResponse.json({ code, error }, { status }));
+function denyApi(status, code, error, request) {
+  return withSecurityHeaders(NextResponse.json({ code, error }, { status }), request);
 }
 
 export async function proxy(request) {
@@ -39,11 +46,11 @@ export async function proxy(request) {
   const isPublic = pathname === "/" || pathname.startsWith("/api/auth/");
 
   if (!isPublic) {
-    const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const sessionCookie = readSessionCookieFromStore(request.cookies);
 
     if (!sessionCookie) {
       if (isApi) {
-        return denyApi(401, "UNAUTHORIZED", "Sessão ausente ou expirada.");
+        return denyApi(401, "UNAUTHORIZED", "Sessão ausente ou expirada.", request);
       }
       console.info(
         "[AUDIT]",
@@ -54,7 +61,7 @@ export async function proxy(request) {
           receivedCookies: request.cookies.getAll().map((c) => c.name),
         })
       );
-      return withSecurityHeaders(NextResponse.redirect(buildPublicUrl("/", request)));
+      return withSecurityHeaders(NextResponse.redirect(buildPublicUrl("/", request)), request);
     }
 
     let apiTokenUid = null;
@@ -69,7 +76,8 @@ export async function proxy(request) {
         return denyApi(
           401,
           "UNAUTHORIZED",
-          "Token de autenticação ausente ou inválido."
+          "Token de autenticação ausente ou inválido.",
+          request
         );
       }
       apiTokenUid = tokenCheck.uid;
@@ -82,7 +90,7 @@ export async function proxy(request) {
 
       if (result.status === "invalid") {
         if (isApi) {
-          return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.");
+          return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.", request);
         }
         console.info(
           "[AUDIT]",
@@ -90,15 +98,17 @@ export async function proxy(request) {
         );
         const response = NextResponse.redirect(buildPublicUrl("/", request));
         response.cookies.delete(SESSION_COOKIE_NAME);
-        return withSecurityHeaders(response);
+        response.cookies.delete(LEGACY_SESSION_COOKIE_NAME);
+        return withSecurityHeaders(response, request);
       }
 
       if (result.status === "error") {
         if (isApi) {
-          return denyApi(503, "SERVER_ERROR", "Não foi possível validar suas permissões.");
+          return denyApi(503, "SERVER_ERROR", "Não foi possível validar suas permissões.", request);
         }
         return withSecurityHeaders(
-          NextResponse.redirect(buildPublicUrl("/home?acesso=indisponivel", request))
+          NextResponse.redirect(buildPublicUrl("/home?acesso=indisponivel", request)),
+          request
         );
       }
 
@@ -106,22 +116,24 @@ export async function proxy(request) {
         return denyApi(
           401,
           "UNAUTHORIZED",
-          "Token de autenticação incompatível com a sessão."
+          "Token de autenticação incompatível com a sessão.",
+          request
         );
       }
 
       if (!canAccessRoute(result.access, requiredRoute)) {
         if (isApi) {
-          return denyApi(403, "FORBIDDEN", "Você não tem acesso a este módulo.");
+          return denyApi(403, "FORBIDDEN", "Você não tem acesso a este módulo.", request);
         }
         return withSecurityHeaders(
-          NextResponse.redirect(buildPublicUrl("/home?acesso=negado", request))
+          NextResponse.redirect(buildPublicUrl("/home?acesso=negado", request)),
+          request
         );
       }
     }
   }
 
-  return withSecurityHeaders(NextResponse.next());
+  return withSecurityHeaders(NextResponse.next(), request);
 }
 
 export const config = {

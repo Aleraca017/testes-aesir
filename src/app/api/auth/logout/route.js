@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase";
-import { SESSION_COOKIE_NAME, sessionCookieOptions } from "@/lib/session-config";
+import {
+  LEGACY_SESSION_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  getSessionCookieOptions,
+  readSessionCookieFromStore,
+} from "@/lib/session-config";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 export async function POST(request) {
@@ -15,7 +20,7 @@ export async function POST(request) {
 
   // Revoga os refresh tokens do usuário para invalidar o cookie no servidor
   try {
-    const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const sessionCookie = readSessionCookieFromStore(request.cookies);
     if (adminAuth && sessionCookie) {
       const decoded = await adminAuth.verifySessionCookie(sessionCookie);
       await adminAuth.revokeRefreshTokens(decoded.uid);
@@ -30,10 +35,18 @@ export async function POST(request) {
     message: "Sessão encerrada com sucesso.",
   });
 
+  const cookieOpts = getSessionCookieOptions(request);
   response.cookies.set(SESSION_COOKIE_NAME, "", {
-    ...sessionCookieOptions,
+    ...cookieOpts,
     maxAge: 0,
   });
+  if (request.cookies.get(LEGACY_SESSION_COOKIE_NAME)) {
+    response.cookies.set(LEGACY_SESSION_COOKIE_NAME, "", {
+      ...cookieOpts,
+      secure: true,
+      maxAge: 0,
+    });
+  }
   response.headers.set("Cache-Control", "no-store");
 
   return response;
