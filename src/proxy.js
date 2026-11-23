@@ -54,11 +54,7 @@ export async function proxy(request) {
           receivedCookies: request.cookies.getAll().map((c) => c.name),
         })
       );
-      const noCookie = NextResponse.redirect(buildPublicUrl("/", request));
-      // TEMPORÁRIO (diagnóstico Cloud Run): remover depois de resolver
-      noCookie.headers.set("x-aesir-debug", `sem_cookie;esperado=${SESSION_COOKIE_NAME};recebidos=${request.cookies.getAll().map((c) => c.name).join("|")}`);
-      console.error("[AUDIT-PROXY] sem_cookie", pathname);
-      return withSecurityHeaders(noCookie);
+      return withSecurityHeaders(NextResponse.redirect(buildPublicUrl("/", request)));
     }
 
     let apiTokenUid = null;
@@ -93,9 +89,6 @@ export async function proxy(request) {
           JSON.stringify({ event: "proxy_sessao_invalida", pathname })
         );
         const response = NextResponse.redirect(buildPublicUrl("/", request));
-        // TEMPORÁRIO (diagnóstico Cloud Run): remover depois de resolver
-        response.headers.set("x-aesir-debug", "sessao_invalida");
-        console.error("[AUDIT-PROXY] sessao_invalida", pathname);
         response.cookies.delete(SESSION_COOKIE_NAME);
         return withSecurityHeaders(response);
       }
