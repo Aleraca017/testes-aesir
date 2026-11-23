@@ -95,13 +95,35 @@ export async function resolveAccess(sessionCookie) {
   let decoded;
   try {
     decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
+  } catch (error) {
+    console.info(
+      "[AUDIT]",
+      JSON.stringify({
+        event: "sessao_verificacao_falhou",
+        code: error?.code || "desconhecido",
+        message: error?.message || "",
+      })
+    );
     return { status: "invalid" };
   }
 
   try {
     const access = await loadAccess(decoded.uid);
-    if (!access) return { status: "invalid" };
+    if (!access) {
+      console.info("[AUDIT]", JSON.stringify({ event: "acesso_usuario_desabilitado", uid: decoded.uid }));
+      return { status: "invalid" };
+    }
+
+    console.info(
+      "[AUDIT]",
+      JSON.stringify({
+        event: "acesso_resolvido",
+        uid: decoded.uid,
+        role: access.role,
+        totalRotas: access.rotas.size,
+        totalAcoes: Object.keys(access.acoes).length,
+      })
+    );
 
     if (cache.size >= CACHE_MAX_ENTRIES) {
       for (const [k, v] of cache) {
@@ -113,7 +135,16 @@ export async function resolveAccess(sessionCookie) {
 
     return { status: "ok", access };
   } catch (error) {
-    console.error("[ACCESS] Falha ao resolver acesso:", error?.code || error?.message);
+    console.info(
+      "[AUDIT]",
+      JSON.stringify({
+        event: "acesso_erro_firestore",
+        uid: decoded.uid,
+        code: error?.code || "desconhecido",
+        message: error?.message || "",
+        databaseId: process.env.FIREBASE_DATABASE_ID || "(nao definido)",
+      })
+    );
     return { status: "error" };
   }
 }

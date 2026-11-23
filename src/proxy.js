@@ -45,8 +45,14 @@ export async function proxy(request) {
       if (isApi) {
         return denyApi(401, "UNAUTHORIZED", "Sessão ausente ou expirada.");
       }
-      console.warn(
-        `[PROXY] Redirecionando ${pathname} para /: cookie "${SESSION_COOKIE_NAME}" ausente. Cookies recebidos: [${request.cookies.getAll().map((c) => c.name).join(", ")}]`
+      console.info(
+        "[AUDIT]",
+        JSON.stringify({
+          event: "proxy_sem_cookie",
+          pathname,
+          expectedCookie: SESSION_COOKIE_NAME,
+          receivedCookies: request.cookies.getAll().map((c) => c.name),
+        })
       );
       return withSecurityHeaders(NextResponse.redirect(buildPublicUrl("/", request)));
     }
@@ -56,6 +62,10 @@ export async function proxy(request) {
       const token = extractBearerToken(request);
       const tokenCheck = verifyApiAuthToken(token, sessionCookie);
       if (!tokenCheck.ok) {
+        console.info(
+          "[AUDIT]",
+          JSON.stringify({ event: "proxy_token_api_invalido", pathname, reason: tokenCheck.reason })
+        );
         return denyApi(
           401,
           "UNAUTHORIZED",
@@ -74,7 +84,10 @@ export async function proxy(request) {
         if (isApi) {
           return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.");
         }
-        console.warn(`[PROXY] Redirecionando ${pathname} para /: sessão inválida.`);
+        console.info(
+          "[AUDIT]",
+          JSON.stringify({ event: "proxy_sessao_invalida", pathname })
+        );
         const response = NextResponse.redirect(buildPublicUrl("/", request));
         response.cookies.delete(SESSION_COOKIE_NAME);
         return withSecurityHeaders(response);
