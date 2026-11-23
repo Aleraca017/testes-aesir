@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
-import { hasPermission } from "@/lib/access";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 const MAX_MEDIA_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
-const EDIT_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 horas
 
 function sanitizeFileName(name) {
   if (typeof name !== "string" || !name.trim()) return "midia";
@@ -18,85 +16,16 @@ function sanitizeFileName(name) {
     .replace(/_+/g, "_");
 }
 
-function extractTimestampParts(val) {
-  if (!val) return { iso: null, ms: 0, ns: 0 };
-
+function toIsoStringOrNull(val) {
+  if (!val) return null;
   if (typeof val?.toDate === "function") {
-    const d = val.toDate();
-    const ms = d.getTime();
-    const ns =
-      typeof val.seconds === "number" && typeof val.nanoseconds === "number"
-        ? val.seconds * 1_000_000_000 + val.nanoseconds
-        : ms * 1_000_000;
-    return {
-      iso: Number.isNaN(ms) ? null : d.toISOString(),
-      ms: Number.isNaN(ms) ? 0 : ms,
-      ns: Number.isFinite(ns) ? ns : 0,
-    };
+    return val.toDate().toISOString();
   }
-
-  if (
-    typeof val === "object" &&
-    (typeof val.seconds === "number" || typeof val._seconds === "number")
-  ) {
-    const secs = typeof val.seconds === "number" ? val.seconds : val._seconds;
-    const nanos =
-      typeof val.nanoseconds === "number"
-        ? val.nanoseconds
-        : typeof val._nanoseconds === "number"
-        ? val._nanoseconds
-        : 0;
-    const ms = Math.floor(secs * 1000 + nanos / 1_000_000);
-    const ns = secs * 1_000_000_000 + nanos;
-    const d = new Date(ms);
-    return {
-      iso: Number.isNaN(d.getTime()) ? null : d.toISOString(),
-      ms: Number.isNaN(ms) ? 0 : ms,
-      ns: Number.isFinite(ns) ? ns : 0,
-    };
-  }
-
-  if (val instanceof Date) {
-    const ms = val.getTime();
-    return {
-      iso: Number.isNaN(ms) ? null : val.toISOString(),
-      ms: Number.isNaN(ms) ? 0 : ms,
-      ns: Number.isNaN(ms) ? 0 : ms * 1_000_000,
-    };
-  }
-
-  if (typeof val === "number" && Number.isFinite(val)) {
-    const d = new Date(val);
-    return {
-      iso: Number.isNaN(d.getTime()) ? null : d.toISOString(),
-      ms: val,
-      ns: val * 1_000_000,
-    };
-  }
-
   if (typeof val === "string") {
     const d = new Date(val);
-    const ms = d.getTime();
-    return {
-      iso: Number.isNaN(ms) ? null : d.toISOString(),
-      ms: Number.isNaN(ms) ? 0 : ms,
-      ns: Number.isNaN(ms) ? 0 : ms * 1_000_000,
-    };
+    return isNaN(d.getTime()) ? null : d.toISOString();
   }
-
-  return { iso: null, ms: 0, ns: 0 };
-}
-
-function toIsoStringOrNull(val) {
-  return extractTimestampParts(val).iso;
-}
-
-function compareCheckpointsAsc(a, b) {
-  const msDiff = (a.criadoEmMs || 0) - (b.criadoEmMs || 0);
-  if (msDiff !== 0) return msDiff;
-  const nsDiff = (a.criadoEmNs || 0) - (b.criadoEmNs || 0);
-  if (nsDiff !== 0) return nsDiff;
-  return String(a.id || "").localeCompare(String(b.id || ""));
+  return null;
 }
 
 function inferAutorOrigem(data) {
@@ -115,11 +44,9 @@ function inferAutorOrigem(data) {
 
 function mapCheckpointDoc(doc) {
   const data = doc.data() || {};
-  const isExcluido = Boolean(data.excluido);
-  const criadoParts = extractTimestampParts(data.criadoEm);
   return {
     id: doc.id,
-    texto: isExcluido ? "" : data.texto || "",
+    texto: data.texto || "",
     autorUid: data.autorUid || "",
     autorNome: data.autorNome || "Analista",
     autorEmail: data.autorEmail || "",
@@ -127,22 +54,12 @@ function mapCheckpointDoc(doc) {
     autorOrigem: inferAutorOrigem(data),
     autorCargo: data.autorCargo || "",
     autorTimeCliente: data.autorTimeCliente || "",
-    imagens: isExcluido ? [] : Array.isArray(data.imagens) ? data.imagens : [],
-    arquivos: isExcluido ? [] : Array.isArray(data.arquivos) ? data.arquivos : [],
-    audio: isExcluido ? null : data.audio || null,
-    replyTo: isExcluido ? null : data.replyTo || null,
-    marco: isExcluido ? null : data.marco || null,
-    criadoEm: criadoParts.iso,
-    criadoEmMs: criadoParts.ms,
-    criadoEmNs: criadoParts.ns,
-    editado: Boolean(data.editado),
-    editadoEm: toIsoStringOrNull(data.editadoEm),
-    editadoPorUid: data.editadoPorUid || null,
-    editadoPorNome: data.editadoPorNome || null,
-    excluido: isExcluido,
-    excluidoEm: toIsoStringOrNull(data.excluidoEm),
-    excluidoPorUid: data.excluidoPorUid || null,
-    excluidoPorNome: data.excluidoPorNome || null,
+    imagens: Array.isArray(data.imagens) ? data.imagens : [],
+    arquivos: Array.isArray(data.arquivos) ? data.arquivos : [],
+    audio: data.audio || null,
+    replyTo: data.replyTo || null,
+    marco: data.marco || null,
+    criadoEm: toIsoStringOrNull(data.criadoEm),
   };
 }
 
@@ -239,7 +156,8 @@ export async function GET(request, context) {
       const collectionRef = adminDb
         .collection("tickets")
         .doc(ticketId)
-        .collection("checkpoints");
+        .collection("checkpoints")
+        .orderBy("criadoEm", "asc");
 
       unsubscribe = collectionRef.onSnapshot(
         (snapshot) => {
@@ -247,7 +165,6 @@ export async function GET(request, context) {
           snapshot.forEach((doc) => {
             checkpoints.push(mapCheckpointDoc(doc));
           });
-          checkpoints.sort(compareCheckpointsAsc);
           sendEvent("checkpoints", { checkpoints });
         },
         (err) => {
@@ -553,8 +470,8 @@ export async function POST(request, context) {
       ticketData.statusTicket === "pendente" ||
       ticketData.statusTicket === "aberto"
     ) {
-      ticketUpdate.statusTicket = "análise";
-      ticketUpdate.status = "análise";
+      ticketUpdate.statusTicket = "em tratativa";
+      ticketUpdate.status = "em tratativa";
     }
 
     await ticketRef.update(ticketUpdate);
@@ -569,17 +486,13 @@ export async function POST(request, context) {
       temMarco: Boolean(sanitizedMarco),
     });
 
-    const agoraParts = extractTimestampParts(agora);
-
     return NextResponse.json(
       {
         success: true,
         checkpoint: {
           id: checkpointRef.id,
           ...checkpointData,
-          criadoEm: agoraParts.iso,
-          criadoEmMs: agoraParts.ms,
-          criadoEmNs: agoraParts.ns,
+          criadoEm: agora.toDate().toISOString(),
         },
       },
       { status: 201 }
@@ -596,7 +509,7 @@ export async function POST(request, context) {
   }
 }
 
-// PATCH /api/tickets/interno/tratativas/[id]/chat -> Atualiza Marco ou edita texto de um checkpoint específico
+// PATCH /api/tickets/interno/tratativas/[id]/chat -> Cria, atualiza ou remove um Marco em um checkpoint específico
 export async function PATCH(request, context) {
   const ip = getClientIp(request);
 
@@ -628,7 +541,7 @@ export async function PATCH(request, context) {
     const ticketId = resolvedParams?.id?.trim();
 
     const body = await request.json();
-    const { checkpointId, marco, texto } = body ?? {};
+    const { checkpointId, marco } = body ?? {};
 
     if (!ticketId || !checkpointId || typeof checkpointId !== "string") {
       return NextResponse.json(
@@ -638,116 +551,6 @@ export async function PATCH(request, context) {
         },
         { status: 400 }
       );
-    }
-
-    const cpRef = adminDb
-      .collection("tickets")
-      .doc(ticketId)
-      .collection("checkpoints")
-      .doc(checkpointId.trim());
-
-    // Fluxo de edição de texto da mensagem
-    if (texto !== undefined) {
-      const cpSnap = await cpRef.get();
-      if (!cpSnap.exists) {
-        return NextResponse.json(
-          { code: "NOT_FOUND", error: "Mensagem não encontrada no chat." },
-          { status: 404 }
-        );
-      }
-
-      const cpData = cpSnap.data() || {};
-      if (cpData.excluido) {
-        return NextResponse.json(
-          {
-            code: "INVALID_STATE",
-            error: "Mensagens excluídas não podem ser editadas.",
-          },
-          { status: 400 }
-        );
-      }
-      const canEditFull = hasPermission(auth.access, "editar_mensagem_full", {
-        strict: true,
-      });
-      const isAuthor = cpData.autorUid === auth.access.uid;
-
-      if (!canEditFull) {
-        if (!isAuthor) {
-          return NextResponse.json(
-            {
-              code: "FORBIDDEN",
-              error: "Você só pode editar as suas próprias mensagens.",
-            },
-            { status: 403 }
-          );
-        }
-
-        const criadoEmMs =
-          typeof cpData.criadoEm?.toMillis === "function"
-            ? cpData.criadoEm.toMillis()
-            : cpData.criadoEm
-            ? new Date(cpData.criadoEm).getTime()
-            : 0;
-
-        if (!criadoEmMs || Date.now() - criadoEmMs > EDIT_WINDOW_MS) {
-          return NextResponse.json(
-            {
-              code: "EDIT_WINDOW_EXPIRED",
-              error: "O prazo de 2 horas para editar esta mensagem expirou.",
-            },
-            { status: 403 }
-          );
-        }
-      }
-
-      const novoTexto = typeof texto === "string" ? texto.trim() : "";
-      const hasMedia =
-        (Array.isArray(cpData.imagens) && cpData.imagens.length > 0) ||
-        (Array.isArray(cpData.arquivos) && cpData.arquivos.length > 0) ||
-        Boolean(cpData.audio);
-
-      if (!novoTexto && !hasMedia) {
-        return NextResponse.json(
-          {
-            code: "INVALID_INPUT",
-            error: "O texto da mensagem não pode ficar vazio.",
-          },
-          { status: 400 }
-        );
-      }
-
-      const userSnap = await adminDb
-        .collection("usuarios")
-        .doc(auth.access.uid)
-        .get();
-      const userData = userSnap.exists ? userSnap.data() || {} : {};
-      const editorNome = userData.nome || userData.email || "Analista";
-      const agora = Timestamp.now();
-
-      await cpRef.update({
-        texto: novoTexto,
-        editado: true,
-        editadoEm: agora,
-        editadoPorUid: auth.access.uid,
-        editadoPorNome: editorNome,
-      });
-
-      await auditLog("ticket_checkpoint_editado", {
-        ip,
-        editadoPorUid: auth.access.uid,
-        ticketId,
-        checkpointId: checkpointId.trim(),
-        usouPermissaoFull: canEditFull,
-      });
-
-      return NextResponse.json({
-        success: true,
-        texto: novoTexto,
-        editado: true,
-        editadoEm: agora.toDate().toISOString(),
-        editadoPorUid: auth.access.uid,
-        editadoPorNome: editorNome,
-      });
     }
 
     const sanitizedMarco =
@@ -761,9 +564,14 @@ export async function PATCH(request, context) {
           }
         : null;
 
-    await cpRef.update({
-      marco: sanitizedMarco,
-    });
+    await adminDb
+      .collection("tickets")
+      .doc(ticketId)
+      .collection("checkpoints")
+      .doc(checkpointId.trim())
+      .update({
+        marco: sanitizedMarco,
+      });
 
     await auditLog("ticket_checkpoint_marco_atualizado", {
       ip,
@@ -782,136 +590,7 @@ export async function PATCH(request, context) {
     return NextResponse.json(
       {
         code: "SERVER_ERROR",
-        error: "Não foi possível atualizar a mensagem do chat.",
-      },
-      { status: 500 }
-    );
-  }
-}
-
-// DELETE /api/tickets/interno/tratativas/[id]/chat -> Exclui uma mensagem do chat (exige permissão editar_mensagem_full)
-export async function DELETE(request, context) {
-  const ip = getClientIp(request);
-
-  try {
-    if (!isSameOrigin(request)) {
-      return NextResponse.json(
-        { code: "FORBIDDEN", error: "Origem da requisição não autorizada." },
-        { status: 403 }
-      );
-    }
-
-    const auth = await authorize({
-      rota: "tickets-interno-tratativas",
-      acao: "editar_mensagem_full",
-      strict: true,
-      request,
-    });
-    if (!auth.ok) return auth.response;
-
-    if (!adminDb) {
-      return NextResponse.json(
-        {
-          code: "SERVER_ERROR",
-          error: "Serviço de banco de dados indisponível.",
-        },
-        { status: 503 }
-      );
-    }
-
-    const resolvedParams = await context.params;
-    const ticketId = resolvedParams?.id?.trim();
-
-    const { searchParams } = new URL(request.url);
-    let checkpointId = searchParams.get("checkpointId")?.trim() || "";
-
-    if (!checkpointId) {
-      try {
-        const body = await request.json();
-        if (typeof body?.checkpointId === "string") {
-          checkpointId = body.checkpointId.trim();
-        }
-      } catch {
-        // body vazio
-      }
-    }
-
-    if (!ticketId || !checkpointId) {
-      return NextResponse.json(
-        {
-          code: "INVALID_INPUT",
-          error: "Identificadores do ticket e da mensagem são obrigatórios.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const cpRef = adminDb
-      .collection("tickets")
-      .doc(ticketId)
-      .collection("checkpoints")
-      .doc(checkpointId);
-    const cpSnap = await cpRef.get();
-
-    if (!cpSnap.exists) {
-      return NextResponse.json(
-        { code: "NOT_FOUND", error: "Mensagem não encontrada no chat." },
-        { status: 404 }
-      );
-    }
-
-    const cpData = cpSnap.data() || {};
-
-    if (cpData.excluido) {
-      return NextResponse.json({
-        success: true,
-        checkpointId,
-        excluido: true,
-        excluidoEm: toIsoStringOrNull(cpData.excluidoEm),
-        excluidoPorUid: cpData.excluidoPorUid || auth.access.uid,
-        excluidoPorNome: cpData.excluidoPorNome || "Analista",
-      });
-    }
-
-    const userSnap = await adminDb
-      .collection("usuarios")
-      .doc(auth.access.uid)
-      .get();
-    const userData = userSnap.exists ? userSnap.data() || {} : {};
-    const excluidoPorNome = userData.nome || userData.email || "Analista";
-    const agora = Timestamp.now();
-
-    // Soft delete: preserva texto e anexos originais no Firestore
-    await cpRef.update({
-      excluido: true,
-      excluidoEm: agora,
-      excluidoPorUid: auth.access.uid,
-      excluidoPorNome,
-    });
-
-    await auditLog("ticket_checkpoint_excluido", {
-      ip,
-      excluidoPorUid: auth.access.uid,
-      excluidoPorNome,
-      ticketId,
-      checkpointId,
-      autorOriginalUid: cpData.autorUid || "",
-    });
-
-    return NextResponse.json({
-      success: true,
-      checkpointId,
-      excluido: true,
-      excluidoEm: agora.toDate().toISOString(),
-      excluidoPorUid: auth.access.uid,
-      excluidoPorNome,
-    });
-  } catch (error) {
-    console.error("[TICKET_CHAT_DELETE]", error?.code || error?.message);
-    return NextResponse.json(
-      {
-        code: "SERVER_ERROR",
-        error: "Não foi possível excluir a mensagem do chat.",
+        error: "Não foi possível atualizar o marco do checkpoint.",
       },
       { status: 500 }
     );

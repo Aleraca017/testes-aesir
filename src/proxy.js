@@ -97,6 +97,9 @@ export async function proxy(request) {
           JSON.stringify({ event: "proxy_sessao_invalida", pathname })
         );
         const response = NextResponse.redirect(buildPublicUrl("/", request));
+        // TEMPORÁRIO (diagnóstico Cloud Run): remover depois de resolver
+        response.headers.set("x-aesir-debug", "sessao_invalida");
+        console.error("[AUDIT-PROXY] sessao_invalida", pathname);
         response.cookies.delete(SESSION_COOKIE_NAME);
         response.cookies.delete(LEGACY_SESSION_COOKIE_NAME);
         return withSecurityHeaders(response, request);

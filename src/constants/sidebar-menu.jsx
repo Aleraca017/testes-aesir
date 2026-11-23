@@ -20,7 +20,6 @@ import {
   ClipboardCheck,
   Ticket,
   FilePlus2,
-  History,
   ClipboardList as ClipboardListIcon,
 } from "lucide-react";
 
@@ -43,12 +42,6 @@ export const SIDEBAR_MENU = [
         label: "Nova Solicitação",
         href: "/tickets/cliente/nova",
         icon: FilePlus2,
-      },
-      {
-        id: "tickets-cliente-historico",
-        label: "Histórico",
-        href: "/tickets/cliente/historico",
-        icon: History,
       },
       {
         id: "tickets-interno-tratativas",

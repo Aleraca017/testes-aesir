@@ -163,24 +163,7 @@ export async function GET(request) {
     }
 
     const permissoesWfm = [
-      {
-        id: "controlar_status_solicitacoes",
-        descricao:
-          "Retroceder ou alterar livremente o status de solicitações já avançadas ou finalizadas",
-        categoria: "Tickets",
-      },
-      {
-        id: "editar_mensagem_full",
-        descricao:
-          "Editar mensagens do chat de tratativas a qualquer momento e realizar exclusão lógica (soft delete)",
-        categoria: "Tickets",
-      },
-      {
-        id: "visualizar_tickets_clientes",
-        descricao:
-          "Visualizar solicitações e chats na visão de histórico dos clientes em modo somente leitura",
-        categoria: "Tickets",
-      },
+     
     ];
 
     for (const permWfm of permissoesWfm) {

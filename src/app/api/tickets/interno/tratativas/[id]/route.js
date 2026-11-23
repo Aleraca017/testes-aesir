@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
-import { hasPermission } from "@/lib/access";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
@@ -186,18 +185,6 @@ export async function GET(request, context) {
         email: userData.email || "",
         role: auth.access.role,
         isAdmin: auth.access.isAdmin,
-        permissoes: {
-          controlar_status_solicitacoes: hasPermission(
-            auth.access,
-            "controlar_status_solicitacoes",
-            { strict: true }
-          ),
-          editar_mensagem_full: hasPermission(
-            auth.access,
-            "editar_mensagem_full",
-            { strict: true }
-          ),
-        },
       },
     });
   } catch (error) {
@@ -293,14 +280,8 @@ export async function PATCH(request, context) {
       updatePayload.blocoNotasInterno = blocoNotasInterno;
     }
 
-    const canControlStatus = hasPermission(
-      auth.access,
-      "controlar_status_solicitacoes",
-      { strict: true }
-    );
-
     if (assumirTratativa === true) {
-      if (currentRank >= 3 && !canControlStatus) {
+      if (currentRank >= 3) {
         return NextResponse.json(
           {
             code: "INVALID_TRANSITION",
@@ -322,41 +303,35 @@ export async function PATCH(request, context) {
       const nextStatusNorm = normalizeTicketStatus(statusTicket);
       const nextRank = getStatusRank(nextStatusNorm);
 
-      if (!canControlStatus) {
-        if (!currentData.tratadoPorUid || currentStatusNorm === "pendente") {
-          return NextResponse.json(
-            {
-              code: "ASSUME_REQUIRED",
-              error: "Assuma a tratativa do ticket antes de alterar o status.",
-            },
-            { status: 400 }
-          );
-        }
-
-        if (currentRank >= 3 && nextStatusNorm !== currentStatusNorm) {
-          return NextResponse.json(
-            {
-              code: "INVALID_TRANSITION",
-              error:
-                "Solicitações concluídas ou canceladas não podem ter o status revertido.",
-            },
-            { status: 400 }
-          );
-        }
-
-        if (nextRank < currentRank) {
-          return NextResponse.json(
-            {
-              code: "INVALID_TRANSITION",
-              error: "Não é permitido voltar para um status anterior.",
-            },
-            { status: 400 }
-          );
-        }
+      if (!currentData.tratadoPorUid || currentStatusNorm === "pendente") {
+        return NextResponse.json(
+          {
+            code: "ASSUME_REQUIRED",
+            error: "Assuma a tratativa do ticket antes de alterar o status.",
+          },
+          { status: 400 }
+        );
       }
 
-      if (nextStatusNorm !== "concluído") {
-        updatePayload.statusConclusao = null;
+      if (currentRank >= 3 && nextStatusNorm !== currentStatusNorm) {
+        return NextResponse.json(
+          {
+            code: "INVALID_TRANSITION",
+            error:
+              "Solicitações concluídas ou canceladas não podem ter o status revertido.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (nextRank < currentRank) {
+        return NextResponse.json(
+          {
+            code: "INVALID_TRANSITION",
+            error: "Não é permitido voltar para um status anterior.",
+          },
+          { status: 400 }
+        );
       }
 
       if (nextStatusNorm === "concluído" && currentData.solicitacaoId) {
