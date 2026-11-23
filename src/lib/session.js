@@ -7,12 +7,15 @@ import { getUserProfile } from "@/lib/user-profile";
 // Valida o session cookie no servidor (assinatura, expiração e revogação).
 // Retorna null se não houver sessão válida.
 export async function getSession() {
+  // Ler cookies() ANTES de qualquer retorno antecipado: marca a renderização como dinâmica.
+  // Sem isso, no build (sem env do Firebase) o resultado "sem sessão" é pré-renderizado e cacheado.
+  const cookieStore = await cookies();
+
   if (!adminAuth) {
     console.info("[AUDIT]", JSON.stringify({ event: "session_sem_admin_auth" }));
     return null;
   }
 
-  const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!sessionCookie) return null;
 
