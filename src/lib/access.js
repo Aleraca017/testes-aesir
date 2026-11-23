@@ -96,7 +96,7 @@ export async function resolveAccess(sessionCookie) {
   try {
     decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
   } catch (error) {
-    console.info(
+    console.error(
       "[AUDIT]",
       JSON.stringify({
         event: "sessao_verificacao_falhou",
