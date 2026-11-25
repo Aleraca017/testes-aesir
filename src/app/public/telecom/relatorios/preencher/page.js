@@ -8,7 +8,6 @@ import React, {
   useRef,
 } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -23,8 +22,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Send,
-  Sun,
-  Moon,
   X,
   RefreshCw,
   Square,
@@ -35,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const PUBLIC_API = "/api/public/telecom/relatorios/preencher";
@@ -163,7 +161,6 @@ function PreencherRelatorioContent() {
   const searchParams = useSearchParams();
   const relatorioId = (searchParams.get("id") || "").trim();
   const rawToken = (searchParams.get("token") || "").trim();
-  const { theme, setTheme } = useTheme();
 
   const [isMobile] = useState(detectMobileDevice);
   const [loading, setLoading] = useState(true);
@@ -260,66 +257,148 @@ function PreencherRelatorioContent() {
     };
   }, [relatorioId, rawToken, publicFetch]);
 
-  // Solicita geolocalização automaticamente em dispositivos móveis
-  const solicitarLocalizacaoMobile = useCallback(async () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGeoInfo((prev) => ({ ...prev, status: "denied" }));
-      return null;
-    }
-
-    setGeoInfo((prev) => ({ ...prev, status: "loading" }));
-    return new Promise((resolve) => {
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          let enderecoExtenso = relatorio?.enderecoSite || "";
-
-          try {
-            const res = await publicFetch(
-              `${PUBLIC_API}?id=${encodeURIComponent(
-                relatorioId
-              )}&action=reverse_geocode&lat=${lat}&lng=${lng}`,
-              { method: "GET", cache: "no-store" }
-            );
-            const data = await res.json();
-            if (res.ok && data.enderecoExtenso) {
-              enderecoExtenso = data.enderecoExtenso;
-            }
-          } catch {
-            // fallback para endereço do site
-          }
-
-          const nextGeo = {
-            status: "ready",
-            latitude: lat,
-            longitude: lng,
-            enderecoExtenso:
-              enderecoExtenso || `Lat ${lat.toFixed(6)}, Lng ${lng.toFixed(6)}`,
-          };
-          setGeoInfo(nextGeo);
-          resolve(nextGeo);
-        },
-        () => {
-          setGeoInfo((prev) => ({ ...prev, status: "denied" }));
-          toast.error("Permissão de localização necessária", {
+  // Solicita geolocalização em dispositivos móveis preservando o gesto do usuário (toque)
+  const solicitarLocalizacaoMobile = useCallback(
+    ({ silentToast = false } = {}) => {
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        setGeoInfo((prev) => ({ ...prev, status: "insecure" }));
+        if (!silentToast) {
+          toast.error("Conexão sem HTTPS no celular", {
             description:
-              "Ative o GPS no navegador para gravar o endereço na foto.",
+              "Navegadores móveis só abrem o pedido de GPS e Câmera em endereços HTTPS.",
           });
-          resolve(null);
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-      );
-    });
-  }, [publicFetch, relatorioId, relatorio?.enderecoSite]);
+        }
+        return Promise.resolve(null);
+      }
 
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        setGeoInfo((prev) => ({ ...prev, status: "denied" }));
+        if (!silentToast) {
+          toast.error("GPS indisponível neste navegador.");
+        }
+        return Promise.resolve(null);
+      }
+
+      setGeoInfo((prev) => ({ ...prev, status: "loading" }));
+
+      const processarSucesso = async (pos, resolve) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        let enderecoExtenso = relatorio?.enderecoSite || "";
+
+        try {
+          const res = await publicFetch(
+            `${PUBLIC_API}?id=${encodeURIComponent(
+              relatorioId
+            )}&action=reverse_geocode&lat=${lat}&lng=${lng}`,
+            { method: "GET", cache: "no-store" }
+          );
+          const data = await res.json();
+          if (res.ok && data.enderecoExtenso) {
+            enderecoExtenso = data.enderecoExtenso;
+          }
+        } catch {
+          // fallback para endereço do site
+        }
+
+        const nextGeo = {
+          status: "ready",
+          latitude: lat,
+          longitude: lng,
+          enderecoExtenso:
+            enderecoExtenso || `Lat ${lat.toFixed(6)}, Lng ${lng.toFixed(6)}`,
+        };
+        setGeoInfo(nextGeo);
+        resolve(nextGeo);
+      };
+
+      // IMPORTANTE: getCurrentPosition deve rodar sincronamente no clique para iOS/Android exibir o prompt nativo
+      return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            processarSucesso(pos, resolve);
+          },
+          (err) => {
+            // Se falhou por timeout (3) ou indisponibilidade de alta precisão (2), tenta rede/Wi-Fi
+            if (err?.code === 2 || err?.code === 3) {
+              navigator.geolocation.getCurrentPosition(
+                (posFallback) => {
+                  processarSucesso(posFallback, resolve);
+                },
+                (errFallback) => {
+                  setGeoInfo((prev) => ({ ...prev, status: "denied" }));
+                  if (!silentToast) {
+                    toast.error("Não foi possível obter o GPS", {
+                      description:
+                        errFallback?.code === 1
+                          ? "Permissão bloqueada no navegador. Libere a Localização no ícone de cadeado ao lado da URL."
+                          : "Verifique se a Localização do aparelho está ativada.",
+                    });
+                  }
+                  resolve(null);
+                },
+                { enableHighAccuracy: false, timeout: 12000, maximumAge: 120000 }
+              );
+              return;
+            }
+
+            setGeoInfo((prev) => ({ ...prev, status: "denied" }));
+            if (!silentToast) {
+              toast.error("Permissão de localização bloqueada", {
+                description:
+                  "Toque no ícone de cadeado/configurações na barra de endereço do navegador e permita Localização.",
+              });
+            }
+            resolve(null);
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+        );
+      });
+    },
+    [publicFetch, relatorioId, relatorio?.enderecoSite]
+  );
+
+  // Verifica estado inicial da permissão sem disparar erro automático sem gesto do usuário
   useEffect(() => {
-    if (!loading && relatorio && isMobile && geoInfo.status === "idle") {
-      const timer = setTimeout(() => {
-        solicitarLocalizacaoMobile();
-      }, 150);
-      return () => clearTimeout(timer);
+    if (loading || !relatorio || !isMobile || geoInfo.status !== "idle") return;
+
+    let cancelled = false;
+    async function checkInitialPermission() {
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        if (!cancelled) {
+          setGeoInfo((prev) => ({ ...prev, status: "insecure" }));
+        }
+        return;
+      }
+
+      if (navigator.permissions?.query) {
+        try {
+          const perm = await navigator.permissions.query({
+            name: "geolocation",
+          });
+          if (cancelled) return;
+          if (perm.state === "granted") {
+            solicitarLocalizacaoMobile({ silentToast: true });
+          } else if (perm.state === "denied") {
+            setGeoInfo((prev) => ({ ...prev, status: "denied" }));
+          } else {
+            setGeoInfo((prev) => ({ ...prev, status: "prompt" }));
+          }
+          return;
+        } catch {
+          // Safari antigo não suporta query('geolocation') -> aguarda toque explícito
+        }
+      }
+
+      if (!cancelled) {
+        setGeoInfo((prev) => ({ ...prev, status: "prompt" }));
+      }
     }
+
+    checkInitialPermission();
+    return () => {
+      cancelled = true;
+    };
   }, [loading, relatorio, isMobile, geoInfo.status, solicitarLocalizacaoMobile]);
 
   const stopCameraStream = useCallback(() => {
@@ -396,11 +475,18 @@ function PreencherRelatorioContent() {
     }
   };
 
-  // Abre câmera ao vivo no mobile
+  // Abre câmera ao vivo no mobile disparando GPS e Câmera no mesmo gesto do usuário
   const abrirCameraMobile = async (faseId, campoId) => {
-    let geo = geoInfo;
-    if (geo.status !== "ready") {
-      geo = await solicitarLocalizacaoMobile();
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      toast.error("Conexão sem HTTPS no celular", {
+        description:
+          "Use o botão 'Câmera Nativa' ao lado ou abra o link com HTTPS.",
+      });
+      return;
+    }
+
+    if (geoInfo.status !== "ready" && geoInfo.status !== "loading") {
+      solicitarLocalizacaoMobile({ silentToast: true });
     }
 
     if (
@@ -408,7 +494,7 @@ function PreencherRelatorioContent() {
       !navigator.mediaDevices?.getUserMedia
     ) {
       toast.error("Câmera direta indisponível neste navegador", {
-        description: "Use o botão de captura do aparelho abaixo.",
+        description: "Use o botão 'Câmera Nativa' ao lado.",
       });
       return;
     }
@@ -480,8 +566,8 @@ function PreencherRelatorioContent() {
 
     try {
       let geo = geoInfo;
-      if (geo.status !== "ready") {
-        geo = await solicitarLocalizacaoMobile();
+      if (geo.status !== "ready" && geo.status !== "insecure") {
+        geo = await solicitarLocalizacaoMobile({ silentToast: true });
       }
       const imgEl = await fileToImageElement(rawFile);
       const watermarked = await aplicarTimestampFotoCanvas(
@@ -836,44 +922,60 @@ function PreencherRelatorioContent() {
             </div>
           </div>
 
-          <button
-            type="button"
-            aria-label="Alternar tema"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 cursor-pointer"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 
       <div className="mx-auto max-w-3xl px-4 pt-5 space-y-5">
         {/* Status GPS no Mobile */}
         {isMobile && (
-          <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <MapPin className="h-4 w-4 text-blue-500 shrink-0" />
-              <span className="truncate">
+          <div
+            className={cn(
+              "rounded-xl border px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs",
+              geoInfo.status === "insecure"
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                : geoInfo.status === "ready"
+                ? "border-emerald-500/30 bg-emerald-500/5"
+                : "border-blue-500/30 bg-blue-500/5"
+            )}
+          >
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <MapPin
+                className={cn(
+                  "h-4 w-4 shrink-0 mt-0.5 sm:mt-0",
+                  geoInfo.status === "ready"
+                    ? "text-emerald-500"
+                    : geoInfo.status === "insecure"
+                    ? "text-amber-500"
+                    : "text-blue-500"
+                )}
+              />
+              <span className="leading-relaxed">
                 {geoInfo.status === "ready"
                   ? geoInfo.enderecoExtenso
                   : geoInfo.status === "loading"
-                  ? "Obtendo localização GPS para carimbo das fotos..."
-                  : "Ative o GPS para gravar endereço e data/hora nas fotos."}
+                  ? "Solicitando localização GPS do aparelho..."
+                  : geoInfo.status === "insecure"
+                  ? "Acesso sem HTTPS detectado: navegadores no celular bloqueiam o pedido de GPS e câmera ao vivo em HTTP. Use HTTPS (ou a Câmera Nativa abaixo)."
+                  : geoInfo.status === "denied"
+                  ? "Localização bloqueada no navegador. Libere no cadeado ao lado da URL e toque em Permitir GPS."
+                  : "Toque em Permitir GPS para autorizar a localização e carimbar o endereço nas fotos."}
               </span>
             </div>
-            {geoInfo.status !== "ready" && (
+            {geoInfo.status !== "ready" && geoInfo.status !== "insecure" && (
               <Button
                 type="button"
-                size="xs"
-                variant="outline"
-                onClick={solicitarLocalizacaoMobile}
+                size="sm"
+                onClick={() => solicitarLocalizacaoMobile()}
+                disabled={geoInfo.status === "loading"}
+                className="bg-blue-600 text-white hover:bg-blue-700 text-xs shrink-0"
               >
-                <RefreshCw className="h-3 w-3" />
-                GPS
+                {geoInfo.status === "loading" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Permitir GPS
               </Button>
             )}
           </div>
