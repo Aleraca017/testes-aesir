@@ -1,0 +1,5194 @@
+[
+  {
+    "ARMÁRIO": "AMMNS007H",
+    "DSLAN 1": "AMMNS_MSAN0008",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ARIDUANA S\/ - MANAUS - AM",
+    "Lat": "-3.0644218849435156",
+    "Long": " -60.020979680120945"
+  },
+  {
+    "ARMÁRIO": "AMMNS008H",
+    "DSLAN 1": "AMMNS_MSAN0006",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DOM JOAO VI 8 - MANAUS - AM",
+    "Lat": "-3.077704526736945",
+    "Long": " -60.00791899859905"
+  },
+  {
+    "ARMÁRIO": "AMMNS013H",
+    "DSLAN 1": "AMMNS_MSAN0007",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA QUATRO, NUMERO 2 PRÓXIMA A ARENA FUTEBOL ARTE - MANAUS - AM",
+    "Lat": "-3.0864332019900598",
+    "Long": " -60.03185100853443"
+  },
+  {
+    "ARMÁRIO": "AMMNS014H",
+    "DSLAN 1": "AMMNS_MSAN0004",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TIRZA CARVALHO, 11 - MANAUS - AM",
+    "Lat": "-3.0916783406960735",
+    "Long": " -60.00282883644104"
+  },
+  {
+    "ARMÁRIO": "AMMNS015H",
+    "DSLAN 1": "AMMNS_MSAN0001",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA NATAL, 415 - MANAUS - AM",
+    "Lat": "-3.1077005101579553",
+    "Long": " -60.01348089426755"
+  },
+  {
+    "ARMÁRIO": "AMMNS019H",
+    "DSLAN 1": "AMMNS_MSAN0010",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "AVENIDA AIRAO, S\/N - MANAUS - AM",
+    "Lat": "-3.1171068680417076",
+    "Long": " -60.01726079732179"
+  },
+  {
+    "ARMÁRIO": "AMMNS020H",
+    "DSLAN 1": "AMMNS_MSAN0003",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA SETE DE SETEMBRO, 1801 - MANAUS - AM",
+    "Lat": "-3.1346033335529535",
+    "Long": " -60.01505568623543"
+  },
+  {
+    "ARMÁRIO": "AMMNS024H",
+    "DSLAN 1": "AMMNS_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "AVENIDA AIRAO, S\/N - MANAUS - AM",
+    "Lat": "-3.1170412511441943",
+    "Long": " -60.01720447093249"
+  },
+  {
+    "ARMÁRIO": "AMMNS025H",
+    "DSLAN 1": "AMMNS_MSAN0005",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TIRZA CARVALHO, 11 - MANAUS - AM",
+    "Lat": "-3.091466754572241",
+    "Long": " -60.00285532325506"
+  },
+  {
+    "ARMÁRIO": "AMMNS027H",
+    "DSLAN 1": "AMMNS_MSAN0014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - JOSÉ DIÓGENES CAVALCANTI",
+    "Endereço": "RUA BRASIL, 529 - MANAUS - AM",
+    "Lat": "-3.103080493718624",
+    "Long": " -60.050864517688744"
+  },
+  {
+    "ARMÁRIO": "AMMNS028H",
+    "DSLAN 1": "AMMNS_MSAN0012",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "DESEMBARGADOR JOAO MACHADO , 20 - MANAUS - AM",
+    "Lat": "-3.0693008661483505",
+    "Long": " -60.05659371614456"
+  },
+  {
+    "ARMÁRIO": "AMMNS029H",
+    "DSLAN 1": "AMMNS_MSAN0015",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA PROJETADA , 159 - MANAUS - AM",
+    "Lat": "-3.072902586558631",
+    "Long": " -60.07421851158142"
+  },
+  {
+    "ARMÁRIO": "AMMNS030H",
+    "DSLAN 1": "AMMNS_MSAN0016",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "TRAVESSA ARAPOTI 152, NOVA CIDADE - MANAUS - AM",
+    "Lat": "-3.025410665313894",
+    "Long": " -59.998065903782845"
+  },
+  {
+    "ARMÁRIO": "AMMNS031H",
+    "DSLAN 1": "AMMNS_MSAN0017",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA NOEL NUTELS, 2875 - CIDADE NOVA - AMAZONAS - AM",
+    "Lat": "-3.0292599555675137",
+    "Long": " -59.977157413959496"
+  },
+  {
+    "ARMÁRIO": "AMMNS032H",
+    "DSLAN 1": "AMMNS_MSAN0020",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Cel. Joaquim José Gusmão, 143 - Flores - MANAUS - AM",
+    "Lat": "-3.0421506423961873",
+    "Long": " -59.99661080539227"
+  },
+  {
+    "ARMÁRIO": "AMMNS033H",
+    "DSLAN 1": "AMMNS_MSAN0019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "VISCONDE DE SINIBU, 1245 - MANAUS - AM",
+    "Lat": "-3.0494540243117707",
+    "Long": " -59.99120179563761"
+  },
+  {
+    "ARMÁRIO": "AMMNS034H",
+    "DSLAN 1": "AMMNS_MSAN0018",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA LUIS DUPRAT, 58 - MANAUS - AM",
+    "Lat": "-3.0866357497944317",
+    "Long": " -60.017980970442295"
+  },
+  {
+    "ARMÁRIO": "AMMNS036H",
+    "DSLAN 1": "AMMNS_MSAN0021",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA A 02 - MANAUS - AM",
+    "Lat": "-3.113720562095688",
+    "Long": " -59.98095341026782"
+  },
+  {
+    "ARMÁRIO": "AMMNS038H",
+    "DSLAN 1": "AMMNS_MSAN0023",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA 89, 60 - MANAUS AMAZONAS",
+    "Lat": "-3.0399325659786243",
+    "Long": " -59.95603770017624"
+  },
+  {
+    "ARMÁRIO": "AMMNS039H",
+    "DSLAN 1": "AMMNS_MSAN0024",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA NOEL NUTELS, 2875 - CIDADE NOVA - AMAZONAS - AM",
+    "Lat": "-3.029489633582807",
+    "Long": " -59.976816438138485"
+  },
+  {
+    "ARMÁRIO": "AMMNS040H",
+    "DSLAN 1": "AMMNS_MSAN0025",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "VISCONDE DE SINIBU, 1245 - MANAUS - AM",
+    "Lat": "-3.0494540243117707",
+    "Long": " -59.99120179563761"
+  },
+  {
+    "ARMÁRIO": "AMMNS042H",
+    "DSLAN 1": "AMMNS_MSAN0027",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA B8 COM CAMPO GRANDE, 10 - MANAUS - AM",
+    "Lat": "-3.060510113136726",
+    "Long": " -60.04375766962766"
+  },
+  {
+    "ARMÁRIO": "AMMNS043H",
+    "DSLAN 1": "AMMNS_MSAN0028",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA B8 COM CAMPO GRANDE, 10 - MANAUS - AM",
+    "Lat": "-3.060510113136726",
+    "Long": " -60.04375766962766"
+  },
+  {
+    "ARMÁRIO": "AMMNS044H",
+    "DSLAN 1": "AMMNS_MSAN0029",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA QUATRO, NUMERO 2 PRÓXIMA A ARENA FUTEBOL ARTE - MANAUS - AM",
+    "Lat": "-3.087406770256831",
+    "Long": " -60.03118615597486"
+  },
+  {
+    "ARMÁRIO": "AMMNS045H",
+    "DSLAN 1": "AMMNS_MSAN0030",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "DESEMBARGADOR JOAO MACHADO , 20 - MANAUS - AM",
+    "Lat": "-3.069296513811067",
+    "Long": " -60.05659405142069"
+  },
+  {
+    "ARMÁRIO": "AMMNS046H",
+    "DSLAN 1": "AMMNS_MSAN0031",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "DESEMBARGADOR JOAO MACHADO , 20 - MANAUS - AM",
+    "Lat": "-3.0693306629184165",
+    "Long": " -60.05650755017995"
+  },
+  {
+    "ARMÁRIO": "AMMNS048H",
+    "DSLAN 1": "AMMNS_MSAN0033",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "VISCONDE DE SINIBU, 1245 - MANAUS - AM",
+    "Lat": "-3.0494540243117707",
+    "Long": " -59.99120179563761"
+  },
+  {
+    "ARMÁRIO": "AMMNS050H",
+    "DSLAN 1": "AMMNS_MSAN0035",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA DAS ROSAS , S\/N - MANAUS - AM",
+    "Lat": "-3.079525796583944",
+    "Long": " -59.97568655759097"
+  },
+  {
+    "ARMÁRIO": "BACAR001H",
+    "DSLAN 1": "BASDR_MSAN0040",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA DA ESPERANÇA, 40 - PHOC I - CAMACARI - BA",
+    "Lat": "-12.983870060923248",
+    "Long": " -38.46528824418783"
+  },
+  {
+    "ARMÁRIO": "BACAR002H",
+    "DSLAN 1": "BASDR_MSAN0041",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DA AMBROSIA, 127 - DOIS DE JULHO - CAMACARI - BA",
+    "Lat": "-12.269830262682063",
+    "Long": " -38.95494796335697"
+  },
+  {
+    "ARMÁRIO": "BACAR003H",
+    "DSLAN 1": "BASDR_MSAN0042",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA EUCLIDES DA CUNHA, 103 - ALTO DA CRUZ - CAMACARI - BA",
+    "Lat": "-12.260809157113453",
+    "Long": " -38.96507564932108"
+  },
+  {
+    "ARMÁRIO": "BAFSA001H",
+    "DSLAN 1": "BASDR_MSAN0046",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA A FEIRA X 182 - MUCHILA - FEIRA DE SANTANA - BA",
+    "Lat": "-12.983168952633049",
+    "Long": " -38.45483869314194"
+  },
+  {
+    "ARMÁRIO": "BAFSA002H",
+    "DSLAN 1": "BASDR_MSAN0047",
+    "Rede": "GREEN FIELD",
+    "Detentora": "QMC",
+    "Endereço": "RUA COMANDANTE ALMIRA, 1421 - CENTRO - FEIRA DE SANTANA - BA",
+    "Lat": "-12.272603203620331",
+    "Long": " -38.97544473409653"
+  },
+  {
+    "ARMÁRIO": "BAFSA003H",
+    "DSLAN 1": "BASDR_MSAN0048",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA SENHOR DOS PASSOS, 212 - CENTRO - FEIRA DE SANTANA - BA",
+    "Lat": "-12.253721139659982",
+    "Long": " -38.937781155109406"
+  },
+  {
+    "ARMÁRIO": "BAFSA004H",
+    "DSLAN 1": "BASDR_MSAN0049",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA MARIA QUITERIA, 253 - SERRARIA BRASIL - FEIRA DE SANTANA - BA",
+    "Lat": "-34.603722084231215",
+    "Long": " -58.38159207254648"
+  },
+  {
+    "ARMÁRIO": "BAFSA005H",
+    "DSLAN 1": "BASDR_MSAN0050",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SÃO COSME E DAMIÃO, 134 - SANTA MÔNICA - FEIRA DE SANTANA - BA",
+    "Lat": "-12.893418639464606",
+    "Long": " -38.3084162324667"
+  },
+  {
+    "ARMÁRIO": "BAFSA007H",
+    "DSLAN 1": "BASDR_MSAN0052",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BELA VISTA, 180 - PARQUE GETULIO VARGAS - FEIRA DE SANTANA - BA",
+    "Lat": "-12.927313744607234",
+    "Long": " -38.5083457455039"
+  },
+  {
+    "ARMÁRIO": "BAFSA008H",
+    "DSLAN 1": "BASDR_MSAN0053",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "RUA CLODOALDO , 79 - CIDADE NOVA - FEIRA DE SANTANA - BA",
+    "Lat": "-12.23027",
+    "Long": " -38.96141"
+  },
+  {
+    "ARMÁRIO": "BAFSA009H",
+    "DSLAN 1": "BASDR_MSAN0054",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA JANDAIA, 30 - PARQUE IPE - FEIRA DE SANTANA - BA",
+    "Lat": "-12.21720569369972",
+    "Long": " -38.964637108147144"
+  },
+  {
+    "ARMÁRIO": "BAFSA015H",
+    "DSLAN 1": "BASDR_MSAN0055",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA RIO DE JANEIRO, 1160 - PEDRA DO DESCANSO - FEIRA DE SANTANA - BA",
+    "Lat": "-12.266356837783158",
+    "Long": " -38.98196216672659"
+  },
+  {
+    "ARMÁRIO": "BALFS002H",
+    "DSLAN 1": "BASDR_MSAN0025",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSÉ RIBEIRO DA SILVA, 224 - IPITANGA - LAURO DE FREITAS - BA",
+    "Lat": "-12.26530844549454",
+    "Long": " -38.958800956606865"
+  },
+  {
+    "ARMÁRIO": "BALFS003H",
+    "DSLAN 1": "BASDR_MSAN0026",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CLAUDETE KRAMEL, 196 - IPITANGA - LAURO DE FREITAS - BA",
+    "Lat": "-12.708572343934001",
+    "Long": " -38.32136727869511"
+  },
+  {
+    "ARMÁRIO": "BALFS004H",
+    "DSLAN 1": "BASDR_MSAN0027",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TBSA - CLARO",
+    "Endereço": "TRAVESSA SÃO RAIMUNDO, 1 - CENTRO - LAURO DE FREITAS - BA",
+    "Lat": "-128952612593658",
+    "Long": " -38.31850603222847"
+  },
+  {
+    "ARMÁRIO": "BALFS005H",
+    "DSLAN 1": "BASDR_MSAN0090",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "ESTRADA DO COCO, 3960 - LAURO DE FREITAS - BA",
+    "Lat": "-12.889480394306448",
+    "Long": " -38.321965746581554"
+  },
+  {
+    "ARMÁRIO": "BALFS006H",
+    "DSLAN 1": "BASDR_MSAN0094",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "AVENIDA SANTOS DUMONT, 8083 - LAURO DE FREITAS - BA",
+    "Lat": "-12.863910689718198",
+    "Long": " -38.29302538186312"
+  },
+  {
+    "ARMÁRIO": "BASDR005H",
+    "DSLAN 1": "BASDR_MSAN0011",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARECHAL FLORIANO PEIXOTO, 39 - CANELA - SALVADOR - BA",
+    "Lat": "-12.992550440958501",
+    "Long": " -38.52457411587238"
+  },
+  {
+    "ARMÁRIO": "BASDR006H",
+    "DSLAN 1": "BASDR_MSAN0001",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA ENGENHEIRO SOUZA LIMA , 47 - GRACA - SALVADOR - BA",
+    "Lat": "-12.964262459453277",
+    "Long": " -38.43303736299276"
+  },
+  {
+    "ARMÁRIO": "BASDR030H",
+    "DSLAN 1": "BASDR_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "AVENIDA TANCREDO NEVES,1981 - CAMINHO DAS ARVORES - SALVADOR - BA",
+    "Lat": "-12.978651559294438",
+    "Long": " -38.511710576713085"
+  },
+  {
+    "ARMÁRIO": "BASDR033H",
+    "DSLAN 1": "BASDR_MSAN0018",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TEÓFILO BRAGA, 4 - PITUBA - SALVADOR - BA",
+    "Lat": "-12.952835142155513",
+    "Long": " -38.35853599011898"
+  },
+  {
+    "ARMÁRIO": "BASDR051H",
+    "DSLAN 1": "BASDR_MSAN0013",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - BANCO BRADESCO SA",
+    "Endereço": "RUA DA ALFAZEMA, 7 - CAMINHO DAS ÁRVORES - SALVADOR - BA",
+    "Lat": "-12.995749723181245",
+    "Long": " -38.52491810917854"
+  },
+  {
+    "ARMÁRIO": "BASDR054H",
+    "DSLAN 1": "BASDR_MSAN0023",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "TRAVESSA MANOEL RANGEL , 10 - ONDINA - SALVADOR - BA",
+    "Lat": "-13.009884810317415",
+    "Long": " -38.500328958034515"
+  },
+  {
+    "ARMÁRIO": "BASDR057H",
+    "DSLAN 1": "BASDR_MSAN0014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "BRAZIL TOWER COMPANY",
+    "Endereço": "RUA COMENDADOR PEREIRA DA SILVA , 436 - DANIEL LISBOA - SALVADOR - BA",
+    "Lat": "-12.988055433703463",
+    "Long": " -38.487187810242176"
+  },
+  {
+    "ARMÁRIO": "BASDR060H",
+    "DSLAN 1": "BASDR_MSAN0010",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MINAS GERAIS, 372 - PITUBA - SALVADOR - BA",
+    "Lat": "-13.00827138191513",
+    "Long": " -38.462481647729874"
+  },
+  {
+    "ARMÁRIO": "BASDR064H",
+    "DSLAN 1": "BASDR_MSAN0031",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CLINIO DE JESUS, 353 - BARBALHO - SALVADOR - BA",
+    "Lat": "-12.963329643553362",
+    "Long": " -38.49779661744833"
+  },
+  {
+    "ARMÁRIO": "BASDR066H",
+    "DSLAN 1": "BASDR_MSAN0033",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA AMPARO DO TORORÓ, 88 - TORORO - SALVADOR - BA",
+    "Lat": "-12.98752160739287",
+    "Long": " -38.510546162724495"
+  },
+  {
+    "ARMÁRIO": "BASDR067H",
+    "DSLAN 1": "BASDR_MSAN0029",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA STA MARIA GORETI, 199 - MATATU - SALVADOR - BA",
+    "Lat": "-12.69473722736563",
+    "Long": " -38.32840472459793"
+  },
+  {
+    "ARMÁRIO": "BASDR070H",
+    "DSLAN 1": "BASDR_MSAN0036",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DO CASTANHEDA, 45 - NAZARE - SALVADOR - BA",
+    "Lat": "-12.893912794980022",
+    "Long": " -38.303332440555096"
+  },
+  {
+    "ARMÁRIO": "BASDR071H",
+    "DSLAN 1": "BASDR_MSAN0034",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA DAS PEDRINHAS, 19 - IMBUI - SALVADOR - BA",
+    "Lat": "-12.887265798696692",
+    "Long": " -38.296654745936394"
+  },
+  {
+    "ARMÁRIO": "BASDR073H",
+    "DSLAN 1": "BASDR_MSAN0037",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA CÔNEGO ORLANDO , 6 - BONFIM - SALVADOR - BA",
+    "Lat": "-12.963598216475573",
+    "Long": " -38.40358167886734"
+  },
+  {
+    "ARMÁRIO": "BASDR074H",
+    "DSLAN 1": "BASDR_MSAN0038",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA CÔNEGO ORLANDO , 6 - BONFIM - SALVADOR - BA",
+    "Lat": "-12.264977545812545",
+    "Long": " -38.943177089095116"
+  },
+  {
+    "ARMÁRIO": "BASDR076H",
+    "DSLAN 1": "BASDR_MSAN0043",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR DAVID MENDES PEREIRA, 229 - JARDIM PLACAFORD - SALVADOR - BA",
+    "Lat": "-12.945665600307985",
+    "Long": " -38.378021232783794"
+  },
+  {
+    "ARMÁRIO": "BASDR077H",
+    "DSLAN 1": "BASDR_MSAN0044",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ELISIO MEDRADO , 5 - ITAPUA - SALVADOR - BA",
+    "Lat": "-12.9707600541445",
+    "Long": " -38.4880293533206"
+  },
+  {
+    "ARMÁRIO": "BASDR078H",
+    "DSLAN 1": "BASDR_MSAN0045",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PROFESSOR PINTO DE AGUIAR, 334 - PATAMARES - SALVADOR - BA",
+    "Lat": "-12.989623582693422",
+    "Long": " -38.45710750669241"
+  },
+  {
+    "ARMÁRIO": "BASDR080H",
+    "DSLAN 1": "BASDR_MSAN0058",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PHOENIX",
+    "Endereço": "ALAMEDA PRAIA DE GUARAPARI, 305 - STELLA MARIS - SALVADOR - BA",
+    "Lat": "-12.93935099161106",
+    "Long": " -38.34141008555889"
+  },
+  {
+    "ARMÁRIO": "BASDR081H",
+    "DSLAN 1": "BASDR_MSAN0066",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ALFEU SIMÕES PEDREIRA 03 - CAJAZEIRAS VII - SALVADOR - BA",
+    "Lat": "-12.888979366642165",
+    "Long": " -38.42899762094021"
+  },
+  {
+    "ARMÁRIO": "BASDR082H",
+    "DSLAN 1": "BASDR_MSAN0065",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "CAMINHO 15- CAJAZEIRAS X | SETOR 02 - CAJAZEIRAS - SALVADOR - BA",
+    "Lat": "-12.894110849099228",
+    "Long": " -38.41314844787121"
+  },
+  {
+    "ARMÁRIO": "BASDR083H",
+    "DSLAN 1": "BASDR_MSAN0068",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "ESTRADA DO COQUEIRO GRANDE , 58 - CAJAZEIRAS - SALVADOR - BA (Oficina mecânica)",
+    "Lat": "-12.904704881896949",
+    "Long": " -38.40164512395859"
+  },
+  {
+    "ARMÁRIO": "BASDR086H",
+    "DSLAN 1": "BASDR_MSAN0070",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "ESTRADA DO COQUEIRO GRANDE , 58 - CAJAZEIRAS - SALVADOR - BA (Oficina mecânica)",
+    "Lat": "-12.904704881896949",
+    "Long": " -38.40164512395859"
+  },
+  {
+    "ARMÁRIO": "BASDR087H",
+    "DSLAN 1": "BASDR_MSAN0069",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CARAPEBA , 25 - ITAPUA - SALVADOR - BA",
+    "Lat": "-34.603722084231215",
+    "Long": " -58.38159207254648"
+  },
+  {
+    "ARMÁRIO": "BASDR088H",
+    "DSLAN 1": "BASDR_MSAN0056",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ARTEMIO CASTRO VALENTE , 2076 - CANABRAVA - SALVADOR - BA",
+    "Lat": "-12.927477787329387",
+    "Long": " -38.41535322368145"
+  },
+  {
+    "ARMÁRIO": "BASDR089H",
+    "DSLAN 1": "BASDR_MSAN0057",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ARTEMIO CASTRO VALENTE, 2076 - CANABRAVA - SALVADOR - BA",
+    "Lat": "-12.92739576598179",
+    "Long": " -38.4152402356267"
+  },
+  {
+    "ARMÁRIO": "BASDR091H",
+    "DSLAN 1": "BASDR_MSAN0075",
+    "Rede": "GREEN FIELD",
+    "Detentora": "COELBA",
+    "Endereço": "RUA TEÓDULO DE ALBURQUEQUE, 246A - CABULA VI - SALVADOR - BA",
+    "Lat": "-34.603722084231215",
+    "Long": " -58.38159207254648"
+  },
+  {
+    "ARMÁRIO": "BASDR092H",
+    "DSLAN 1": "BASDR_MSAN0059",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PHOENIX",
+    "Endereço": "RUA SILVEIRA MARTINS, 3823 - SABOEIRO - SALVADOR - BA",
+    "Lat": "-14.088246883346507",
+    "Long": " -38.821038007736206"
+  },
+  {
+    "ARMÁRIO": "BASDR094H",
+    "DSLAN 1": "BASDR_MSAN0061",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "VILA DOIS IRMÃOS, 65 - ESTRADA DAS BARREIRAS - SALVADOR - BA",
+    "Lat": "-12.944818324716314",
+    "Long": " -38.457184955477715"
+  },
+  {
+    "ARMÁRIO": "BASDR097H",
+    "DSLAN 1": "BASDR_MSAN0077",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA TRAZIBULO FERRAZ, 6 - CENTRO - SALVADOR - BA",
+    "Lat": "-12.961693694932812",
+    "Long": " -38.48727162927389"
+  },
+  {
+    "ARMÁRIO": "BASDR099H",
+    "DSLAN 1": "BASDR_MSAN0079",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CONDE DE PORTO ALEGRE , 150 - IAPI - SALVADOR - BA",
+    "Lat": "-12.955434385035298",
+    "Long": " -38.484549187123775"
+  },
+  {
+    "ARMÁRIO": "BASDR100H",
+    "DSLAN 1": "BASDR_MSAN0073",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MACHADO MONTEIRO, 173 - CAMINHO DE AREIA - SALVADOR - BA",
+    "Lat": "-12.932302621165093",
+    "Long": " -38.503783978521824"
+  },
+  {
+    "ARMÁRIO": "BASDR101H",
+    "DSLAN 1": "BASDR_MSAN0072",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MACHADO MONTEIRO, 173 - CAMINHO DE AREIA - SALVADOR - BA",
+    "Lat": "-12.932225502983329",
+    "Long": " -38.503747433423996"
+  },
+  {
+    "ARMÁRIO": "BASDR107H",
+    "DSLAN 1": "BASDR_MSAN0080",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - FRUTOS DIAS COMÉRCIO.",
+    "Endereço": "AVENIDA JEQUITAIA, 180 - AGUA DE MENINOS - SALVADOR - BA",
+    "Lat": "-34.603722084231215",
+    "Long": " -58.38159207254648"
+  },
+  {
+    "ARMÁRIO": "BASDR108H",
+    "DSLAN 1": "BASDR_MSAN0087",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "TRAVESSA ADELMÁRIO PINHEIRO, 35 - NORDESTE DE AMARALINA - SALVADOR - BA",
+    "Lat": "-13.011367887704226",
+    "Long": " -38.473575599491596"
+  },
+  {
+    "ARMÁRIO": "BASDR110H",
+    "DSLAN 1": "BASDR_MSAN0081",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "AVENIDA DOM JOÃO VI, 197 - BROTAS - SALVADOR - BA",
+    "Lat": "-12.989631750110169",
+    "Long": " -38.49238157272339"
+  },
+  {
+    "ARMÁRIO": "BASDR114H",
+    "DSLAN 1": "BASDR_MSAN0092",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "TRAVESSA TEIXEIRA BARROS, 5 - PARQUE BELA VISTA - SALVADOR - BA",
+    "Lat": "-34.603722084231215",
+    "Long": " -58.38159207254648"
+  },
+  {
+    "ARMÁRIO": "BASDR115H",
+    "DSLAN 1": "BASDR_MSAN0093",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA HELENA PEDRO DA SILVA, 1 - BOCA DO RIO - SALVADOR - BA",
+    "Lat": "-12.976745846140709",
+    "Long": " -38.42762164771557"
+  },
+  {
+    "ARMÁRIO": "BASDR124H",
+    "DSLAN 1": "BASDR_MSAN0099",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA PROFESSOR PLÍNIO GARCEZ DE SENA, 1260 - MUSSURUNGA - SALVADOR BA",
+    "Lat": "-12.920885603193199",
+    "Long": " -38.36260054260492"
+  },
+  {
+    "ARMÁRIO": "BASDR141H",
+    "DSLAN 1": "BASDR_MSAN0101",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA TAMBURUGY, 49 - PATAMARES - SALVADOR - BA",
+    "Lat": "-12.952550547101666",
+    "Long": " -38.395460955798626"
+  },
+  {
+    "ARMÁRIO": "BASDR142H",
+    "DSLAN 1": "BASDR_MSAN0102",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA ORLANDO GOMES, 162 PITÃ, SALVADOR - BA",
+    "Lat": "-12.948192379252252",
+    "Long": " -38.38483739644289"
+  },
+  {
+    "ARMÁRIO": "DFCLN001H",
+    "DSLAN 1": "DFBSA_MSAN0002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNN 30, 17 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "-15.836032062005707",
+    "Long": "-48.11220567673445"
+  },
+  {
+    "ARMÁRIO": "DFCLN002H",
+    "DSLAN 1": "DFBSA_MSAN0003",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNN 30, 17 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "-15.836032062005707",
+    "Long": "-48.11220567673445"
+  },
+  {
+    "ARMÁRIO": "DFCLN006H",
+    "DSLAN 1": "DFBSA_MSAN0007",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNM 5 CONJUNTO A CASA, 8 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "-15.8289284",
+    "Long": "-48.1032035"
+  },
+  {
+    "ARMÁRIO": "DFCLN008H",
+    "DSLAN 1": "DFBSA_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNN MODULO E, 29 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°48'51.1\"S 48°07'23.4\"W"
+  },
+  {
+    "ARMÁRIO": "DFCLN012H",
+    "DSLAN 1": "DFBSA_MSAN0013",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNO - 10, 0 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°47'53.0\"S 48°07'54.5\"W"
+  },
+  {
+    "ARMÁRIO": "DFGAM001H",
+    "DSLAN 1": "DFBSA_MSAN0014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "QUADRA QUADRA 08 CONJUNTO E LOTE 1 , - GAMA - DISTRITO FEDERAL - DF,",
+    "Lat": "-16.027224055319373",
+    "Long": " -48.07758841663599"
+  },
+  {
+    "ARMÁRIO": "DFGUR002H",
+    "DSLAN 1": "DFBSA_MSAN0024",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA EQ 17\/19, - GUARA II - DISTRITO FEDERAL - DF,",
+    "Lat": "15°50'20.97\"S 47°58'34.89\"W"
+  },
+  {
+    "ARMÁRIO": "DFGUR005H",
+    "DSLAN 1": "DFBSA_MSAN0026",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SRIA II , 0 - GUARA II - DISTRITO FEDERAL - DF,",
+    "Lat": "-15.837264849115765",
+    "Long": " -47.98570331186056"
+  },
+  {
+    "ARMÁRIO": "DFSAM004H",
+    "DSLAN 1": "DFBSA_MSAN0041",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA 110, 3 - SAMAMBAIA - DISTRITO FEDERAL - DF (SENHA OPSS 1822 )",
+    "Lat": "15°52'24.33\"S 48°4'24.52\"W"
+  },
+  {
+    "ARMÁRIO": "DFSAM005H",
+    "DSLAN 1": "DFBSA_MSAN0042",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA 110, 3 - SAMAMBAIA - DISTRITO FEDERAL - DF (SENHA OPSS 1822 )",
+    "Lat": "15°52'24.33\"S 48°4'24.52\"W"
+  },
+  {
+    "ARMÁRIO": "DFSAM009H",
+    "DSLAN 1": "DFBSA_MSAN0085",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "QUADRA QR 115 CONJUNTO 10 CASA 32, 0 - SAMAMBAIA - DISTRITO FEDERAL - DF (SENHA OPSS 1822)",
+    "Lat": "15°53'19.8\"S 48°06'42.1\"W"
+  },
+  {
+    "ARMÁRIO": "DFTAG005H",
+    "DSLAN 1": "DFBSA_MSAN0054",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AREA PÚBLICA - QNM 33, 0 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°49'56.44\"S 48°5'21.64\"W"
+  },
+  {
+    "ARMÁRIO": "DFTAG006H",
+    "DSLAN 1": "DFBSA_MSAN0055",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AREA PUBLICA - QNM 33, SN - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°49'56.44\"S 48°5'21.64\"W"
+  },
+  {
+    "ARMÁRIO": "DFTAG010H",
+    "DSLAN 1": "DFBSA_MSAN0059",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AREA PÚBLICA - QNM 36\/38, S\/N - TAGUATINGA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°48'01.2\"S 48°05'49.4\"W"
+  },
+  {
+    "ARMÁRIO": "GOANP001H",
+    "DSLAN 1": "GOGNA_MSAN0046",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA UNIVERSITARIA, 2221 - SANTA IZABEL - ANAPOLIS - GOIÁS - GO,",
+    "Lat": "-16.30098535300501",
+    "Long": " -48.94731346517801"
+  },
+  {
+    "ARMÁRIO": "GOANP002H",
+    "DSLAN 1": "GOGNA_MSAN0047",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA S-65, SN - ANAPOLIS CITY - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.3279768895249",
+    "Long": " -48.924190141260624"
+  },
+  {
+    "ARMÁRIO": "GOANP003H",
+    "DSLAN 1": "GOGNA_MSAN0048",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA DOM BOSCO , Qd 43 Lt 21 B - JARDIM MARACANA - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.308646896103564",
+    "Long": " -48.96046634763479"
+  },
+  {
+    "ARMÁRIO": "GOANP004H",
+    "DSLAN 1": "GOGNA_MSAN0049",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "AVENIDA BRASIL ESQUINA RUA G10 - CIDADE JARDIM - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.31113363939756",
+    "Long": " -48.94331160932779"
+  },
+  {
+    "ARMÁRIO": "GOANP005H",
+    "DSLAN 1": "GOGNA_MSAN0050",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA  13 Qd 01 Lt 07  - JARDIM ANA PAULA - GOIÁS - GO,",
+    "Lat": "-16.348486332294996",
+    "Long": " -48.95552773028612"
+  },
+  {
+    "ARMÁRIO": "GOANP006H",
+    "DSLAN 1": "GOGNA_MSAN0051",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ESTOCOLMO, 0 - PARQUE DAS NACOES - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.342078528904207",
+    "Long": " -48.971364833414555"
+  },
+  {
+    "ARMÁRIO": "GOANP007H",
+    "DSLAN 1": "GOGNA_MSAN0052",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA S-65, SN - ANAPOLIS CITY - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.327962410602723",
+    "Long": " -48.924204893410206"
+  },
+  {
+    "ARMÁRIO": "GOANP008H",
+    "DSLAN 1": "GOGNA_MSAN0066",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA 22-A, S\/N - JARDIM AMERICA - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.349507147356",
+    "Long": " -48.93818188458681"
+  },
+  {
+    "ARMÁRIO": "GOANP011H",
+    "DSLAN 1": "GOGNA_MSAN0063",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA FIRMO DE VELASCO , 1464 - CENTRO - ANAPOLIS - GOIÁS - GO,",
+    "Lat": "-16.327500371545746",
+    "Long": " -48.962167873978615"
+  },
+  {
+    "ARMÁRIO": "GOAPG002H",
+    "DSLAN 1": "GOGNA_MSAN0019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA GILBERTO FREIRE, S\/N - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.761119388072427",
+    "Long": " -49.278149865567684"
+  },
+  {
+    "ARMÁRIO": "GOAPG003H",
+    "DSLAN 1": "GOGNA_MSAN0020",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA V-1 QUADRA 31 LOTE 1 ESQUINA C\/ H-18, sn - CIDADE VERA CRUZ - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.751504234974274",
+    "Long": " -49.30080011487007"
+  },
+  {
+    "ARMÁRIO": "GOAPG006H",
+    "DSLAN 1": "GOGNA_MSAN0061",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA H, 121 - VERA CRUZ - GOIÁS - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.77371787394129",
+    "Long": " -49.293471314013004"
+  },
+  {
+    "ARMÁRIO": "GOAPG007H",
+    "DSLAN 1": "GOGNA_MSAN0060",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA GETULIO VARGAS, 31000 - NOSSA SENHORA DE LOURDES - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.743421994020427",
+    "Long": " -49.23720996826887"
+  },
+  {
+    "ARMÁRIO": "GOAPG008H",
+    "DSLAN 1": "GOGNA_MSAN0059",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA GETULIO VARGAS, 31000 - NOSSA SENHORA DE LOURDES - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.743421994020427",
+    "Long": " -49.23720996826887"
+  },
+  {
+    "ARMÁRIO": "GOAPG009H",
+    "DSLAN 1": "GOGNA_MSAN0058",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA WALDYR LUIZ COSTA, 36 - PARQUE TRINDADE - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.69378514111323",
+    "Long": " -49.23314072191715"
+  },
+  {
+    "ARMÁRIO": "GOAPG010H",
+    "DSLAN 1": "GOGNA_MSAN0041",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DOM PEDROI, S\/N - JARDIM IMPERIAL - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.756736928962642",
+    "Long": " -49.25979182124138"
+  },
+  {
+    "ARMÁRIO": "GOAPG011H",
+    "DSLAN 1": "GOGNA_MSAN0039",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA V-1 QUADRA 31 LOTE 1 ESQUINA C\/ H-18, sn - CIDADE VERA CRUZ - APARECIDA DE GOIANIA - GO",
+    "Lat": "-16.75148754046297",
+    "Long": " -49.300834983587265"
+  },
+  {
+    "ARMÁRIO": "GOGNA003H",
+    "DSLAN 1": "GOGNA_MSAN0001",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "AVENIDA T-2, S\/N - SETOR BUENO - GOIÁS - GO",
+    "Lat": "-16.6961972494726",
+    "Long": " -49.27726976573467"
+  },
+  {
+    "ARMÁRIO": "GOGNA005H",
+    "DSLAN 1": "GOGNA_MSAN0002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA T2 , 0 - SETOR BUENO - GOIÁS - GO,",
+    "Lat": "-16.720162207665727",
+    "Long": " -49.31830286979675"
+  },
+  {
+    "ARMÁRIO": "GOGNA008H",
+    "DSLAN 1": "GOGNA_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA TERCEIRA RADIAL, 413 - SETOR PEDRO LUDOVICO - GOIÁS - GO,",
+    "Lat": "-16.72763023065569",
+    "Long": " -49.300832971930504"
+  },
+  {
+    "ARMÁRIO": "GOGNA009H",
+    "DSLAN 1": "GOGNA_MSAN0021",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA POUSO ALTO, 1280 - SETOR CENTRO OESTE - GOIÁS - GO",
+    "Lat": "-16.727658165354676",
+    "Long": " -49.30087856948376"
+  },
+  {
+    "ARMÁRIO": "GOGNA015H",
+    "DSLAN 1": "GOGNA_MSAN0023",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA 240, 0 - SETOR COIMBRA - GOIÁS - GO,",
+    "Lat": "-16.725391588367728",
+    "Long": " -49.23957131803036"
+  },
+  {
+    "ARMÁRIO": "GOGNA021H",
+    "DSLAN 1": "GOGNA_MSAN0014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA NATAL E SILVA, 0 - CIDADE JARDIM - GOIÁS - GO,",
+    "Lat": "-16.682767928359326",
+    "Long": " -49.31462723761797"
+  },
+  {
+    "ARMÁRIO": "GOGNA026H",
+    "DSLAN 1": "GOGNA_MSAN0016",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA ENG. JOSE MARTINS FILHO, 19 - VILA NOVO HORIZONTE - GOIÁS - GO,",
+    "Lat": "-16.705620269402484",
+    "Long": " -49.27065644413233"
+  },
+  {
+    "ARMÁRIO": "GOGNA033H",
+    "DSLAN 1": "GOGNA_MSAN0028",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA F-49, 0 - FAICAL VILLE - GOIÁS - GO,",
+    "Lat": "-16.747998034418536",
+    "Long": " -49.31827940046787"
+  },
+  {
+    "ARMÁRIO": "GOGNA038H",
+    "DSLAN 1": "GOGNA_MSAN0031",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA C-71, 0 - SETOR SUDOESTE - GOIÁS - GO,",
+    "Lat": "-16.74804843992017",
+    "Long": " -49.31844435632229"
+  },
+  {
+    "ARMÁRIO": "GOGNA040H",
+    "DSLAN 1": "GOGNA_MSAN0029",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA IPANEMA, 546 - JARDIM ATLANTICO - GOIÁS - GO,",
+    "Lat": "-16.69375174198196",
+    "Long": " -49.23309948295355"
+  },
+  {
+    "ARMÁRIO": "GOGNA041H",
+    "DSLAN 1": "GOGNA_MSAN0036",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA C-71, SN - SETOR SUDOESTE - GOIÁS - GO,",
+    "Lat": "-16.680069168404135",
+    "Long": " -49.286387264728546"
+  },
+  {
+    "ARMÁRIO": "GOGNA043H",
+    "DSLAN 1": "GOGNA_MSAN0037",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA IPANEMA, 546 - JARDIM ATLANTICO - GOIÁS - GO,",
+    "Lat": "-16.692488351324894",
+    "Long": " -49.3029572814703"
+  },
+  {
+    "ARMÁRIO": "GOGNA044H",
+    "DSLAN 1": "GOGNA_MSAN0035",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA 2, 0 - JARDIM GOIAS - GOIÁS - GO,",
+    "Lat": "-16.69244820786509",
+    "Long": " -49.3030434474349"
+  },
+  {
+    "ARMÁRIO": "GOGNA047H",
+    "DSLAN 1": "GOGNA_MSAN0056",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA LAPLACE , 0 - JARDIM DA LUZ - GOIÁS - GO,",
+    "Lat": "-16.667194052964142",
+    "Long": " -49.285755939781666"
+  },
+  {
+    "ARMÁRIO": "GOGNA049H",
+    "DSLAN 1": "GOGNA_MSAN0043",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BENEDITO PESTANA, sn - JARDIM BALNEARIO MEIA PONTE - GOIÁS - GO,",
+    "Lat": "-16.620745614459608",
+    "Long": " -49.29959211498499"
+  },
+  {
+    "ARMÁRIO": "GOGNA050H",
+    "DSLAN 1": "GOGNA_MSAN0044",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BENEDITO PESTANA, sn - JARDIM BALNEARIO MEIA PONTE - GOIÁS - GO,",
+    "Lat": "-16.620707383566376",
+    "Long": " -49.29953880608082"
+  },
+  {
+    "ARMÁRIO": "GOGNA051H",
+    "DSLAN 1": "GOGNA_MSAN0054",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA G, SN - PARQUE TREMENDAO - GOIÁS - GO,",
+    "Lat": "-16.603668498219893",
+    "Long": " -49.32907126843929"
+  },
+  {
+    "ARMÁRIO": "GOGNA052H",
+    "DSLAN 1": "GOGNA_MSAN0053",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA G, SN - PARQUE TREMENDAO - GOIÁS - GO,",
+    "Lat": "-16.60356022125286",
+    "Long": " -49.32903606444597"
+  },
+  {
+    "ARMÁRIO": "GOGNA053H",
+    "DSLAN 1": "GOGNA_MSAN0045",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA X-13 QD 24 LT 13, S\/N - JARDIM BRASIL - GOIÁS - GO,",
+    "Lat": "-16.693372468745103",
+    "Long": " -49.20868434011936"
+  },
+  {
+    "ARMÁRIO": "GOGNA055H",
+    "DSLAN 1": "GOGNA_MSAN0038",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "AVENIDA RIO VERDE, SN - CIDADE VERA CRUZ - GOIÁS - GO,",
+    "Lat": "-16.74951372523062",
+    "Long": " -49.306517243385315"
+  },
+  {
+    "ARMÁRIO": "GOGNA056H",
+    "DSLAN 1": "GOGNA_MSAN0067",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA SNF-2, 231 - SETOR NORTE FERROVIARIO II - GOIÁS - GO,",
+    "Lat": "-16.655835469469707",
+    "Long": " -49.259626530110836"
+  },
+  {
+    "ARMÁRIO": "GOGNA057H",
+    "DSLAN 1": "GOGNA_MSAN0068",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MINISTRO GUIMARAES NATAL, 0 - SETOR CRIMEIA OESTE - GOIÁS - GO",
+    "Lat": "-16.65002631326102",
+    "Long": " -49.26881544291973"
+  },
+  {
+    "ARMÁRIO": "GOGNA061H",
+    "DSLAN 1": "GOGNA_MSAN0070",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CRUZ DE MALTA, 12 - JARDIM PETROPOLIS - GOIÁS - GO,",
+    "Lat": "-16.655496272269662",
+    "Long": " -49.34216044843197"
+  },
+  {
+    "ARMÁRIO": "GOGNA064H",
+    "DSLAN 1": "GOGNA_MSAN0073",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA TEREZINHA DE MORAIS, 611 - PARQUE AMAZONIA - GOIÁS - GO,",
+    "Lat": "-16.72953491822708",
+    "Long": " -49.278315491974354"
+  },
+  {
+    "ARMÁRIO": "GOGNA070H",
+    "DSLAN 1": "GOGNA_MSAN0077",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARROCOS, 0 - RESIDENCIAL CANADA - GOIÁS - GO,",
+    "Lat": "-16.72652600404575",
+    "Long": " -49.33958753943443"
+  },
+  {
+    "ARMÁRIO": "GOGNA077H",
+    "DSLAN 1": "GOGNA_MSAN0076",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DOM EDUARDO, 0 - SETOR RODOVIARIO - GOIÁS - GO,",
+    "Lat": "-16.67168680773482",
+    "Long": " -49.30133253335953"
+  },
+  {
+    "ARMÁRIO": "GOGNA090H",
+    "DSLAN 1": "GOGNA_MSAN0085",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA NORFOLK, 280 - JARDIM NOVO MUNDO - GOIÁS - GO,",
+    "Lat": "-16.672691464228567",
+    "Long": " -49.216008111834526"
+  },
+  {
+    "ARMÁRIO": "GOGNA091H",
+    "DSLAN 1": "GOGNA_MSAN0084",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA NORFOLK, 280 - JARDIM NOVO MUNDO - GOIÁS - GO,",
+    "Lat": "-16.672691464228567",
+    "Long": " -49.216008111834526"
+  },
+  {
+    "ARMÁRIO": "MGBET008H",
+    "DSLAN 1": "MGBHE_MSAN0030",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TELXIUS TORRES BRAZIL",
+    "Endereço": "RUA JOSE RODRIGUES COSTA, 33 - CAMPOS ELISIOS - BETIM - MINAS GERAIS - MG",
+    "Lat": "-19.975924157531953",
+    "Long": " -44.142477326095104"
+  },
+  {
+    "ARMÁRIO": "MGBET009H",
+    "DSLAN 1": "MGBHE_MSAN0031",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA BERNARDO FRANCISCO XAVIER, 162 - JARDIM BRASILIA - BETIM - MINAS GERAIS - MG",
+    "Lat": "-19.953511060952096",
+    "Long": " -44.18431878089905"
+  },
+  {
+    "ARMÁRIO": "MGBET010H",
+    "DSLAN 1": "MGBHE_MSAN0032",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA QUARESMEIRA, 0 - ALTO DAS FLORES - BETIM - MINAS GERAIS - MG",
+    "Lat": "-19.934963742023204",
+    "Long": " -44.184197410941124"
+  },
+  {
+    "ARMÁRIO": "MGBET011H",
+    "DSLAN 1": "MGBHE_MSAN0033",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MINAS GERAIS, 217 - NOSSA SENHORA DAS GRACAS - BETIM - MINAS GERAIS - MG",
+    "Lat": "-19.941397512248773",
+    "Long": " -44.19360492378473"
+  },
+  {
+    "ARMÁRIO": "MGBET012H",
+    "DSLAN 1": "MGBHE_MSAN0034",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MARIA DE LOURDES, 360 - NOSSA SENHORA DAS GRACAS - BETIM - MINAS GERAIS - MG",
+    "Lat": "-19.943930542348678",
+    "Long": " -44.201834946870804"
+  },
+  {
+    "ARMÁRIO": "MGBHE002H",
+    "DSLAN 1": "MGBHE_MSAN0002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA FLOR DE SEDA, 1350 - LINDEIA - BELO HORIZONTE - MG",
+    "Lat": "-19.981323068299822",
+    "Long": " -44.04505245387554"
+  },
+  {
+    "ARMÁRIO": "MGBHE007H",
+    "DSLAN 1": "MGBHE_MSAN0007",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA W TRES, 330 - URUCUIA - BELO HORIZONTE - MG",
+    "Lat": "-20.007747773999913",
+    "Long": " -44.00573629885912"
+  },
+  {
+    "ARMÁRIO": "MGBHE009H",
+    "DSLAN 1": "MGBHE_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PARAMIRIM, 0 - MILIONARIOS - BELO HORIZONTE - MG",
+    "Lat": "-19.982470951070567",
+    "Long": " -43.9915906637907"
+  },
+  {
+    "ARMÁRIO": "MGBHE014H",
+    "DSLAN 1": "MGBHE_MSAN0014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA RUTILO, 178 - PINDORAMA - BELO HORIZONTE - MG",
+    "Lat": "-19.908873605263352",
+    "Long": " -44.02353074401617"
+  },
+  {
+    "ARMÁRIO": "MGBHE015H",
+    "DSLAN 1": "MGBHE_MSAN0015",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA ASSIRIA, 0 - GLORIA - BELO HORIZONTE - MG",
+    "Lat": "-19.898104692231396",
+    "Long": " -44.01525914669037"
+  },
+  {
+    "ARMÁRIO": "MGBHE018H",
+    "DSLAN 1": "MGBHE_MSAN0018",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JORNALISTA MARIO EUGENIO, 320 - SERRANO - BELO HORIZONTE - MG",
+    "Lat": "-19.880692243861624",
+    "Long": " -44.00973346084356"
+  },
+  {
+    "ARMÁRIO": "MGBHE019H",
+    "DSLAN 1": "MGBHE_MSAN0019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ITATIAIUÇU, 10 - SANTA TEREZINHA - BELO HORIZONTE - MG",
+    "Lat": "-19.867785449135294",
+    "Long": " -44.00573696941137"
+  },
+  {
+    "ARMÁRIO": "MGBHE023H",
+    "DSLAN 1": "MGBHE_MSAN0074",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA PROFESSOR COELHO JÚNIOR, S\/N - PLANALTO - BELO HORIZONTE - MG",
+    "Lat": "-19.831581605222922",
+    "Long": " -43.95710650831461"
+  },
+  {
+    "ARMÁRIO": "MGBHE024H",
+    "DSLAN 1": "MGBHE_MSAN0080",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JEFERSON DE OLIVEIRA, 10 - SANTA AMELIA - BELO HORIZONTE - MG",
+    "Lat": "-19.84313778624519",
+    "Long": " -43.97449929267168"
+  },
+  {
+    "ARMÁRIO": "MGBHE025H",
+    "DSLAN 1": "MGBHE_MSAN0070",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CLEBER SOARES DE ANDRADE, 230 - SANTA MONICA - BELO HORIZONTE - MG",
+    "Lat": "-19.824058692104465",
+    "Long": " -43.978103175759315"
+  },
+  {
+    "ARMÁRIO": "MGBHE026H",
+    "DSLAN 1": "MGBHE_MSAN0071",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ÉRICO VERÍSSIMO, 1017 - SANTA MONICA - BELO HORIZONTE - MG",
+    "Lat": "-19.815087944415946",
+    "Long": " -43.972136937081814"
+  },
+  {
+    "ARMÁRIO": "MGBHE027H",
+    "DSLAN 1": "MGBHE_MSAN0072",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ÉRICO VERÍSSIMO, 1017 - SANTA MONICA - BELO HORIZONTE - MG",
+    "Lat": "-19.81513178847683",
+    "Long": " -43.972131572663784"
+  },
+  {
+    "ARMÁRIO": "MGBHE032H",
+    "DSLAN 1": "MGBHE_MSAN0073",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA ÚLTIMO CARVALHO, 30 - PLANALTO - BELO HORIZONTE - MG",
+    "Lat": "-19.836488086086515",
+    "Long": " -43.94693322479725"
+  },
+  {
+    "ARMÁRIO": "MGBHE044H",
+    "DSLAN 1": "MGBHE_MSAN0082",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA FREDEREICO AUGUSTO, 67 - UNIVERSITARIO - BELO HORIZONTE - MG",
+    "Lat": "-19.86904199545654",
+    "Long": " -43.94313085824251"
+  },
+  {
+    "ARMÁRIO": "MGBHE051H",
+    "DSLAN 1": "MGBHE_MSAN0092",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DESEMBARGADOR AFONSO LAGES, 251 - DONA CLARA - BELO HORIZONTE - MG",
+    "Lat": "-19.860374934177777",
+    "Long": " -43.94061964005232"
+  },
+  {
+    "ARMÁRIO": "MGBHE055H",
+    "DSLAN 1": "MGBHE_MSAN0096",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ERNESTO GAZOLLI, 95 - CEU AZUL - BELO HORIZONTE - MG",
+    "Lat": "-19.81676473456673",
+    "Long": " -43.9978626742959"
+  },
+  {
+    "ARMÁRIO": "MGBHE056H",
+    "DSLAN 1": "MGBHE_MSAN0099",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ALTINÓPOLIS, 14 - SAO PAULO - BELO HORIZONTE - MG",
+    "Lat": "-19.805823959488553",
+    "Long": " -43.988243602216244"
+  },
+  {
+    "ARMÁRIO": "MGBHE057H",
+    "DSLAN 1": "MGBHE_MSAN0097",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA GERALDO SILVA, 240 - RIO BRANCO - BELO HORIZONTE - MG",
+    "Lat": "-19.815875873969",
+    "Long": " -43.9845884218812"
+  },
+  {
+    "ARMÁRIO": "MGCEM001H",
+    "DSLAN 1": "MGBHE_MSAN0038",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA VINTA E DOIS, 51 - XANGRILA - CONTAGEM - MG",
+    "Lat": "-19.82993966488478",
+    "Long": " -44.02453321963549"
+  },
+  {
+    "ARMÁRIO": "MGCEM004H",
+    "DSLAN 1": "MGBHE_MSAN0041",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA MARIANO DE OLIVEIRA, 122 - BELA VISTA - CONTAGEM - MG",
+    "Lat": "-19.889994422639266",
+    "Long": " -44.02732003480196"
+  },
+  {
+    "ARMÁRIO": "MGCEM006H",
+    "DSLAN 1": "MGBHE_MSAN0043",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "R. Capanema, 451 - Coqueiros, Belo Horizonte - MG, 30880-450",
+    "Lat": "-19.90273145712365",
+    "Long": " -44.02367313387469"
+  },
+  {
+    "ARMÁRIO": "MGCEM007H",
+    "DSLAN 1": "MGBHE_MSAN0044",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "AVENIDA PIO XII, 1132 - AGUA BRANCA - CONTAGEM - MG",
+    "Lat": "-19.926473966578484",
+    "Long": " -44.03179060667753"
+  },
+  {
+    "ARMÁRIO": "MGCEM008H",
+    "DSLAN 1": "MGBHE_MSAN0045",
+    "Rede": "GREEN FIELD",
+    "Detentora": "QMC",
+    "Endereço": "RUA JAGUARÁ, 67 - NOVO ELDORADO - CONTAGEM - MG",
+    "Lat": "-19.931112746893284",
+    "Long": " -44.05860800296068"
+  },
+  {
+    "ARMÁRIO": "MGCEM009H",
+    "DSLAN 1": "MGBHE_MSAN0046",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TELXIUS TORRES BRAZIL",
+    "Endereço": "RUA URUCURI, 183 - NOVO ELDORADO - CONTAGEM - MG",
+    "Lat": "-19.934722624195587",
+    "Long": " -44.05355103313923"
+  },
+  {
+    "ARMÁRIO": "MGCEM010H",
+    "DSLAN 1": "MGBHE_MSAN0047",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA COURUPITA, 1461.0 - JARDIM ELDORADO - CONTAGEM - MG",
+    "Lat": "-19.93790724097012",
+    "Long": " -44.042986147105694"
+  },
+  {
+    "ARMÁRIO": "MGCEM011H",
+    "DSLAN 1": "MGBHE_MSAN0048",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TELXIUS TORRES BRAZIL",
+    "Endereço": "RUA MANACÁ, 262 - CENTRO - CONTAGEM - MG",
+    "Lat": "-19.941540285835877",
+    "Long": " -44.03049409389496"
+  },
+  {
+    "ARMÁRIO": "MGCEM012H",
+    "DSLAN 1": "MGBHE_MSAN0049",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA FRANCISCO FIRMO DE MATOS, 90 - RIACHO DAS PEDRAS - CONTAGEM - MG",
+    "Lat": "-19.94982975739797",
+    "Long": " -44.03993144631386"
+  },
+  {
+    "ARMÁRIO": "MGCEM013H",
+    "DSLAN 1": "MGBHE_MSAN0050",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ANTONIO HENRIQUE NOGUEIRA , 65 - INCONFIDENTES - CONTAGEM - MG",
+    "Lat": "-19.95633950183856",
+    "Long": " -44.03923507779837"
+  },
+  {
+    "ARMÁRIO": "MGCEM015H",
+    "DSLAN 1": "MGBHE_MSAN0052",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RODOVIA BR 381, KM 2 - CONTAGEM - MG",
+    "Lat": "-19.960110152260654",
+    "Long": " -44.06096130609512"
+  },
+  {
+    "ARMÁRIO": "MGCEM016H",
+    "DSLAN 1": "MGBHE_MSAN0053",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TOYOTA, 900 - DISTRITO INDUSTRIAL DOUTOR HELIO PENTAGNA GUIMARAES - CONTAGEM - MG",
+    "Lat": "-19.948465752910106",
+    "Long": " -44.071023277938366"
+  },
+  {
+    "ARMÁRIO": "MGCEM017H",
+    "DSLAN 1": "MGBHE_MSAN0054",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA QUATRO, 15 - JARDIM RIACHO - CONTAGEM - MG",
+    "Lat": "-19.9641066596987",
+    "Long": " -44.06707674264908"
+  },
+  {
+    "ARMÁRIO": "MGCEM018H",
+    "DSLAN 1": "MGBHE_MSAN0055",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA SANTA MARIA, 379 - SANTA MARIA - CONTAGEM - MG",
+    "Lat": "-19.97123722114824",
+    "Long": " -44.04536962509155"
+  },
+  {
+    "ARMÁRIO": "MGCEM019H",
+    "DSLAN 1": "MGBHE_MSAN0056",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CORONEL ODILON RESENDE DE ANDRADE, 762 - INDUSTRIAL - CONTAGEM - MG",
+    "Lat": "-19.97391692807015",
+    "Long": " -44.03673157095909"
+  },
+  {
+    "ARMÁRIO": "MGCEM022H",
+    "DSLAN 1": "MGBHE_MSAN0059",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TELXIUS TORRES BRAZIL",
+    "Endereço": "RUA PINHO, 93 - COLONIAL - CONTAGEM - MG",
+    "Lat": "-19.898196748106002",
+    "Long": " -44.09375298768282"
+  },
+  {
+    "ARMÁRIO": "MGCEM023H",
+    "DSLAN 1": "MGBHE_MSAN0060",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - PAI CONTAGEM PROG DE ACAO INTEGRADA",
+    "Endereço": "PRAÇA PRESIDENTE TANCREDO NEVES , 200 - CAMILO ALVES - CONTAGEM - MG",
+    "Lat": "-19.917730297728266",
+    "Long": " -44.09362222999334"
+  },
+  {
+    "ARMÁRIO": "MGCEM025H",
+    "DSLAN 1": "MGBHE_MSAN0062",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA OTILA COSTA PERES, 438 - BELA VISTA - CONTAGEM - MG",
+    "Lat": "-19.933433819527426",
+    "Long": " -44.07800875604153"
+  },
+  {
+    "ARMÁRIO": "MGCEM026H",
+    "DSLAN 1": "MGBHE_MSAN0063",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA ISAURINA MENDES DE SOUZA, 269 - CANADA - CONTAGEM - MG",
+    "Lat": "-19.929169878240334",
+    "Long": " -44.09546725451946"
+  },
+  {
+    "ARMÁRIO": "MGCEM030H",
+    "DSLAN 1": "MGBHE_MSAN0095",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA MARIANO DE OLIVEIRA, 122 - BELA VISTA - CONTAGEM - MG",
+    "Lat": "-19.889948077047915",
+    "Long": " -44.02731366455555"
+  },
+  {
+    "ARMÁRIO": "PEJBO001H",
+    "DSLAN 1": "PEREC_MSAN0037",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR MARIO RAMOS , 674 - CANDEIAS - JABOATÃO DOS GUARARAPES - PE",
+    "Lat": "-8.21187658353134",
+    "Long": " -34.92888752371073"
+  },
+  {
+    "ARMÁRIO": "PEJBO005H",
+    "DSLAN 1": "PEREC_MSAN0017",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR MARIO RAMOS , 674 - CANDEIAS - JABOATÃO DOS GUARARAPES - PE",
+    "Lat": "-8.21187658353134",
+    "Long": " -34.92888752371073"
+  },
+  {
+    "ARMÁRIO": "PEJBO008H",
+    "DSLAN 1": "PEREC_MSAN0015",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CARACOL, 100 - CANDEIAS - JABOATÃO DOS GUARARAPES - PE",
+    "Lat": "-8.194308337241246",
+    "Long": " -34.93250381201506"
+  },
+  {
+    "ARMÁRIO": "PEJBO011H",
+    "DSLAN 1": "PEREC_MSAN0039",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOAO DOURADO FILHO, 10 - PIEDADE - JABOATÃO DOS GUARARAPES - PE",
+    "Lat": "-8.162484677936618",
+    "Long": " -34.91395331919193"
+  },
+  {
+    "ARMÁRIO": "PEJBO015H",
+    "DSLAN 1": "PEREC_MSAN0040",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BAIÃO, S\/N.° - PRAZERES - JABOATÃO DOS GUARARAPES - PE",
+    "Lat": "-8.211430260603395",
+    "Long": " -34.95713856071234"
+  },
+  {
+    "ARMÁRIO": "PEOLD002H",
+    "DSLAN 1": "PEREC_MSAN0022",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BELO HORIZONTE, 767 - RIO DOCE - OLINDA - PE",
+    "Lat": "-7.966955498878827",
+    "Long": " -34.832972064614296"
+  },
+  {
+    "ARMÁRIO": "PEOLD004H",
+    "DSLAN 1": "PEREC_MSAN0024",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BELO HORIZONTE, 767 - RIO DOCE - OLINDA - PE",
+    "Lat": "-7.966930927910784",
+    "Long": " -34.832989163696766"
+  },
+  {
+    "ARMÁRIO": "PEOLD005H",
+    "DSLAN 1": "PEREC_MSAN0025",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PINTOR MANUEL BANDEIRA, LT 10 - CASA CAIADA - OLINDA - PE",
+    "Lat": "-7.987878802581644",
+    "Long": " -34.84185252338648"
+  },
+  {
+    "ARMÁRIO": "PEOLD006H",
+    "DSLAN 1": "PEREC_MSAN0026",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PINTOR MANUEL BANDEIRA, LT 10 - CASA CAIADA - OLINDA - PE",
+    "Lat": "-7.987881790789597",
+    "Long": " -34.84189476817846"
+  },
+  {
+    "ARMÁRIO": "PEOLD008H",
+    "DSLAN 1": "PEREC_MSAN0028",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA OSCAR CARNEIRO, 265 - PEIXINHOS - OLINDA - PE",
+    "Lat": "-8.011419225605648",
+    "Long": " -34.8746133595705"
+  },
+  {
+    "ARMÁRIO": "PEPUI003H",
+    "DSLAN 1": "PEREC_MSAN0020",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - CIA PERNAMBUCO DE SANEAMENTO COMPESA",
+    "Endereço": "AVENIDA NELSON FERREIRA, 0 - MARANGUAPE I - PAULISTA - PE",
+    "Lat": "-7.949305195200578",
+    "Long": " -34.858759827911854"
+  },
+  {
+    "ARMÁRIO": "PEPUI005H",
+    "DSLAN 1": "PEREC_MSAN0019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DR CLAUDIO JOSE DE GUEIROS LEITE, 2657 - JANGA - PAULISTA - PE",
+    "Lat": "-7.934308016457222",
+    "Long": " -34.82458245009184"
+  },
+  {
+    "ARMÁRIO": "PEPUI006H",
+    "DSLAN 1": "PEREC_MSAN0018",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DR CLAUDIO JOSE DE GUEIROS LEITE, 2657 - JANGA - PAULISTA - PE",
+    "Lat": "-7.934285103866458",
+    "Long": " -34.82454288750887"
+  },
+  {
+    "ARMÁRIO": "PEPUI008H",
+    "DSLAN 1": "PERCE_MSAN0084",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TRES, 210 - JANGA - PAULISTA - PE",
+    "Lat": "-7.940253956619182",
+    "Long": " -34.83351353555918"
+  },
+  {
+    "ARMÁRIO": "PEREC002H",
+    "DSLAN 1": "PERCE_MSAN0048",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "RUA DO SOSSEGO, 195 - BOA VISTA - RECIFE - PE",
+    "Lat": "-8.056503190876228",
+    "Long": " -34.885424338281155"
+  },
+  {
+    "ARMÁRIO": "PEREC006H",
+    "DSLAN 1": "PERCE_MSAN0049",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA VICENTE PINZON, 179 - CAMPO GRANDE - RECIFE - PE",
+    "Lat": "-8.03512959153892",
+    "Long": " -34.884575083851814"
+  },
+  {
+    "ARMÁRIO": "PEREC007H",
+    "DSLAN 1": "PERCE_MSAN0050",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR JERÔNIMO GUEIROS, 415 - HIPODROMO - RECIFE - PE",
+    "Lat": "-8.031449525889986",
+    "Long": " -34.88973096013069"
+  },
+  {
+    "ARMÁRIO": "PEREC009H",
+    "DSLAN 1": "PERCE_MSAN0051",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - GOVERNO DO ESTADO DE PERNAMBUCO",
+    "Endereço": "RUA CÔNEGO BARATA , 0 - TAMARINEIRA - RECIFE - PE",
+    "Lat": "-8.031858866370147",
+    "Long": " -34.902306497097015"
+  },
+  {
+    "ARMÁRIO": "PEREC011H",
+    "DSLAN 1": "PEREC_MSAN0009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA INACIO MONTEIRO, 795 - CORDEIRO - RECIFE - PE",
+    "Lat": "-8.050751488649583",
+    "Long": " -34.93286993354559"
+  },
+  {
+    "ARMÁRIO": "PEREC013H",
+    "DSLAN 1": "PEREC_MSAN0008",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PHOENIX",
+    "Endereço": "RUA FILADELFIA, 38 - IPUTINGA - RECIFE - PE",
+    "Lat": "-8.036110604760193",
+    "Long": " -34.94088973850012"
+  },
+  {
+    "ARMÁRIO": "PEREC014H",
+    "DSLAN 1": "PEREC_MSAN0011",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - MARIA DE FATIMA TARGINA PESSOA",
+    "Endereço": "RUA GREGORIO JUNIOR, 488 - ZUMBI - RECIFE - PE",
+    "Lat": "-8.05579610040964",
+    "Long": " -34.92072254419327"
+  },
+  {
+    "ARMÁRIO": "PEREC015H",
+    "DSLAN 1": "PEREC_MSAN0032",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA PROFESSOR ESTEVÃO FRANCISCO DA COSTA, 171 - CORDEIRO - RECIFE - PE",
+    "Lat": "-8.049586929969253",
+    "Long": " -34.92043253034353"
+  },
+  {
+    "ARMÁRIO": "PEREC019H",
+    "DSLAN 1": "PEREC_MSAN0004",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - GOVERNO DO ESTADO DE PERNAMBUCO",
+    "Endereço": "RUA APRÍGIO GUIMARÃES , 0 - TEJIPIO - RECIFE - PE",
+    "Lat": "-8.0875020827904",
+    "Long": " -34.96163696050644"
+  },
+  {
+    "ARMÁRIO": "PEREC020H",
+    "DSLAN 1": "PEREC_MSAN0003",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LEOBINA PEREIRA, 01 - JARDIM SAO PAULO - RECIFE - PE",
+    "Lat": "-8.082606246500944",
+    "Long": " -34.94082469493151"
+  },
+  {
+    "ARMÁRIO": "PEREC021H",
+    "DSLAN 1": "PEREC_MSAN0002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA DR JOSE RUFINO, 425 - ESTANCIA - RECIFE - PE",
+    "Lat": "-8.085476902038797",
+    "Long": " -34.929529912769794"
+  },
+  {
+    "ARMÁRIO": "PEREC022H",
+    "DSLAN 1": "PEREC_MSAN0001",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA DA ESPERANÇA, 771 - BARRO - RECIFE - PE",
+    "Lat": "-8.091817300419702",
+    "Long": " -34.94536366313696"
+  },
+  {
+    "ARMÁRIO": "PEREC023H",
+    "DSLAN 1": "PEREC_MSAN0006",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - GINASIO DE ESPORTE G MAGALHAES",
+    "Endereço": "AVENIDA MASCARENHAS DE MORAIS, 01 - IMBIRIBEIRA - RECIFE - PE",
+    "Lat": "-8.116564844260994",
+    "Long": " -34.911724738776684"
+  },
+  {
+    "ARMÁRIO": "PEREC024H",
+    "DSLAN 1": "PEREC_MSAN0005",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR JOSE VICENTE, 495 - IPSEP - RECIFE - PE",
+    "Lat": "-8.107766607451277",
+    "Long": " -34.92456682026386"
+  },
+  {
+    "ARMÁRIO": "PEREC031H",
+    "DSLAN 1": "PEREC_MSAN0012",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ARANÁ, S\/N - BOA VIAGEM - RECIFE - PE",
+    "Lat": "-8.131935655275363",
+    "Long": " -34.91367671638727"
+  },
+  {
+    "ARMÁRIO": "PEREC034H",
+    "DSLAN 1": "PEREC_MSAN0010",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA CONSUL VILARES FRAGOSO, 447 - SAN MARTIN - RECIFE - PE",
+    "Lat": "-8.06687902042731",
+    "Long": " -34.92419835180044"
+  },
+  {
+    "ARMÁRIO": "PEREC035H",
+    "DSLAN 1": "PERCE_MSAN0057",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA IGUATU, 131 - CAMPINA DO BARRETO - RECIFE - PE",
+    "Lat": "-8.01612037419321",
+    "Long": " -34.88301269710064"
+  },
+  {
+    "ARMÁRIO": "PEREC037H",
+    "DSLAN 1": "PERCE_MSAN0064",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "AVENIDA FRANCISCO JACINTO, 111 - RECIFE - PE",
+    "Lat": "-8.047257138617226",
+    "Long": " -34.88558795303106"
+  },
+  {
+    "ARMÁRIO": "PEREC038H",
+    "DSLAN 1": "PERCE_MSAN0074",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - UNIVERSIDADE FEDERAL DE PERNAMBUCO",
+    "Endereço": "AVENIDA PROFESSOR MORAES REGO, 1235 - CIDADE UNIVERSITARIA - RECIFE - PE",
+    "Lat": "-8.050587494556764",
+    "Long": " -34.95177950710058"
+  },
+  {
+    "ARMÁRIO": "PEREC040H",
+    "DSLAN 1": "PERCE_MSAN0072",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA VICENTE PINZON, 179 - CAMPO GRANDE - RECIFE - PE",
+    "Lat": "-8.03523516261873",
+    "Long": " -34.88462503999472"
+  },
+  {
+    "ARMÁRIO": "PEREC041H",
+    "DSLAN 1": "PERCE_MSAN0073",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ARQUITETO LUIS NUNES, 01 - IMBIRIBEIRA - RECIFE - PE",
+    "Lat": "-8.087625896986028",
+    "Long": " -34.910192526876926"
+  },
+  {
+    "ARMÁRIO": "PEREC055H",
+    "DSLAN 1": "PERCE_MSAN0080",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR ANTONIO LUIZ LINS DE BARROS, 0 - CAXANGA - RECIFE - PE",
+    "Lat": "-8.026563303291264",
+    "Long": " -34.95838813483715"
+  },
+  {
+    "ARMÁRIO": "PEREC057H",
+    "DSLAN 1": "PERCE_MSAN0081",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR BANDEIRA, 1932 - CORDEIRO - RECIFE - PE",
+    "Lat": "-8.043596769667456",
+    "Long": " -34.93197675794363"
+  },
+  {
+    "ARMÁRIO": "RJABB001H",
+    "DSLAN 1": "RJRJO_MSAN1458",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. Embaixador Abelardo Bueno, 960 - Barra Olímpica, Rio de Janeiro - RJ, 22775-040",
+    "Lat": "-22.97286186441401",
+    "Long": " -43.387185372412205"
+  },
+  {
+    "ARMÁRIO": "RJABL001H",
+    "DSLAN 1": "RJRJO_MSAN1481",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "Alameda Alberto Flôres, 84 - Pilares, Rio de Janeiro - RJ, 20755-080",
+    "Lat": "-22.89017407753526",
+    "Long": " -43.297223411500454"
+  },
+  {
+    "ARMÁRIO": "RJBAN001H",
+    "DSLAN 1": "RJRJO_MSAN1479",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "ESTR.ÁGUA BRANCA, 5000 - BANGU - RIO DE JANEIRO - RJ",
+    "Lat": "-22.86275937386855",
+    "Long": " -43.46214909106493"
+  },
+  {
+    "ARMÁRIO": "RJBAN002H",
+    "DSLAN 1": "RJRJO_MSAN1493",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Cairo, 400 - Senador Camará, Rio de Janeiro - RJ, 21831-505",
+    "Lat": "-22.89056356689389",
+    "Long": " -43.47977790981531"
+  },
+  {
+    "ARMÁRIO": "RJBAN003H",
+    "DSLAN 1": "RJRJO_MSAN1495",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA AGDA ELIAS (antiga travessa Rosa de Almeida), 51 - PADRE MIGUEL - RIO DE JANEIRO - RJ",
+    "Lat": "-22.883769118367493",
+    "Long": " -43.44696544110775"
+  },
+  {
+    "ARMÁRIO": "RJBAN004H",
+    "DSLAN 1": "RJRJO_MSAN1519",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA IMARUÍ, 144 - BANGU - RIO DE JANEIRO - RJ",
+    "Lat": "-22.87797085000253",
+    "Long": " -43.475958444178104"
+  },
+  {
+    "ARMÁRIO": "RJBAN005H",
+    "DSLAN 1": "RJRJO_MSAN1520",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Washington Lima, 455 - Bangu, Rio de Janeiro - RJ, 21815-320",
+    "Lat": "-22.883555813186433",
+    "Long": " -43.45697117160921"
+  },
+  {
+    "ARMÁRIO": "RJCGR001H",
+    "DSLAN 1": "RJRJO_MSAN1512",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "Rua Teixeria de aragão, 70 - fundos- Campo Grande, Rio de Janeiro - RJ, 23050-430",
+    "Lat": "-22.908867990266955",
+    "Long": " -43.56690652981647"
+  },
+  {
+    "ARMÁRIO": "RJCGR002H",
+    "DSLAN 1": "RJRJO_MSAN1513",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RODOVIA RIO SÃO PAULO , 1992 - PAVUNA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.882035316590322",
+    "Long": " -43.571203015744686"
+  },
+  {
+    "ARMÁRIO": "RJCGR003H",
+    "DSLAN 1": "RJRJO_MSAN1510",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Estr. do Tingui, 3570 - Campo Grande, Rio de Janeiro - RJ, 23075-007",
+    "Lat": "-22.88030662736355",
+    "Long": " -43.59063042499378"
+  },
+  {
+    "ARMÁRIO": "RJCGR004H",
+    "DSLAN 1": "RJRJO_MSAN1528",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ESCULÁPIO, 68 - CAMPO GRANDE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.926483514529576",
+    "Long": " -43.57268124818802"
+  },
+  {
+    "ARMÁRIO": "RJCGR005H",
+    "DSLAN 1": "RJRJO_MSAN1535",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. João de Medeiros, 39 - Cosmos, Rio de Janeiro - RJ, 23063-270",
+    "Lat": "-22.894469404524763",
+    "Long": " -43.592749808707616"
+  },
+  {
+    "ARMÁRIO": "RJCGR006H",
+    "DSLAN 1": "RJRJO_MSAN1534",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "Estr. do Tingui, 3570 - Campo Grande, Rio de Janeiro - RJ, 23075-007",
+    "Lat": "-22.88030662736355",
+    "Long": " -43.59063042499378"
+  },
+  {
+    "ARMÁRIO": "RJCGR007H",
+    "DSLAN 1": "RJRJO_MSAN1531",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. João de Medeiros, 39 - Cosmos, Rio de Janeiro - RJ, 23063-270",
+    "Lat": "-22.894469404524763",
+    "Long": " -43.592749808707616"
+  },
+  {
+    "ARMÁRIO": "RJCGR008H",
+    "DSLAN 1": "RJRJO_MSAN1532",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RODOVIA RIO SÃO PAULO, 1992 - PAVUNA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.882035316590322",
+    "Long": " -43.571203015744686"
+  },
+  {
+    "ARMÁRIO": "RJCGR009H",
+    "DSLAN 1": "RJRJO_MSAN1533",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ESCULÁPIO, 68 - CAMPO GRANDE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.92666199568991",
+    "Long": " -43.57262693345547"
+  },
+  {
+    "ARMÁRIO": "RJCGR010H",
+    "DSLAN 1": "RJRJO_MSAN1540",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MOURA, 14 - SENADOR VASCONCELOS - RIO DE JANEIRO - RJ",
+    "Lat": "-22.900023706908076",
+    "Long": " -43.546835482120514"
+  },
+  {
+    "ARMÁRIO": "RJCGR011H",
+    "DSLAN 1": "RJRJO_MSAN1538",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ITUAÇU, 165 - CAMPO GRANDE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.914342538190418",
+    "Long": " -43.55925813317299"
+  },
+  {
+    "ARMÁRIO": "RJCGR012H",
+    "DSLAN 1": "RJRJO_MSAN1539",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ITUAÇU, 165 - CAMPO GRANDE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.914342538190418",
+    "Long": " -43.55925813317299"
+  },
+  {
+    "ARMÁRIO": "RJCOD002H",
+    "DSLAN 1": "RJRJO_MSAN1500",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA IRANDUBA 358 - CORDOVIL - RIO DE JANEIRO - RJ",
+    "Lat": "-22.821751486303498",
+    "Long": " -43.30294523388147"
+  },
+  {
+    "ARMÁRIO": "RJCOL002H",
+    "DSLAN 1": "RJRJO_MSAN1501",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Toriba, 568 - Colégio, Rio de Janeiro - RJ, 21545-260",
+    "Lat": "-22.84196915770277",
+    "Long": " -43.34250312298536"
+  },
+  {
+    "ARMÁRIO": "RJCUR001H",
+    "DSLAN 1": "RJRJO_MSAN1488",
+    "Rede": "GREEN FIELD",
+    "Detentora": "GRUPO TORRESUR",
+    "Endereço": "R. Mandina, 381 - Curicica, Rio de Janeiro - RJ, 22780-530",
+    "Lat": "-22.953726650985804",
+    "Long": " -43.38738486170769"
+  },
+  {
+    "ARMÁRIO": "RJCUR003H",
+    "DSLAN 1": "RJRJO_MSAN1507",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Juranda, 46 - Curicica, Rio de Janeiro - RJ, 22710-190",
+    "Lat": "-22.943444349618368",
+    "Long": " -43.38234197348356"
+  },
+  {
+    "ARMÁRIO": "RJDQX001H",
+    "DSLAN 1": "RJRJO_MSAN1467",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ALMIRANTE ALEXANDRINA , 900 - PARQUE LAFAIETE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.786180962951686",
+    "Long": " -43.3284392952919"
+  },
+  {
+    "ARMÁRIO": "RJDQX002H",
+    "DSLAN 1": "RJRJO_MSAN1468",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA RISOLETA CAETANO , 174 - PARQUE LAFAIETE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.791595535935695",
+    "Long": " -43.318992890417576"
+  },
+  {
+    "ARMÁRIO": "RJDQX014H",
+    "DSLAN 1": "RJRJO_MSAN1472",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA BRASIL, 333 - VILA SAO LUIS - RIO DE JANEIRO - RJ",
+    "Lat": "-22.77672341361852",
+    "Long": " -43.29383544623852"
+  },
+  {
+    "ARMÁRIO": "RJDQX015H",
+    "DSLAN 1": "RJRJO_MSAN1473",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA GRACILIANO RAMOS, 95 - CAROLINA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.7732468768935",
+    "Long": " -43.30394804477692"
+  },
+  {
+    "ARMÁRIO": "RJDQX018H",
+    "DSLAN 1": "RJRJO_MSAN1490",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PADRE NICODEMOS, 224 - VILA ROSARIO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.732382435644585 ",
+    "Long": " -43.32351475954056"
+  },
+  {
+    "ARMÁRIO": "RJDQX020H",
+    "DSLAN 1": "RJRJO_MSAN1541",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Alegre, 383a - Vila Leopoldina, Duque de Caxias - RJ, 25035-130",
+    "Lat": "-22.761183690619898",
+    "Long": " -43.306933962773726"
+  },
+  {
+    "ARMÁRIO": "RJDQX021H",
+    "DSLAN 1": "RJRJO_MSAN1549",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA GRACILIANO RAMOS, 95 - CAROLINA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.77321163500429",
+    "Long": " -43.30402448773384"
+  },
+  {
+    "ARMÁRIO": "RJIRA001H",
+    "DSLAN 1": "RJRJO_MSAN1484",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Caiabu, 69 - Irajá, Rio de Janeiro - RJ, 21361-230",
+    "Lat": "-22.85288286700988",
+    "Long": " -43.32367163589196"
+  },
+  {
+    "ARMÁRIO": "RJIRA002H",
+    "DSLAN 1": "RJRJO_MSAN1498",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Ponta Porã, 51a - Vista Alegre, Rio de Janeiro - RJ, 21230-690",
+    "Lat": "-22.82769793985539",
+    "Long": " -43.3168591207494"
+  },
+  {
+    "ARMÁRIO": "RJIRA003H",
+    "DSLAN 1": "RJRJO_MSAN1517",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Samin, 635 - Irajá, Rio de Janeiro - RJ, 21235-210",
+    "Lat": "-22.840544504631083",
+    "Long": " -43.32995436472799"
+  },
+  {
+    "ARMÁRIO": "RJIRA004H",
+    "DSLAN 1": "RJRJO_MSAN1518",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TUPANDI , 50 - VILA DA PENHA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.844581278742172",
+    "Long": " -43.30400202423334"
+  },
+  {
+    "ARMÁRIO": "RJIRA005H",
+    "DSLAN 1": "RJRJO_MSAN1515",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Samin, 635 - Irajá, Rio de Janeiro - RJ, 21235-210",
+    "Lat": "-22.840604061952398",
+    "Long": " -43.32997016608715"
+  },
+  {
+    "ARMÁRIO": "RJIRA006H",
+    "DSLAN 1": "RJRJO_MSAN1542",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TUPANDI , 50 - VILA DA PENHA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.844581278742172",
+    "Long": " -43.30400202423334"
+  },
+  {
+    "ARMÁRIO": "RJJDG001H",
+    "DSLAN 1": "RJRJO_MSAN1558",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA ADIGE, 131 - JARDIM CARIOCA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.808345441847887",
+    "Long": " -43.18615648895502"
+  },
+  {
+    "ARMÁRIO": "RJMAD001H",
+    "DSLAN 1": "RJRJO_MSAN1412",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA BORÉ, 215 - VILA VALQUEIRE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.892369843928716",
+    "Long": " -43.365608006715775"
+  },
+  {
+    "ARMÁRIO": "RJMAD002H",
+    "DSLAN 1": "RJRJO_MSAN1413",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ARAÇÚAI , 117 - CAMPINHO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.882276561313635",
+    "Long": " -43.351446613669395"
+  },
+  {
+    "ARMÁRIO": "RJMAD003H",
+    "DSLAN 1": "RJRJO_MSAN1414",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ARAÇÚAI , 117 - CAMPINHO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.882276561313635",
+    "Long": " -43.351446613669395"
+  },
+  {
+    "ARMÁRIO": "RJMAD005H",
+    "DSLAN 1": "RJRJO_MSAN1416",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ANTÔNIO FREDERICO LUVSARO , 141 - MARECHAL HERMES - RIO DE JANEIRO - RJ",
+    "Lat": "-22.856778237271744",
+    "Long": " -43.36772259324789"
+  },
+  {
+    "ARMÁRIO": "RJMAD010H",
+    "DSLAN 1": "RJRJO_MSAN1502",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "ESTRADA INTENDENTE MAGALHÃES, 160 - MADUREIRA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.88257803939213",
+    "Long": " -43.3459896594286"
+  },
+  {
+    "ARMÁRIO": "RJMAD011H",
+    "DSLAN 1": "RJRJO_MSAN1554",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA CAROLINA MACHADO, 860 - OSWALDO CRUZ - RIO DE JANEIRO - RJ",
+    "Lat": "-22.87082638556349",
+    "Long": " -43.34635812789202"
+  },
+  {
+    "ARMÁRIO": "RJMAG001H",
+    "DSLAN 1": "RJRJO_MSAN1485",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA SÃO GABRIEL, 513,CACHAMBI, RIO DE JANEIRO - RJ",
+    "Lat": "-22.885544906282163",
+    "Long": " -43.27142525464296"
+  },
+  {
+    "ARMÁRIO": "RJMEI012H",
+    "DSLAN 1": "RJRJO_MSAN1437",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ERNESTINA, 47 - MEIER - RIO DE JANEIRO - RJ",
+    "Lat": "-22.911416886330674",
+    "Long": " -43.28327555784819"
+  },
+  {
+    "ARMÁRIO": "RJMEI016H",
+    "DSLAN 1": "RJRJO_MSAN1440",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ERNESTINA, 47 - MEIER - RIO DE JANEIRO - RJ",
+    "Lat": "-22.911416886330674",
+    "Long": " -43.28327555784819"
+  },
+  {
+    "ARMÁRIO": "RJNIU001H",
+    "DSLAN 1": "RJRJO_MSAN1522",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA TAPAJÓS , 80 - VISTA ALEGRE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.752696529305908",
+    "Long": " -43.487328328192234"
+  },
+  {
+    "ARMÁRIO": "RJNIU002H",
+    "DSLAN 1": "RJRJO_MSAN1508",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ERNESTO MOREIRA, 54 A - CENTRO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.753956765089672",
+    "Long": " -43.45644000917673"
+  },
+  {
+    "ARMÁRIO": "RJNIU003H",
+    "DSLAN 1": "RJRJO_MSAN1523",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Oliveiros Rodrigues Alves, 95 - Jardim da Posse, Nova Iguaçu - RJ, 26030-010",
+    "Lat": "-22.739024883077402",
+    "Long": " -43.454668410122395"
+  },
+  {
+    "ARMÁRIO": "RJNIU004H",
+    "DSLAN 1": "RJRJO_MSAN1524",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Oliveiros Rodrigues Alves, 95 - Jardim da Posse, Nova Iguaçu - RJ, 26030-010",
+    "Lat": "-22.739024883077402",
+    "Long": " -43.454668410122395"
+  },
+  {
+    "ARMÁRIO": "RJNIU005H",
+    "DSLAN 1": "RJRJO_MSAN1509",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Humberto de Campos, 102 - Luz, Nova Iguaçu - RJ, 26255-550",
+    "Lat": "-22.757620534689117",
+    "Long": " -43.46245285123587"
+  },
+  {
+    "ARMÁRIO": "RJNIU006H",
+    "DSLAN 1": "RJRJO_MSAN1516",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Silva Couto, 87 - Vila Operária, Nova Iguaçu - RJ, 26012-170",
+    "Lat": "-22.742668003611225",
+    "Long": " -43.43399787872301"
+  },
+  {
+    "ARMÁRIO": "RJNIU007H",
+    "DSLAN 1": "RJRJO_MSAN1511",
+    "Rede": "GREEN FIELD",
+    "Detentora": "Phoenix",
+    "Endereço": "RUA ERNESTO MOREIRA, 54 A - CENTRO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.753956765089672",
+    "Long": " -43.45644000917673"
+  },
+  {
+    "ARMÁRIO": "RJNLP006H",
+    "DSLAN 1": "RJRJO_MSAN1462",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Humberto de Campos, 35A - Nossa Sra. de Fatima, Nilópolis - RJ, 26520-490",
+    "Lat": "-22.810088527853313 ",
+    "Long": " -43.42758346349001"
+  },
+  {
+    "ARMÁRIO": "RJNLP007H",
+    "DSLAN 1": "RJRJO_MSAN1463",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Humberto de Campos, 35A - Nossa Sra. de Fatima, Nilópolis - RJ, 26520-490",
+    "Lat": "-22.810088527853313 ",
+    "Long": " -43.42758346349001"
+  },
+  {
+    "ARMÁRIO": "RJNLP009H",
+    "DSLAN 1": "RJRJO_MSAN1465",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA QUINTINO BOCAIUVA, 77 - NOVA CIDADE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.798291047245527",
+    "Long": " -43.412066884338856"
+  },
+  {
+    "ARMÁRIO": "RJNLP010H",
+    "DSLAN 1": "RJRJO_MSAN1466",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA AMADEU LARA, 1148 - CENTRO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.808810310925498",
+    "Long": " -43.40670014580668"
+  },
+  {
+    "ARMÁRIO": "RJPAV001H",
+    "DSLAN 1": "RJRJO_MSAN1494",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua General José Joaquim Ferreira, 5 - Pavuna, Rio de Janeiro - RJ, 21525-830",
+    "Lat": "-22.813923238559905",
+    "Long": " -43.353761695325375"
+  },
+  {
+    "ARMÁRIO": "RJPEN001H",
+    "DSLAN 1": "RJRJO_MSAN1543",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARCELINO DE BRITO, 146 - CORDOVIL - RIO DE JANEIRO - RJ",
+    "Lat": "-22.825507988064437",
+    "Long": " -43.29283240051093"
+  },
+  {
+    "ARMÁRIO": "RJPEN002H",
+    "DSLAN 1": "RJRJO_MSAN1565",
+    "Rede": "GREEN FIELD",
+    "Detentora": "GRUPO TORRESUR",
+    "Endereço": "RUA MARCELINO DE BRITO , 146 - CORDOVIL - RIO DE JANEIRO - RJ",
+    "Lat": "-22.825507988064437",
+    "Long": " -43.29283240051093"
+  },
+  {
+    "ARMÁRIO": "RJPIE001H",
+    "DSLAN 1": "RJRJO_MSAN1478",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PARANAPIACABA 113 - PIEDADE - RIO DE JANEIRO - RJ",
+    "Lat": "-22.882128910944886",
+    "Long": " -43.3105543255806"
+  },
+  {
+    "ARMÁRIO": "RJREA001H",
+    "DSLAN 1": "RJRJO_MSAN1506",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Washington Lima, 455 - Bangu, Rio de Janeiro - RJ, 21815-320",
+    "Lat": "-22.883487720724617",
+    "Long": " -43.45701735466719"
+  },
+  {
+    "ARMÁRIO": "RJREA002H",
+    "DSLAN 1": "RJRJO_MSAN1491",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MARECHAL ABREU LIMA , 132 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.87284483988872",
+    "Long": " -43.42984892427921"
+  },
+  {
+    "ARMÁRIO": "RJREA003H",
+    "DSLAN 1": "RJRJO_MSAN1504",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ALCÍDES BEZERRA, 21 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.88826213497107",
+    "Long": " -43.42801596969366"
+  },
+  {
+    "ARMÁRIO": "RJREA004H",
+    "DSLAN 1": "RJRJO_MSAN1503",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CLAUDINO BARATA, 880 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.891084943444895",
+    "Long": " -43.44325594604015"
+  },
+  {
+    "ARMÁRIO": "RJREA005H",
+    "DSLAN 1": "RJRJO_MSAN1505",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CLAUDINO BARATA, 880 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.891084943444895",
+    "Long": " -43.44325594604015"
+  },
+  {
+    "ARMÁRIO": "RJREA006H",
+    "DSLAN 1": "RJRJO_MSAN1527",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA NORDESTINA , 285 - MAGALHAES BASTOS - RIO DE JANEIRO - RJ",
+    "Lat": "-22.878534890192075",
+    "Long": " -43.4117208379905"
+  },
+  {
+    "ARMÁRIO": "RJREA007H",
+    "DSLAN 1": "RJRJO_MSAN1530",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SÃO MARCOS, 22 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.88207794373011",
+    "Long": " -43.42267066240311"
+  },
+  {
+    "ARMÁRIO": "RJREA008H",
+    "DSLAN 1": "RJRJO_MSAN1552",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PERUIPE, 28 - REALENGO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.887252717273245",
+    "Long": " -43.41532543301582"
+  },
+  {
+    "ARMÁRIO": "RJSGO003H",
+    "DSLAN 1": "RJRJO_MSAN1453",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARIA JOSÉ DE MORAES, 145 - PORTO NOVO - RIO DE JANEIRO - RJ",
+    "Lat": "-22.822375415153203",
+    "Long": " -43.07313524186611"
+  },
+  {
+    "ARMÁRIO": "RJSGO009H",
+    "DSLAN 1": "RJRJO_MSAN1446",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Sidnei Monteiro, 56 - Estrela do Norte, São Gonçalo - RJ, 24455-045",
+    "Lat": "-22.82026844632492",
+    "Long": " -43.04039016366005"
+  },
+  {
+    "ARMÁRIO": "RJSGO011H",
+    "DSLAN 1": "RJRJO_MSAN1447",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Leci dos Réis, 291 - Galo Branco, São Gonçalo - RJ, 24422-370",
+    "Lat": "-22.827647020795677",
+    "Long": " -43.03256079554558"
+  },
+  {
+    "ARMÁRIO": "RJSGO018H",
+    "DSLAN 1": "RJRJO_MSAN1448",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Ari Viêira, 100 - Mutondo, São Gonçalo - RJ, 24450-360",
+    "Lat": "-22.821609950782733",
+    "Long": " -43.01851339638233"
+  },
+  {
+    "ARMÁRIO": "RJSGO020H",
+    "DSLAN 1": "RJRJO_MSAN1450",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Otávio Fonseca, 93 - Colubandê, São Gonçalo - RJ, 24451-240",
+    "Lat": "-22.82927737933249",
+    "Long": " -43.01299978047609"
+  },
+  {
+    "ARMÁRIO": "RJTAN001H",
+    "DSLAN 1": "RJRJO_MSAN1460",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "ESTRADA DE MACABU,718,  TAQUARA, RIO DE JANEIRO - RJ",
+    "Lat": "-22.928311674558437",
+    "Long": " -43.38235929055005"
+  },
+  {
+    "ARMÁRIO": "RJTAN002H",
+    "DSLAN 1": "RJRJO_MSAN1461",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MARQUES DE JACAREPAGUA, 79 - TAQUARA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.923846412541494",
+    "Long": " -43.36842332035303"
+  },
+  {
+    "ARMÁRIO": "RJTAN004H",
+    "DSLAN 1": "RJRJO_MSAN1444",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "R. Srg. Paulo Moreira, 263 - Freguesia (Jacarepaguá), Rio de Janeiro - RJ, 22743-110",
+    "Lat": "-22.933590156138614",
+    "Long": " -43.34653213620186"
+  },
+  {
+    "ARMÁRIO": "RJTAN008H",
+    "DSLAN 1": "RJRJO_MSAN1442",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "R. Srg. Paulo Moreira, 263 - Freguesia (Jacarepaguá), Rio de Janeiro - RJ, 22743-110",
+    "Lat": "-22.933590156138614",
+    "Long": " -43.34653213620186"
+  },
+  {
+    "ARMÁRIO": "RJTAN011H",
+    "DSLAN 1": "RJRJO_MSAN1556",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "ESTRADA DO PAU FERRO, 950 - JACAREPAGUA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.92973729931119",
+    "Long": " -43.33354456115904"
+  },
+  {
+    "ARMÁRIO": "RJTAN012H",
+    "DSLAN 1": "RJRJO_MSAN1561",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MARQUES DE JACAREPAGUA, 79 - TAQUARA - RIO DE JANEIRO - RJ",
+    "Lat": "-22.923976416078965",
+    "Long": " -43.368474282324314"
+  },
+  {
+    "ARMÁRIO": "SCJVE002H",
+    "DSLAN 1": "SCJVE_MSAN0001",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "RUA VERONI PEDRO GRACIANO, 76 - COSTA E SILVA - JOINVILLE - SC",
+    "Lat": "-26.27252469193855",
+    "Long": " -48.8819419965148"
+  },
+  {
+    "ARMÁRIO": "SCJVE003H",
+    "DSLAN 1": "SCJVE_MSAN0002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TBSA - CLARO",
+    "Endereço": "RUA PADRE JOSÉ SANDRUP, 99 - COSTA E SILVA - JOINVILLE - SC",
+    "Lat": "-26.279501774763176",
+    "Long": " -48.86688072234392"
+  },
+  {
+    "ARMÁRIO": "SCJVE004H",
+    "DSLAN 1": "SCJVE_MSAN0003",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA XV DE NOVEMBRO, 3800 - GLORIA - JOINVILLE - SC",
+    "Lat": "-26.2921107474688",
+    "Long": " -48.877942487597466"
+  },
+  {
+    "ARMÁRIO": "SCJVE008H",
+    "DSLAN 1": "SCJVE_MSAN0018",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA EUGENIO MOREIRA, 702 - ANITA GARIBALDI - JOINVILLE - SC",
+    "Lat": "-26.3174775474815",
+    "Long": " -48.84760770946741"
+  },
+  {
+    "ARMÁRIO": "SCJVE009H",
+    "DSLAN 1": "SCJVE_MSAN0019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SERVIDAO OSWALDO JANUARIO, 114 - FLORESTA - JOINVILLE - SC",
+    "Lat": "-26.338561075094958",
+    "Long": " -48.855175226926804"
+  },
+  {
+    "ARMÁRIO": "SCJVE012H",
+    "DSLAN 1": "SCJVE_MSAN0008",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - RONALDO AUGUSTO PIMENTA",
+    "Endereço": "RUA JATOBÁ, 0 - GUANABARA - JOINVILLE - SC",
+    "Lat": "-26.319447473220524",
+    "Long": " -48.830311484634876"
+  },
+  {
+    "ARMÁRIO": "SCJVE014H",
+    "DSLAN 1": "SCJVE_MSAN0021",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MONTE HOREB, 581 - ITINGA - JOINVILLE - SC",
+    "Lat": "-26.36613556763887",
+    "Long": " -48.834218457341194"
+  },
+  {
+    "ARMÁRIO": "SCJVE015H",
+    "DSLAN 1": "SCJVE_MSAN0028",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA PAULA MAYERLE WULF, 110 - PARQUE GUARANI - JOINVILLE - SC",
+    "Lat": "-26.361650225725963",
+    "Long": " -48.80484592169523"
+  },
+  {
+    "ARMÁRIO": "SCJVE016H",
+    "DSLAN 1": "SCJVE_MSAN0029",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SUBURBANA, 0 - JOAO COSTA - JOINVILLE - SC",
+    "Lat": "-26.335931027341402",
+    "Long": " -48.81082858890295"
+  },
+  {
+    "ARMÁRIO": "SCJVE017H",
+    "DSLAN 1": "SCJVE_MSAN0030",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SUBURBANA, S\/N - JOAO COSTA - JOINVILLE - SC",
+    "Lat": "-26.335972793675847",
+    "Long": " -48.81083395332098"
+  },
+  {
+    "ARMÁRIO": "SCJVE019H",
+    "DSLAN 1": "SCJVE_MSAN0022",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ESMIRNA, 210 - PARANAGUAMIRIM - JOINVILLE - SC",
+    "Lat": "-26.346674394296727",
+    "Long": " -48.78363635390997"
+  },
+  {
+    "ARMÁRIO": "SCJVE020H",
+    "DSLAN 1": "SCJVE_MSAN0016",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA RIO DO CAMPO, 425 - COMASA - JOINVILLE - SC",
+    "Lat": "-26.28306501187375",
+    "Long": " -48.808332458138466"
+  },
+  {
+    "ARMÁRIO": "SCJVE023H",
+    "DSLAN 1": "SCJVE_MSAN0025",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA RIO NEGRO, s\/n - COMASA - JOINVILLE - SC",
+    "Lat": "-26.274284033827133",
+    "Long": " -48.80990490317345"
+  },
+  {
+    "ARMÁRIO": "SCJVE028H",
+    "DSLAN 1": "SCJVE_MSAN0011",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA IRIRIU, 1750 - IRIRIU - JOINVILLE - SC",
+    "Lat": "-26.272519280387833",
+    "Long": " -48.8286267220974"
+  },
+  {
+    "ARMÁRIO": "SCJVE029H",
+    "DSLAN 1": "SCJVE_MSAN0012",
+    "Rede": "GREEN FIELD",
+    "Detentora": "OI",
+    "Endereço": "RUA ANTONIO DE OLIVEIRA E SILVA, 0 - BOA VISTA - JOINVILLE - SC",
+    "Lat": "-26.299946588177022",
+    "Long": " -48.82016837596893"
+  },
+  {
+    "ARMÁRIO": "SCJVE032H",
+    "DSLAN 1": "SCJVE_MSAN0015",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA RIO DO CAMPO, 425 - COMASA - JOINVILLE - SC",
+    "Lat": "-26.28299346562628",
+    "Long": " -48.80840923637152"
+  },
+  {
+    "ARMÁRIO": "SPAAL001H",
+    "DSLAN 1": "SPSPO_MSAN2846",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA DOUTOR PEREIRA VERGUEIRO, 233 - ARTUR ALVIM - SP",
+    "Lat": "-23.542374382191973",
+    "Long": " -46.496905982494354"
+  },
+  {
+    "ARMÁRIO": "SPAAL002H",
+    "DSLAN 1": "SPSPO_MSAN2830",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Padre Francisco Ribeiro, 16 - Artur Alvim, São Paulo - SP, 03590-040",
+    "Lat": "-23.545002056866544",
+    "Long": " -46.48094683885574"
+  },
+  {
+    "ARMÁRIO": "SPAAL004H",
+    "DSLAN 1": "SPSPO_MSAN2828",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA EVARISTE GALOIS, 66 - ARTUR ALVIM - ARTUR ALVIM - SP",
+    "Lat": "-23.532898640267728",
+    "Long": " -46.478332704112916"
+  },
+  {
+    "ARMÁRIO": "SPAAL005H",
+    "DSLAN 1": "SPSPO_MSAN2950",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSÉ GUEDES, 388 - ARTUR ALVIM - SP",
+    "Lat": "-23.543794986146448",
+    "Long": " -46.48911010990364"
+  },
+  {
+    "ARMÁRIO": "SPAPI003H",
+    "DSLAN 1": "SPSPO_MSAN3215",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "AVENIDA QUEIROZ FILHO, 563 - VILA HAMBURGUESA - SÃO PAULO - SP",
+    "Lat": "-23.537593471777868",
+    "Long": " -46.72550696879625"
+  },
+  {
+    "ARMÁRIO": "SPARI001H",
+    "DSLAN 1": "SPSPO_MSAN2925",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JULIO CESAR PORTO, 50 - JD. VILA FORMOSA - ARICANDUVA - SÃO PAULO - SP,",
+    "Lat": "-23.56487544419624",
+    "Long": " -46.521013300507754"
+  },
+  {
+    "ARMÁRIO": "SPARI002H",
+    "DSLAN 1": "SPSPO_MSAN2924",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA INCONFIDÊNCIA MINEIRA, 1151 - ARICANDUVA - SÃO PAULO - SP,",
+    "Lat": "-23.575625649396763",
+    "Long": " -46.51530853814818"
+  },
+  {
+    "ARMÁRIO": "SPARI003H",
+    "DSLAN 1": "SPSPO_MSAN2975",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA INCONFIDÊNCIA MINEIRA, 1151 - ARICANDUVA - SÃO PAULO - SP,",
+    "Lat": "-23.575625649396763",
+    "Long": " -46.51530853814818"
+  },
+  {
+    "ARMÁRIO": "SPARI004H",
+    "DSLAN 1": "SPSPO_MSAN2951",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "JOSUÉ CARMINI BRUNO, 163 - ARICANDUVA - SÃO PAULO - SP,",
+    "Lat": "-23.58521011700098",
+    "Long": " -46.51303399998874"
+  },
+  {
+    "ARMÁRIO": "SPBEL005H",
+    "DSLAN 1": "SPSPO_MSAN3368",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PIMENTA BUENO, 254 - BELEM - SÃO PAULO - SP",
+    "Lat": "-23.538613995392446",
+    "Long": " -46.587842340091825"
+  },
+  {
+    "ARMÁRIO": "SPBON005H",
+    "DSLAN 1": "SPSPO_MSAN2787",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SÃO JOÃO MARCO , 28 - JOSE BONIFACIO - SÃO PAULO - SP,",
+    "Lat": "-23.547895687119382",
+    "Long": " -46.42659301770372"
+  },
+  {
+    "ARMÁRIO": "SPBON006H",
+    "DSLAN 1": "SPSPO_MSAN2788",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA OSVALDO DE OLIVEIRA, 555 - JOSE BONIFACIO - SÃO PAULO - SP,",
+    "Lat": "-23.54284183525918",
+    "Long": " -46.43069851506584"
+  },
+  {
+    "ARMÁRIO": "SPBON007H",
+    "DSLAN 1": "SPSPO_MSAN2762",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUIS DE ALMEIDA FERNANDES, 302 - ITAQUERA - SÃO PAULO - SP,",
+    "Lat": "-23.53932517970227",
+    "Long": " -46.444630999473596"
+  },
+  {
+    "ARMÁRIO": "SPBRL001H",
+    "DSLAN 1": "SPSPO_MSAN2926",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PARAPUÃ , 1096 - VILA BRASILANDIA - SÃO PAULO - SP",
+    "Lat": "-23.475090013963083",
+    "Long": " -46.690210439264774"
+  },
+  {
+    "ARMÁRIO": "SPBUT002H",
+    "DSLAN 1": "SPSPO_MSAN3279",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA HANS STADEN, 178 - BUTANTA - SÃO PAULO - SP",
+    "Lat": "-23.560850658249112",
+    "Long": " -46.711723283573434"
+  },
+  {
+    "ARMÁRIO": "SPBUT003H",
+    "DSLAN 1": "SPSPO_MSAN3280",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PAULO LUCIO RIZZO, 125 - JARDIM BONFIGLIOLI\/BUTANTA - SÃO PAULO - SP",
+    "Lat": "-23.583941054936442",
+    "Long": " -46.73869136720896"
+  },
+  {
+    "ARMÁRIO": "SPBUT004H",
+    "DSLAN 1": "SPSPO_MSAN3281",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PAULO LUCIO RIZZO, 125 - JARDIM BONFIGLIOLI\/BUTANTA - SÃO PAULO - SP",
+    "Lat": "-23.583941054936442",
+    "Long": " -46.73869136720896"
+  },
+  {
+    "ARMÁRIO": "SPCAR002H",
+    "DSLAN 1": "SPSPO_MSAN2639",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BELCHIOR DA COSTA, 154 - VILA CARRAO - SÃO PAULO - SP,",
+    "Lat": "-23.551707015181748",
+    "Long": " -46.52683775871992"
+  },
+  {
+    "ARMÁRIO": "SPCAS007H",
+    "DSLAN 1": "SPSPO_MSAN2985",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUIS ANTÔNIO , 22 - VILA ANTONIO LOURENCO - SÃO PAULO - SP",
+    "Lat": "-22.935447617890684",
+    "Long": " -47.04524823599985"
+  },
+  {
+    "ARMÁRIO": "SPCAS009H",
+    "DSLAN 1": "SPSPO_MSAN3084",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. José de Almeida, 150 - Jardim Bom Retiro, Campinas - SP, 13092-400",
+    "Lat": "-22.90331146826453",
+    "Long": " -47.03585386260833"
+  },
+  {
+    "ARMÁRIO": "SPCAS010H",
+    "DSLAN 1": "SPSPO_MSAN2953",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "Rua Dona Elídia Ana de Campos, 698",
+    "Lat": "-22.87706833225676",
+    "Long": " -47.04926028823139"
+  },
+  {
+    "ARMÁRIO": "SPCAS014H",
+    "DSLAN 1": "SPSPO_MSAN2955",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. José de Almeida, 150 - Jardim Bom Retiro, Campinas - SP, 13092-400",
+    "Lat": "-22.90331146826453",
+    "Long": " -47.03585386260833"
+  },
+  {
+    "ARMÁRIO": "SPCAS037H",
+    "DSLAN 1": "SPSPO_MSAN3031",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua 24 de Maio, 878 - Vila Industrial (Campinas), Campinas - SP, 13035-370",
+    "Lat": "-22.909799226117418",
+    "Long": " -47.075203494286576"
+  },
+  {
+    "ARMÁRIO": "SPCAS039H",
+    "DSLAN 1": "SPSPO_MSAN3012",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MÁRIO JUNQUEIRA DA SILVA, 1272 - PARQUE VIA NORTE - SÃO PAULO - SP",
+    "Lat": "-22.885122947949338",
+    "Long": " -47.11370740710868"
+  },
+  {
+    "ARMÁRIO": "SPCBE003H",
+    "DSLAN 1": "SPSPO_MSAN3166",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA GUTEMBERG, 100 - CAMPO BELO - SÃO PAULO - SP",
+    "Lat": "-23.6300661698726",
+    "Long": " -46.67121637612581"
+  },
+  {
+    "ARMÁRIO": "SPCBE006H",
+    "DSLAN 1": "SPSPO_MSAN3099",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA GUTEMBERG, 100 - CAMPO BELO - SÃO PAULO - SP",
+    "Lat": "-23.630048661519528",
+    "Long": " -46.67127203196287"
+  },
+  {
+    "ARMÁRIO": "SPCDA003H",
+    "DSLAN 1": "SPSPO_MSAN2811",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Catarina Gabrielli, 168 - Cidade Ademar, São Paulo - SP, 04408-090",
+    "Lat": "-23.67319349858306",
+    "Long": " -46.64915755391121"
+  },
+  {
+    "ARMÁRIO": "SPCDT002H",
+    "DSLAN 1": "SPSPO_MSAN2818",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Luiz Viana, 14 - Jordanópolis, São Paulo - SP, 04830-400",
+    "Lat": "-23.734149425505517",
+    "Long": " -46.70074790032686"
+  },
+  {
+    "ARMÁRIO": "SPCDT003H",
+    "DSLAN 1": "SPSPO_MSAN2765",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "AV. FERNANDO AMARO MIRANDA, 210 - JARDIM COLONIAL \/ CIDADE DUTRA - SÃO PAULO - SP",
+    "Lat": "-23.72883138720356",
+    "Long": " -46.68667551369757"
+  },
+  {
+    "ARMÁRIO": "SPCDT004H",
+    "DSLAN 1": "SPSPO_MSAN2766",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA CASSIANO DOS SANTOS,490 - CIDADE DUTRA - SÃO PAULO - SP\/",
+    "Lat": "-23.72075071206476",
+    "Long": " -46.70112166553736"
+  },
+  {
+    "ARMÁRIO": "SPCDT005H",
+    "DSLAN 1": "SPSPO_MSAN2767",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "AV. FERNANDO AMARO MIRANDA, 210 - JARDIM COLONIAL \/ CIDADE DUTRA - SÃO PAULO - SP",
+    "Lat": "-23.72883138720356",
+    "Long": " -46.68667551369757"
+  },
+  {
+    "ARMÁRIO": "SPCDT006H",
+    "DSLAN 1": "SPSPO_MSAN2812",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "Rua Valter Ribeiro Marrany, 344 - Vila Santa Maria, São Paulo - SP, 04810-010",
+    "Lat": "-23.713089911434547",
+    "Long": " -46.69642847031355"
+  },
+  {
+    "ARMÁRIO": "SPCGB001H",
+    "DSLAN 1": "SPSPO_MSAN2804",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA S JOSE DO RIBAMAR,12 - CANGAIBA - SÃO PAULO - SP,",
+    "Lat": "-23.493543692361886",
+    "Long": " -46.50620687752962"
+  },
+  {
+    "ARMÁRIO": "SPCGB002H",
+    "DSLAN 1": "SPSPO_MSAN2783",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MONSENHOR MEIRELLES, 337 - ERMELINO MATARAZZO \/ CANGAIBA - SÃO PAULO - SP,",
+    "Lat": "-23.503420919372843",
+    "Long": " -46.49756647646427"
+  },
+  {
+    "ARMÁRIO": "SPCGB003H",
+    "DSLAN 1": "SPSPO_MSAN2784",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MONSENHOR MEIRELLES, 337 - ERMELINO MATARAZZO \/ CANGAIBA - SÃO PAULO - SP,",
+    "Lat": "-23.503420919372843",
+    "Long": " -46.49756647646427"
+  },
+  {
+    "ARMÁRIO": "SPCGB007H",
+    "DSLAN 1": "SPSPO_MSAN2958",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CATATEUS, 30 - CANGAIBA - SÃO PAULO - SP,",
+    "Lat": "-23.503579261366742",
+    "Long": " -46.535026878118515"
+  },
+  {
+    "ARMÁRIO": "SPCGB008H",
+    "DSLAN 1": "SPSPO_MSAN3032",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - JOSE ALFREDO DOS REIS BATISTA",
+    "Endereço": "Rua Quarunás, 182a - Vila Rui Barbosa, São Paulo - SP, 03734-220",
+    "Lat": "-23.51214374811585",
+    "Long": " -46.5237924849321"
+  },
+  {
+    "ARMÁRIO": "SPCGR006H",
+    "DSLAN 1": "SPSPO_MSAN3303",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOÃO FAUSTINO, 214 - CAMPO GRANDE - SÃO PAULO - SP,",
+    "Lat": "-23.672783569068944",
+    "Long": " -46.67939744889736"
+  },
+  {
+    "ARMÁRIO": "SPCGR008H",
+    "DSLAN 1": "SPSPO_MSAN3305",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOÃO FAUSTINO, 214 - CAMPO GRANDE - SÃO PAULO - SP,",
+    "Lat": "-23.672783569068944",
+    "Long": " -46.67939744889736"
+  },
+  {
+    "ARMÁRIO": "SPCLM004H",
+    "DSLAN 1": "SPSPO_MSAN2883",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA MARTINHO LUTERO, 582 – CENTRO – SÃO PAULO",
+    "Lat": "-23.62352894102962",
+    "Long": " -46.765918135643005"
+  },
+  {
+    "ARMÁRIO": "SPCLM007H",
+    "DSLAN 1": "SPSPO_MSAN2885",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA KOTO MITSUTANI, 736 - CAMPO LIMPO - SÃO PAULO - SP",
+    "Lat": "-23.65038226786371",
+    "Long": " -46.78373906761408"
+  },
+  {
+    "ARMÁRIO": "SPCLM010H",
+    "DSLAN 1": "SPSPO_MSAN2948",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BERNARDO CORREIA LEITAO, 868 - CAMPO LIMPO - SÃO PAULO - SP",
+    "Lat": "-23.634394040073094",
+    "Long": " -46.75711613148451"
+  },
+  {
+    "ARMÁRIO": "SPCLM011H",
+    "DSLAN 1": "SPSPO_MSAN2952",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TAUNA, 215 - JARDIM LEONIDAS MOREIRA \/ CAMPO LIMPO - SÃO PAULO - SP",
+    "Lat": "-23.64113345226974",
+    "Long": " -46.77680318703714"
+  },
+  {
+    "ARMÁRIO": "SPCLM012H",
+    "DSLAN 1": "SPSPO_MSAN3080",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Guntur, 34 - Jardim Vale das Virtudes, São Paulo - SP, 05796-060",
+    "Lat": "-23.651381313688294",
+    "Long": " -46.77606090903282"
+  },
+  {
+    "ARMÁRIO": "SPCLM014H",
+    "DSLAN 1": "SPSPO_MSAN3015",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CASTELAR DE CARVALHO, 14 - CAMPO LIMPO - SÃO PAULO - SP",
+    "Lat": "-23.632650622838316",
+    "Long": " -46.745079047977924"
+  },
+  {
+    "ARMÁRIO": "SPCRE002H",
+    "DSLAN 1": "SPSPO_MSAN2827",
+    "Rede": "GREEN FIELD",
+    "Detentora": "QMC",
+    "Endereço": "Estr. de Itapecerica, 8150 - Vila das Belezas, São Paulo - SP, 05887-410",
+    "Lat": "-23.67958360988039",
+    "Long": " -46.79605835201222"
+  },
+  {
+    "ARMÁRIO": "SPCRE007H",
+    "DSLAN 1": "SPSPO_MSAN2746",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA DA COSTA NOVA DO PRADO, 198 - CAPAO REDONDO - SÃO PAULO - SP",
+    "Lat": "-23.671578031077157",
+    "Long": " -46.78060222417116"
+  },
+  {
+    "ARMÁRIO": "SPCRE009H",
+    "DSLAN 1": "SPSPO_MSAN2745",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Antônio Costa Ernesto, 469 - Jardim Maraca, São Paulo - SP, 05861-000",
+    "Lat": "-23.670120551977107",
+    "Long": " -46.76849031414339"
+  },
+  {
+    "ARMÁRIO": "SPCRE010H",
+    "DSLAN 1": "SPSPO_MSAN2933",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Sílvia de Faria Marcondes, 298 - Parque Fernanda, São Paulo - SP, 05889-410",
+    "Lat": "-23.66972548502768",
+    "Long": " -46.78856536746025"
+  },
+  {
+    "ARMÁRIO": "SPCRE011H",
+    "DSLAN 1": "SPSPO_MSAN2900",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUZIA PINHATTA ANDREATTI, 43 - JARDIM AURELIO - SÃO PAULO - SP",
+    "Lat": "-23.660165877204076",
+    "Long": " -46.78090394237794"
+  },
+  {
+    "ARMÁRIO": "SPCRE012H",
+    "DSLAN 1": "SPSPO_MSAN2901",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUZIA PINHATTA ANDREATTI, 43 - JARDIM AURELIO - SÃO PAULO - SP",
+    "Lat": "-23.660165877204076",
+    "Long": " -46.78090394237794"
+  },
+  {
+    "ARMÁRIO": "SPCRE013H",
+    "DSLAN 1": "SPSPO_MSAN2906",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Gaetano Previati, 469 - Parque Independencia, São Paulo - SP, 05878-060",
+    "Lat": "-23.690389132870358",
+    "Long": " -46.787086897559625"
+  },
+  {
+    "ARMÁRIO": "SPCRE014H",
+    "DSLAN 1": "SPSPO_MSAN2976",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Gaetano Previati, 469 - Parque Independencia, São Paulo - SP, 05878-060",
+    "Lat": "-23.690389132870358",
+    "Long": " -46.787086897559625"
+  },
+  {
+    "ARMÁRIO": "SPCRE016H",
+    "DSLAN 1": "SPSPO_MSAN2977",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Sílvia de Faria Marcondes, 298 - Parque Fernanda, São Paulo - SP, 05889-410",
+    "Lat": "-23.66972548502768",
+    "Long": " -46.78856536746025"
+  },
+  {
+    "ARMÁRIO": "SPCRE017H",
+    "DSLAN 1": "SPSPO_MSAN2935",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA ROSARIO SCAMARD, 607 - JARDIM DO COLEGIO - SÃO PAULO - SP",
+    "Lat": "-23.677212275040752",
+    "Long": " -46.77768632769585"
+  },
+  {
+    "ARMÁRIO": "SPCRE018H",
+    "DSLAN 1": "SPSPO_MSAN2936",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA ROSARIO SCAMARD, 607 - JARDIM DO COLEGIO - SÃO PAULO - SP",
+    "Lat": "-23.677212275040752",
+    "Long": " -46.77768632769585"
+  },
+  {
+    "ARMÁRIO": "SPCRE020H",
+    "DSLAN 1": "SPSPO_MSAN2993",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ROBERTO SAMPAIO FERREIRA, 144 - JARDIM GERMANIA - SÃO PAULO - SP",
+    "Lat": "-23.65801053235835",
+    "Long": " -46.7629437675234"
+  },
+  {
+    "ARMÁRIO": "SPCUR004H",
+    "DSLAN 1": "SPSPO_MSAN3035",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA KITIZO UTIYAMA, 189 - CURSINO - SÃO PAULO - SP",
+    "Lat": "-23.627821702793838",
+    "Long": " -46.61832220852375"
+  },
+  {
+    "ARMÁRIO": "SPCUR005H",
+    "DSLAN 1": "SPSPO_MSAN3052",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BRIGADEIRO AMÍLCAR VELOSO PEDERNEIRAS, 767 - JARDIM BOTUCATU - SÃO PAULO - SP",
+    "Lat": "-23.642440918207598",
+    "Long": " -46.61181014031172"
+  },
+  {
+    "ARMÁRIO": "SPCUR006H",
+    "DSLAN 1": "SPSPO_MSAN3053",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA BRIGADEIRO AMÍLCAR VELOSO PEDERNEIRAS, 767 - JARDIM BOTUCATU - SÃO PAULO - SP",
+    "Lat": "-23.642440918207598",
+    "Long": " -46.61181014031172"
+  },
+  {
+    "ARMÁRIO": "SPCUR008H",
+    "DSLAN 1": "SPSPO_MSAN3102",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - POLOS ENGENHARIA E COMÉRCIO LTDA",
+    "Endereço": "RUA GABRIEL DIAS, 60 - CURSINO - SÃO PAULO - SP",
+    "Lat": "-23.599995042939156",
+    "Long": " -46.618617586791515"
+  },
+  {
+    "ARMÁRIO": "SPCUR009H",
+    "DSLAN 1": "SPSPO_MSAN3103",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "RUA GABRIEL DIAS, 60 - CURSINO - SÃO PAULO - SP",
+    "Lat": "-23.599995042939156",
+    "Long": " -46.618617586791515"
+  },
+  {
+    "ARMÁRIO": "SPCVE009H",
+    "DSLAN 1": "SPSPO_MSAN3358",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - CLAUDIO MARCOS JAGIELLO",
+    "Endereço": "RUA JUCA FLORIANO, 508 - CASA VERDE - SÃO PAULO - SP,",
+    "Lat": "-23.499078892525212",
+    "Long": " -46.66162982583046"
+  },
+  {
+    "ARMÁRIO": "SPDIA002H",
+    "DSLAN 1": "SPSPO_MSAN2758",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Vítor Meireles, 71 - Casa Grande, Diadema - SP, 09961-530",
+    "Lat": "-23.707739331838827",
+    "Long": " -46.5973449870944"
+  },
+  {
+    "ARMÁRIO": "SPDIA003H",
+    "DSLAN 1": "SPSPO_MSAN2759",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Piratininga, 216 - Serraria, Diadema - SP, 09990-020",
+    "Lat": "-23.696652442405874",
+    "Long": " -46.60551070490703"
+  },
+  {
+    "ARMÁRIO": "SPFCR001H",
+    "DSLAN 1": "SPSPO_MSAN2796",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. José Vicente Bonilha, 05 - Parque Munhoz, Franco da Rocha - SP, 07858-050",
+    "Lat": "-23.32845054406663",
+    "Long": " -46.708185588685794"
+  },
+  {
+    "ARMÁRIO": "SPFCR002H",
+    "DSLAN 1": "SPSPO_MSAN2797",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. Dr. Franco da Rocha, 659 - Vila Zanela, Franco da Rocha - SP, 07851-000",
+    "Lat": "-23.33069057661966",
+    "Long": " -46.72037925571203"
+  },
+  {
+    "ARMÁRIO": "SPFCR003H",
+    "DSLAN 1": "SPSPO_MSAN2798",
+    "Rede": "GREEN FIELD",
+    "Detentora": "QMC",
+    "Endereço": "RUA JOSÉ AUGUSTO MOREIRA, 266 - JARDIM PROGRESSO - SÃO PAULO - SP,",
+    "Lat": "-23.321722559876974",
+    "Long": " -46.7274247482419"
+  },
+  {
+    "ARMÁRIO": "SPFCR004H",
+    "DSLAN 1": "SPSPO_MSAN2799",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSÉ AUGUSTO MOREIRA, 266 - JARDIM PROGRESSO - SÃO PAULO - SP,",
+    "Lat": "-23.321722559876974",
+    "Long": " -46.7274247482419"
+  },
+  {
+    "ARMÁRIO": "SPFMO001H",
+    "DSLAN 1": "SPSPO_MSAN2763",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Assembléia de Deus, 433 - Vila Suíça, Francisco Morato - SP, 07903-090",
+    "Lat": "-23.29527556433623",
+    "Long": " -46.74139905720949"
+  },
+  {
+    "ARMÁRIO": "SPFMO002H",
+    "DSLAN 1": "SPSPO_MSAN2764",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA AFONSO MORENO, 556 - JD. NOVA BELEM - SÃO PAULO - SP,",
+    "Lat": "-23.29118631207607",
+    "Long": " -46.74831513315439"
+  },
+  {
+    "ARMÁRIO": "SPFMO003H",
+    "DSLAN 1": "SPSPO_MSAN2803",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Silvio Romero, 110 - Jardim Silvia, Francisco Morato - SP, 07951-080",
+    "Lat": "-23.275246298414",
+    "Long": " -46.73313416540623"
+  },
+  {
+    "ARMÁRIO": "SPFMO004H",
+    "DSLAN 1": "SPSPO_MSAN2802",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA AFONSO MORENO, 556 - JD. NOVA BELEM - SÃO PAULO - SP,",
+    "Lat": "-23.29118631207607",
+    "Long": " -46.74831513315439"
+  },
+  {
+    "ARMÁRIO": "SPFRO001H",
+    "DSLAN 1": "SPSPO_MSAN2928",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Caimoambo, 15 - Vila Ramos, São Paulo - SP, 02764-050",
+    "Lat": "-23.477576034316108",
+    "Long": " -46.68054275214672"
+  },
+  {
+    "ARMÁRIO": "SPFRO007H",
+    "DSLAN 1": "SPSPO_MSAN2949",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ICATUAÇU, 210 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.484969757010468",
+    "Long": " -46.684972420258944"
+  },
+  {
+    "ARMÁRIO": "SPFRO008H",
+    "DSLAN 1": "SPSPO_MSAN2934",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PROFESSOR JOSE LOURENÇO, 623 - VILA ZAT - SÃO PAULO - SP",
+    "Lat": "-23.469912089615512",
+    "Long": " -46.713790744543076"
+  },
+  {
+    "ARMÁRIO": "SPFRO009H",
+    "DSLAN 1": "SPSPO_MSAN2967",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ANTÔNIO PIRES, 363 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.499773774020966",
+    "Long": " -46.6922864690423"
+  },
+  {
+    "ARMÁRIO": "SPFRO010H",
+    "DSLAN 1": "SPSPO_MSAN2968",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TUCUNDAVA, 420 - VILA SAO VICENTE - SÃO PAULO - SP",
+    "Lat": "-23.494368052813503",
+    "Long": " -46.696679927408695"
+  },
+  {
+    "ARMÁRIO": "SPFRO011H",
+    "DSLAN 1": "SPSPO_MSAN2969",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA LIDERLÂNDIA, 126 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.49330877482525",
+    "Long": " -46.70460417866707"
+  },
+  {
+    "ARMÁRIO": "SPFRO013H",
+    "DSLAN 1": "SPSPO_MSAN3387",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ANTÔNIO PIRES, 363 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.499773774020966",
+    "Long": " -46.6922864690423"
+  },
+  {
+    "ARMÁRIO": "SPFRO015H",
+    "DSLAN 1": "SPSPO_MSAN3389",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ICATUAÇU, 210 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.484969757010468",
+    "Long": " -46.684972420258944"
+  },
+  {
+    "ARMÁRIO": "SPFRO016H",
+    "DSLAN 1": "SPSPO_MSAN3390",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA HOMERO FRANCISCO TERRA, 50 - FREGUESIA DO O - SAO PAULO - SP,",
+    "Lat": "-23.47799057149991",
+    "Long": " -46.700653955340385"
+  },
+  {
+    "ARMÁRIO": "SPGRS001H",
+    "DSLAN 1": "SPSPO_MSAN2851",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Édson de Souza, 44 - Jardim Flor da Montanha, Guarulhos - SP, 07097-140",
+    "Lat": "-23.44808612232377",
+    "Long": " -46.54614061117172"
+  },
+  {
+    "ARMÁRIO": "SPGRS002H",
+    "DSLAN 1": "SPSPO_MSAN2852",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Recife, 45 - Vila Rosalia, Guarulhos - SP, 07072-110",
+    "Lat": "-23.447791143801247",
+    "Long": " -46.556803062558174"
+  },
+  {
+    "ARMÁRIO": "SPGRS003H",
+    "DSLAN 1": "SPSPO_MSAN2853",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Recife, 45 - Vila Rosalia, Guarulhos - SP, 07072-110",
+    "Lat": "-23.447791143801247",
+    "Long": " -46.556803062558174"
+  },
+  {
+    "ARMÁRIO": "SPGRS004H",
+    "DSLAN 1": "SPSPO_MSAN2854",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. Doná Amália Golin Pagnonceli, 389 - Jardim Rosa de Franca, Guarulhos - SP, 07081-200",
+    "Lat": "-23.440889653533514",
+    "Long": " -46.55449158924464"
+  },
+  {
+    "ARMÁRIO": "SPGRS005H",
+    "DSLAN 1": "SPSPO_MSAN2855",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. Doná Amália Golin Pagnonceli, 389 - Jardim Rosa de Franca, Guarulhos - SP, 07081-200",
+    "Lat": "-23.440889653533514",
+    "Long": " -46.55449158924464"
+  },
+  {
+    "ARMÁRIO": "SPGRS006H",
+    "DSLAN 1": "SPSPO_MSAN2856",
+    "Rede": "GREEN FIELD",
+    "Detentora": "TIM",
+    "Endereço": "RUA PETROPOLIS, 50 - JARDIM LUCIARA - SÃO PAULO - SP",
+    "Lat": "-23.439416826390023",
+    "Long": " -46.53242544724451"
+  },
+  {
+    "ARMÁRIO": "SPGRS008H",
+    "DSLAN 1": "SPSPO_MSAN2858",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Dr. Getúlio Vargas Barbosa, 118 - Jardim Toscana, Guarulhos - SP, 07121-365",
+    "Lat": "-23.449696957963617",
+    "Long": " -46.52409553527832"
+  },
+  {
+    "ARMÁRIO": "SPGRS010H",
+    "DSLAN 1": "SPSPO_MSAN2860",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Joaquim Isidóro da Silva, 180 - Pte. Grande, Guarulhos - SP, 07031-220",
+    "Lat": "-23.499151003752754",
+    "Long": " -46.550340537502535"
+  },
+  {
+    "ARMÁRIO": "SPGRS014H",
+    "DSLAN 1": "SPSPO_MSAN2864",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Dona Antônia, 1103 - Vila das Palmeiras, Guarulhos - SP, 07021-000",
+    "Lat": "-23.47018118554003",
+    "Long": " -46.542947106063366"
+  },
+  {
+    "ARMÁRIO": "SPGRS015H",
+    "DSLAN 1": "SPSPO_MSAN2865",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Águas Limpas, 365 - Vila Barros, Guarulhos - SP, 07192-230",
+    "Lat": "-23.447783237688924",
+    "Long": " -46.50661978549075"
+  },
+  {
+    "ARMÁRIO": "SPGRS016H",
+    "DSLAN 1": "SPSPO_MSAN2866",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "R. Maria Paula Mota, 1322 - Jardim Pres. Dutra, Guarulhos - SP, 07171-140",
+    "Lat": "-23.41534810109502",
+    "Long": " -46.43065206706524"
+  },
+  {
+    "ARMÁRIO": "SPIBI009H",
+    "DSLAN 1": "SPSPO_MSAN3185",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ALVORADA, 540 - VILA OLIMPIA - SÃO PAULO - SP",
+    "Lat": "-23.60259930919778",
+    "Long": " -46.67990404909072"
+  },
+  {
+    "ARMÁRIO": "SPIBI010H",
+    "DSLAN 1": "SPSPO_MSAN3186",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ALVORADA, 540 - VILA OLIMPIA - SÃO PAULO - SP",
+    "Lat": "-23.60259930919778",
+    "Long": " -46.67990404909072"
+  },
+  {
+    "ARMÁRIO": "SPIBI013H",
+    "DSLAN 1": "SPSPO_MSAN3187",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUISIÂNIA, 401 - BROOKLIN - SÃO PAULO - SP",
+    "Lat": "-23.609708825396226",
+    "Long": " -46.680996380746365"
+  },
+  {
+    "ARMÁRIO": "SPIBI014H",
+    "DSLAN 1": "SPSPO_MSAN3188",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LUISIÂNIA, 401 - BROOKLIN - SÃO PAULO - SP",
+    "Lat": "-23.609708825396226",
+    "Long": " -46.680996380746365"
+  },
+  {
+    "ARMÁRIO": "SPIPA001H",
+    "DSLAN 1": "SPSPO_MSAN2841",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR ZEFERINO DE FERRAZ, 550 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.50363890859277",
+    "Long": " -46.393765322864056"
+  },
+  {
+    "ARMÁRIO": "SPIPA002H",
+    "DSLAN 1": "SPSPO_MSAN2902",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Marco Antonio Setti, 188a - Cidade Kemel, São Paulo - SP, 08130-230",
+    "Lat": "-23.507097786592492",
+    "Long": " -46.37007839977741"
+  },
+  {
+    "ARMÁRIO": "SPIPA004H",
+    "DSLAN 1": "SPSPO_MSAN2918",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Duarte de Lemos, 162 - Jardim Silvia (Zona Leste), São Paulo - SP, 08141-240",
+    "Lat": "-23.513969462201178",
+    "Long": " -46.39141168445349"
+  },
+  {
+    "ARMÁRIO": "SPIPA005H",
+    "DSLAN 1": "SPSPO_MSAN2919",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA CANAL DE TUTOIA, 62 - JARDIM CAMARGO NOVO - SÃO PAULO - SP,",
+    "Lat": "-23.504637418560744",
+    "Long": " -46.385918913743026"
+  },
+  {
+    "ARMÁRIO": "SPIPA006H",
+    "DSLAN 1": "SPSPO_MSAN2916",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Marco Antonio Setti, 188a - Cidade Kemel, São Paulo - SP, 08130-230",
+    "Lat": "-23.507097786592492",
+    "Long": " -46.37007839977741"
+  },
+  {
+    "ARMÁRIO": "SPIPA008H",
+    "DSLAN 1": "SPSPO_MSAN2991",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MAXIMIANO, 305 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.493590127141353",
+    "Long": " -46.37682609324883"
+  },
+  {
+    "ARMÁRIO": "SPIPA009H",
+    "DSLAN 1": "SPSPO_MSAN2992",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MAXIMIANO, 305 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.493590127141353",
+    "Long": " -46.37682609324883"
+  },
+  {
+    "ARMÁRIO": "SPIPA010H",
+    "DSLAN 1": "SPSPO_MSAN3002",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Manuel Duarte Ferro, 29a - Jardim Helena, São Paulo - SP, 08111-050",
+    "Lat": "-23.487301938799952",
+    "Long": " -46.39030158519745"
+  },
+  {
+    "ARMÁRIO": "SPIPA011H",
+    "DSLAN 1": "SPSPO_MSAN3003",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA MARECHAL TITO, 5337 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.4971945933424",
+    "Long": " -46.394428180361516"
+  },
+  {
+    "ARMÁRIO": "SPIPA013H",
+    "DSLAN 1": "SPSPO_MSAN2994",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA TOMÉ DIAS LAÇO , 574 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.506281192118163",
+    "Long": " -46.38511184602976"
+  },
+  {
+    "ARMÁRIO": "SPIPA015H",
+    "DSLAN 1": "SPSPO_MSAN3017",
+    "Rede": "GREEN FIELD",
+    "Detentora": " HIGHLINE",
+    "Endereço": "RUA TOMÉ DIAS LAÇO , 574 - ITAIM PAULISTA - SÃO PAULO - SP,",
+    "Lat": "-23.506281192118163",
+    "Long": " -46.38511184602976"
+  },
+  {
+    "ARMÁRIO": "SPITQ001H",
+    "DSLAN 1": "SPSPO_MSAN2833",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA LUIS DE ALMEIDA FERNANDES, 302 - ITAQUERA - SÃO PAULO - SP,",
+    "Lat": "-23.53940731198516",
+    "Long": " -46.44469007849693"
+  },
+  {
+    "ARMÁRIO": "SPITQ002H",
+    "DSLAN 1": "SPSPO_MSAN2834",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. José Alves dos Santos, 525 - Vila Campanela, São Paulo - SP, 08220-450",
+    "Lat": "-23.53911828413638",
+    "Long": " -46.461715322573035"
+  },
+  {
+    "ARMÁRIO": "SPITQ004H",
+    "DSLAN 1": "SPSPO_MSAN2842",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA JUAÇABA 324 - ITAQUERA - SÃO PAULO - SP,",
+    "Lat": "-23.527372056160125",
+    "Long": " -46.43704913556576"
+  },
+  {
+    "ARMÁRIO": "SPITQ006H",
+    "DSLAN 1": "SPSPO_MSAN2937",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Mário Capuano, 52 - Cidade Antônio Estêvão de Carvalho, São Paulo - SP, 08225-271",
+    "Lat": "-23.53303678336209",
+    "Long": " -46.46587148308754"
+  },
+  {
+    "ARMÁRIO": "SPITQ007H",
+    "DSLAN 1": "SPSPO_MSAN3014",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - EDIBERTO MATIAS FEITOSA",
+    "Endereço": "R. Luís Delpi, 417 - Vila Taquari, São Paulo - SP, 08230-310",
+    "Lat": "-23.52126678795379",
+    "Long": " -46.44985287417344"
+  },
+  {
+    "ARMÁRIO": "SPITQ008H",
+    "DSLAN 1": "SPSPO_MSAN3005",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PIERRE FERMAT, 92 - JARDIM COIMBRA - SÃO PAULO - SP,",
+    "Lat": "-23.52984135002243",
+    "Long": " -46.47458130010445"
+  },
+  {
+    "ARMÁRIO": "SPITQ009H",
+    "DSLAN 1": "SPSPO_MSAN2978",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - EDIBERTO MATIAS FEITOSA",
+    "Endereço": "R. Luís Delpi, 417 - Vila Taquari, São Paulo - SP, 08230-310",
+    "Lat": "-23.52126678795379",
+    "Long": " -46.44985287417344"
+  },
+  {
+    "ARMÁRIO": "SPJAB001H",
+    "DSLAN 1": "SPSPO_MSAN2728",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA AUGUSTO FERREIRA DE MORAIS, 497 - JARDIM SAO LUIS - SÃO PAULO - SP",
+    "Lat": "-23.668428410803898",
+    "Long": " -46.716546043753624"
+  },
+  {
+    "ARMÁRIO": "SPJAB004H",
+    "DSLAN 1": "SPSPO_MSAN2729",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA FRANCISCO TELES DOURADO, 585 - CIDADE ADEMAR - SÃO PAULO - SP",
+    "Lat": "-23.65412533512503",
+    "Long": " -46.67500280311964"
+  },
+  {
+    "ARMÁRIO": "SPJAB014H",
+    "DSLAN 1": "SPSPO_MSAN3081",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA GENERAL MANOEL VARGAS, 55 - JABAQUARA - SÃO PAULO - SP",
+    "Lat": "-23.645799089602455",
+    "Long": " -46.63640968501568"
+  },
+  {
+    "ARMÁRIO": "SPJAB016H",
+    "DSLAN 1": "SPSPO_MSAN3048",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA GENERAL MANOEL VARGAS, 55 - JABAQUARA - SÃO PAULO - SP",
+    "Lat": "-23.645799089602455",
+    "Long": " -46.63640968501568"
+  },
+  {
+    "ARMÁRIO": "SPJAB017H",
+    "DSLAN 1": "SPSPO_MSAN3049",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "Estr. Antiga do Mar, 561 - Jardim Sul Sao Paulo, São Paulo - SP, 04413-000",
+    "Lat": "-23.66998618802345",
+    "Long": " -46.6407635807991"
+  },
+  {
+    "ARMÁRIO": "SPJAB019H",
+    "DSLAN 1": "SPSPO_MSAN3054",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ADELINO DA FONTOURA, 443 - JABAQUARA - SÃO PAULO - SP",
+    "Lat": "-23.6587853168174",
+    "Long": " -46.65990348905325"
+  },
+  {
+    "ARMÁRIO": "SPJAB024H",
+    "DSLAN 1": "SPSPO_MSAN3393",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CIDADE DE BAGDA, 86 - JABAQUARA - SAO PAULO - SP",
+    "Lat": "-23.653270358581164",
+    "Long": " -46.6513492539525"
+  },
+  {
+    "ARMÁRIO": "SPJAB025H",
+    "DSLAN 1": "SPSPO_MSAN3394",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ADELINO DA FONTOURA, 443 - JABAQUARA - SÃO PAULO - SP",
+    "Lat": "-23.658640572255127",
+    "Long": " -46.66004293374435"
+  },
+  {
+    "ARMÁRIO": "SPJDA001H",
+    "DSLAN 1": "SPSPO_MSAN2817",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA REMO SARTI, 397 - VILA REMO - SÃO PAULO - SP",
+    "Lat": "-23.675782933731014",
+    "Long": " -46.76181335002184"
+  },
+  {
+    "ARMÁRIO": "SPJDH028H",
+    "DSLAN 1": "SPSPO_MSAN2920",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA OLIVEIRA FREIRE, 841 - PARQUE PAULISTANO - SÃO PAULO - SP",
+    "Lat": "-23.484391143458904",
+    "Long": " -46.42737708183928"
+  },
+  {
+    "ARMÁRIO": "SPJDH029H",
+    "DSLAN 1": "SPSPO_MSAN2921",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Manuel Duarte Ferro, 29a - Jardim Helena, São Paulo - SP, 08111-050",
+    "Lat": "-23.487301938799952",
+    "Long": " -46.39030158519745"
+  },
+  {
+    "ARMÁRIO": "SPJDH030H",
+    "DSLAN 1": "SPSPO_MSAN3038",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. São Gonçalo do Rio das Pedras, 39 - Vila Mara, São Paulo - SP, 08081-000",
+    "Lat": "-23.482307154654766",
+    "Long": " -46.421376653015614"
+  },
+  {
+    "ARMÁRIO": "SPJDP011H",
+    "DSLAN 1": "SPSPO_MSAN3226",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ASIA, 193 - CERQUEIRA CESAR - SÃO PAULO - SP,",
+    "Lat": "-23.55476846871446",
+    "Long": " -46.68368328362703"
+  },
+  {
+    "ARMÁRIO": "SPJDP012H",
+    "DSLAN 1": "SPSPO_MSAN3251",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ASIA, 193 - CERQUEIRA CESAR - SÃO PAULO - SP,",
+    "Lat": "-23.55476846871446",
+    "Long": " -46.68368328362703"
+  },
+  {
+    "ARMÁRIO": "SPJDS004H",
+    "DSLAN 1": "SPSPO_MSAN2820",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Sagrado Coração de Jesus, 10 - Jardim Iracema, São Paulo - SP, 05847-570",
+    "Lat": "-23.655996849345154",
+    "Long": " -46.74627799540758"
+  },
+  {
+    "ARMÁRIO": "SPJDS013H",
+    "DSLAN 1": "SPSPO_MSAN2747",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA CAMPO MOURÃO, 95 - JARDIM SAO LUIZ - SÃO PAULO - SP,",
+    "Lat": "-23.679825887285826",
+    "Long": " -46.741822846233845"
+  },
+  {
+    "ARMÁRIO": "SPJDS014H",
+    "DSLAN 1": "SPSPO_MSAN2748",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. Hungria, 20 - Guarapiranga, São Paulo - SP, 04912-080",
+    "Lat": "-23.68486379741963",
+    "Long": " -46.74352510990005"
+  },
+  {
+    "ARMÁRIO": "SPJDS015H",
+    "DSLAN 1": "SPSPO_MSAN2908",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOÃO DE SANTANA, 393 - CHACARA SANTANA - SÃO PAULO - SP",
+    "Lat": "-23.67015661196224",
+    "Long": " -46.746338345110416"
+  },
+  {
+    "ARMÁRIO": "SPJDS018H",
+    "DSLAN 1": "SPSPO_MSAN3082",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSE JOAQUIM ESTEVES, 332 - JARDIM SAO LUIS - SÃO PAULO - SP,",
+    "Lat": "-23.657696040399536",
+    "Long": " -46.72873366624117"
+  },
+  {
+    "ARMÁRIO": "SPJDS019H",
+    "DSLAN 1": "SPSPO_MSAN3085",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA DEOCLECIANO DE OLIVEIRA FILHO, 500 - JARDIM SAO LUIS - SÃO PAULO - SP",
+    "Lat": "-23.66842564713769",
+    "Long": " -46.75597183406353"
+  },
+  {
+    "ARMÁRIO": "SPJDS021H",
+    "DSLAN 1": "SPSPO_MSAN2990",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MANUEL FAGUNDES, 643 - JARDIM FIGUEIRA GRANDE - SÃO PAULO - SP",
+    "Lat": "-23.683698002640515",
+    "Long": " -46.748217567801476"
+  },
+  {
+    "ARMÁRIO": "SPJGA001H",
+    "DSLAN 1": "SPSPO_MSAN2947",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Dr. Cabral de Vasconcelos, 198 - Vila Santa Edwiges, São Paulo - SP, 05105-020",
+    "Lat": "-23.511058770848134",
+    "Long": " -46.75581691191864"
+  },
+  {
+    "ARMÁRIO": "SPLAJ033H",
+    "DSLAN 1": "SPSPO_MSAN2744",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOAQUIM MIGUEL DUTRA, 232 - JARDIM ETELVINA - SÃO PAULO - SP,",
+    "Lat": "-23.529000060036942",
+    "Long": " -46.418469808995724"
+  },
+  {
+    "ARMÁRIO": "SPLAJ034H",
+    "DSLAN 1": "SPSPO_MSAN2894",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA GIBOIUCUS, 68 - LAJEADO - SÃO PAULO - SP,",
+    "Lat": "-23.54247304772965",
+    "Long": " -46.394828483462334"
+  },
+  {
+    "ARMÁRIO": "SPLAJ036H",
+    "DSLAN 1": "SPSPO_MSAN2896",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PENHA LONGA, 96 - LAJEADO - SÃO PAULO - SP",
+    "Lat": "-23.528701573673853",
+    "Long": " -46.40893455594778"
+  },
+  {
+    "ARMÁRIO": "SPLAJ037H",
+    "DSLAN 1": "SPSPO_MSAN2897",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ITATINGUI, 72 - JARDIM GUAIANAZES - SÃO PAULO - SP",
+    "Lat": "-23.532535734731805",
+    "Long": " -46.41527093946934"
+  },
+  {
+    "ARMÁRIO": "SPLAJ039H",
+    "DSLAN 1": "SPSPO_MSAN2904",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA GIBOIUCUS, 68 - LAJEADO - SÃO PAULO - SP,",
+    "Lat": "-23.5427355407311",
+    "Long": " -46.39512285590172"
+  },
+  {
+    "ARMÁRIO": "SPLAJ042H",
+    "DSLAN 1": "SPSPO_MSAN3019",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA CARLOS CALIXTO, 59 - GUAIANAZES - SÃO PAULO - SP",
+    "Lat": "-23.5328852394071",
+    "Long": " -46.42375711351633"
+  },
+  {
+    "ARMÁRIO": "SPLAJ044H",
+    "DSLAN 1": "SPSPO_MSAN3020",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Duarte de Lemos, 162 - Jardim Silvia (Zona Leste), São Paulo - SP, 08141-240",
+    "Lat": "-23.513969462201178",
+    "Long": " -46.39141168445349"
+  },
+  {
+    "ARMÁRIO": "SPLAJ045H",
+    "DSLAN 1": "SPSPO_MSAN3021",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ITATINGUI, 72 - JARDIM GUAIANAZES - SÃO PAULO - SP",
+    "Lat": "-23.532535734731805",
+    "Long": " -46.41527093946934"
+  },
+  {
+    "ARMÁRIO": "SPLAJ046H",
+    "DSLAN 1": "SPSPO_MSAN3022",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PENHA LONGA, 96 - LAJEADO - SÃO PAULO - SP",
+    "Lat": "-23.52873846182955",
+    "Long": " -46.40900261700153"
+  },
+  {
+    "ARMÁRIO": "SPLAP003H",
+    "DSLAN 1": "SPSPO_MSAN3252",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CERRO CORA, 1642 - LAPA - SÃO PAULO - SP",
+    "Lat": "-23.535459159330976",
+    "Long": " -46.71060530191363"
+  },
+  {
+    "ARMÁRIO": "SPLAP004H",
+    "DSLAN 1": "SPSPO_MSAN3253",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "RUA CORIOLANO, 518 - LAPA - SÃO PAULO - SP",
+    "Lat": "-23.525976432574208",
+    "Long": " -46.69049207121134"
+  },
+  {
+    "ARMÁRIO": "SPLAP005H",
+    "DSLAN 1": "SPSPO_MSAN3256",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - WALDYR DI PIERI",
+    "Endereço": "RUA RIFAINA, 430 - LAPA - SÃO PAULO - SP,",
+    "Lat": "-23.539944611446415",
+    "Long": " -46.69399053557849"
+  },
+  {
+    "ARMÁRIO": "SPLAP006H",
+    "DSLAN 1": "SPSPO_MSAN3257",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "RUA OLIMPIO TOMAS FERNANDES, 292 - PIRITUBA - SÃO PAULO - SP,",
+    "Lat": "-23.506400649725293",
+    "Long": " -46.71182958079584"
+  },
+  {
+    "ARMÁRIO": "SPLAP007H",
+    "DSLAN 1": "SPSPO_MSAN3258",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Bartolomeu Bueno, 40 - Lapa, São Paulo - SP, 05093-020",
+    "Lat": "-23.515483666347542",
+    "Long": " -46.7205429676126"
+  },
+  {
+    "ARMÁRIO": "SPLAP008H",
+    "DSLAN 1": "SPSPO_MSAN3259",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CERRO CORA, 1642 - LAPA - SÃO PAULO - SP",
+    "Lat": "-23.535459159330976",
+    "Long": " -46.71060530191363"
+  },
+  {
+    "ARMÁRIO": "SPLAP009H",
+    "DSLAN 1": "SPSPO_MSAN3260",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "RUA CORIOLANO, 518 - LAPA - SÃO PAULO - SP",
+    "Lat": "-23.52596475108086",
+    "Long": " -46.690430380403996"
+  },
+  {
+    "ARMÁRIO": "SPLIB010H",
+    "DSLAN 1": "SPSPO_MSAN3110",
+    "Rede": "GREEN FIELD",
+    "Detentora": "GRUPO TORRESUR",
+    "Endereço": "RUA JOSE DO PATROCINIO, 202 - ACLIMACAO - SÃO PAULO - SP,",
+    "Lat": "-23.577793624225645",
+    "Long": " -46.6331984102726"
+  },
+  {
+    "ARMÁRIO": "SPLID001H",
+    "DSLAN 1": "SPSPO_MSAN2789",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA HENRIQUE SHURIG, 768 - CIDADE LIDER - SÃO PAULO - SP,",
+    "Lat": "-23.556181305010117",
+    "Long": " -46.49874530732632"
+  },
+  {
+    "ARMÁRIO": "SPLID002H",
+    "DSLAN 1": "SPSPO_MSAN2790",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA SERRA DAS DIVISOES, 707 - ITAQUERA - SÃO PAULO - SP",
+    "Lat": "-23.555236127374307",
+    "Long": " -46.4847237565481"
+  },
+  {
+    "ARMÁRIO": "SPLID003H",
+    "DSLAN 1": "SPSPO_MSAN2791",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ZELIA FRIAS STREET, 1065 - CIDADE LIDER - SÃO PAULO - SP,",
+    "Lat": "-23.56211554329987",
+    "Long": " -46.49249777197838"
+  },
+  {
+    "ARMÁRIO": "SPLID004H",
+    "DSLAN 1": "SPSPO_MSAN2792",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ZELIA FRIAS STREET, 1065 - CIDADE LIDER - SÃO PAULO - SP,",
+    "Lat": "-23.56211554329987",
+    "Long": " -46.49249777197838"
+  },
+  {
+    "ARMÁRIO": "SPLIM004H",
+    "DSLAN 1": "SPSPO_MSAN3363",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ANTÔNIO PIRES, 363 - FREGUESIA DO O - SÃO PAULO - SP",
+    "Lat": "-23.499806980655574",
+    "Long": " -46.69233709573746"
+  },
+  {
+    "ARMÁRIO": "SPLIM006H",
+    "DSLAN 1": "SPSPO_MSAN3361",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA DIRCE RODRIGUES, 33 - VILA BARBOSA - SÃO PAULO - SP,",
+    "Lat": "-23.497105342224202",
+    "Long": " -46.66947355663652"
+  },
+  {
+    "ARMÁRIO": "SPLIM008H",
+    "DSLAN 1": "SPSPO_MSAN3366",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA DIRCE RODRIGUES, 33 - VILA BARBOSA - SÃO PAULO - SP,",
+    "Lat": "-23.497105342224202",
+    "Long": " -46.66947355663652"
+  },
+  {
+    "ARMÁRIO": "SPLRA001H",
+    "DSLAN 1": "SPSPO_MSAN3159",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Srª. Thereza Saccon Faber, 125 - Vila Solar, Limeira - SP, 13480-491",
+    "Lat": "-22.581379329981633",
+    "Long": " -47.397551871836185"
+  },
+  {
+    "ARMÁRIO": "SPLRA002H",
+    "DSLAN 1": "SPSPO_MSAN3095",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "R. Prof. Rui Côrte Brilho, 1279 - Chácara Antonieta, Limeira - SP, 13484-507",
+    "Lat": "-22.560153115660544",
+    "Long": " -47.43528585880995"
+  },
+  {
+    "ARMÁRIO": "SPLRA004H",
+    "DSLAN 1": "SPSPO_MSAN3006",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Srª. Thereza Saccon Faber, 125 - Vila Solar, Limeira - SP, 13480-491",
+    "Lat": "-22.581379329981633",
+    "Long": " -47.397551871836185"
+  },
+  {
+    "ARMÁRIO": "SPLRA005H",
+    "DSLAN 1": "SPSPO_MSAN3007",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARCELO MACHADO DE ARAUJO, 209 - PARQUE ROSA MARRAFON LUCAS - SÃO PAULO - SP",
+    "Lat": "-22.574268097682943",
+    "Long": " -47.424796362620185"
+  },
+  {
+    "ARMÁRIO": "SPLRA006H",
+    "DSLAN 1": "SPSPO_MSAN3163",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA PAULO FACHARDO JUNQUEIRA, 410 - JARDIM RESIDENCIAL ROSEIRA - SÃO PAULO - SP",
+    "Lat": "-22.591951743694533",
+    "Long": " -47.411483600735664"
+  },
+  {
+    "ARMÁRIO": "SPLRA007H",
+    "DSLAN 1": "SPSPO_MSAN3008",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA DOUTOR JOSE CARVALHO FERREIRA, 573 - JARDIM PLANALTO - SÃO PAULO - SP",
+    "Lat": "-22.543287089959577",
+    "Long": " -47.390267327427864"
+  },
+  {
+    "ARMÁRIO": "SPLRA008H",
+    "DSLAN 1": "SPSPO_MSAN3009",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA FRANCISCO DE PAULA LOPES, 500 - JARDIM CELINA - LIMEIRA\/SP",
+    "Lat": "-22.557145125749546",
+    "Long": " -47.37334493547678"
+  },
+  {
+    "ARMÁRIO": "SPLRA009H",
+    "DSLAN 1": "SPSPO_MSAN3168",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA PAULO FACHARDO JUNQUEIRA, 410 - JARDIM RESIDENCIAL ROSEIRA - SÃO PAULO - SP",
+    "Lat": "-22.591951743694533",
+    "Long": " -47.411483600735664"
+  },
+  {
+    "ARMÁRIO": "SPLRA010H",
+    "DSLAN 1": "SPSPO_MSAN3076",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA DOUTOR JOSE CARVALHO FERREIRA, 573 - JARDIM PLANALTO - SÃO PAULO - SP",
+    "Lat": "-22.543287089959577",
+    "Long": " -47.390267327427864"
+  },
+  {
+    "ARMÁRIO": "SPMAU001H",
+    "DSLAN 1": "SPSPO_MSAN2736",
+    "Rede": "GREEN FIELD",
+    "Detentora": "VIVO",
+    "Endereço": "RUA ANGELINA GOZ, 65 - JARDIM ARAGUAIA - SÃO PAULO - SP,",
+    "Lat": "-23.66832769048663",
+    "Long": " -46.48192383348942"
+  },
+  {
+    "ARMÁRIO": "SPMOO016H",
+    "DSLAN 1": "SPSPO_MSAN3314",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "RUA JOÃO CAETANO 377 - BRAS - SAO PAULO - SP,,",
+    "Lat": "-23.54947442344393",
+    "Long": " -46.60371690988541"
+  },
+  {
+    "ARMÁRIO": "SPMOR003H",
+    "DSLAN 1": "SPSPO_MSAN3229",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA MORUMBI, 4770 - MORUMBI - SÃO PAULO - SP,",
+    "Lat": "-23.606414244681776",
+    "Long": " -46.7126377299428"
+  },
+  {
+    "ARMÁRIO": "SPMOR004H",
+    "DSLAN 1": "SPSPO_MSAN3230",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Av. dos Três Poderes, 150 - Instituto de Previdencia, São Paulo - SP, 05514-000",
+    "Lat": "-23.578062192392853",
+    "Long": " -46.7121385037899"
+  },
+  {
+    "ARMÁRIO": "SPMOR005H",
+    "DSLAN 1": "SPSPO_MSAN3231",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA MORUMBI, 4770 - MORUMBI - SÃO PAULO - SP,",
+    "Lat": "-23.606414244681776",
+    "Long": " -46.7126377299428"
+  },
+  {
+    "ARMÁRIO": "SPMTZ001H",
+    "DSLAN 1": "SPSPO_MSAN2786",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Felipe José de Figueiredo, 184 - Vila Paranagua, São Paulo - SP, 03807-300",
+    "Lat": "-23.50040500611497 ",
+    "Long": " -46.4753832668066"
+  },
+  {
+    "ARMÁRIO": "SPMTZ002H",
+    "DSLAN 1": "SPSPO_MSAN2822",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA FÁBIO JOSÉ BEZERRA, 846 - PARQUE BOTURUSSU - SÃO PAULO - SP",
+    "Lat": "-23.50692653583644",
+    "Long": " -46.480217948555946"
+  },
+  {
+    "ARMÁRIO": "SPMTZ003H",
+    "DSLAN 1": "SPSPO_MSAN2785",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Felipe José de Figueiredo, 184 - Vila Paranagua, São Paulo - SP, 03807-300",
+    "Lat": "-23.50040500611497 ",
+    "Long": " -46.4753832668066"
+  },
+  {
+    "ARMÁRIO": "SPPDR001H",
+    "DSLAN 1": "SPSPO_MSAN2806",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA DOS CARATAIS , 51 - PEDREIRA - SÃO PAULO - SP,",
+    "Lat": "-23.698957827658774",
+    "Long": " -46.64672680199146"
+  },
+  {
+    "ARMÁRIO": "SPPDR002H",
+    "DSLAN 1": "SPSPO_MSAN2807",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "R. Joaquim do Lago, 57 - Balneário Mar Paulista, São Paulo - SP, 04463-080",
+    "Lat": "-23.69337303010286",
+    "Long": " -46.65998596698046"
+  },
+  {
+    "ARMÁRIO": "SPPDR003H",
+    "DSLAN 1": "SPSPO_MSAN2808",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Ilha Bela, 411a - Pedreira, São Paulo - SP, 04459-050",
+    "Lat": "-23.693882674660273",
+    "Long": " -46.673180758953094"
+  },
+  {
+    "ARMÁRIO": "SPPEN002H",
+    "DSLAN 1": "SPSPO_MSAN2832",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Wadih Hatti, 222 - Vila Ré, São Paulo - SP, 03666-010",
+    "Lat": "-23.52881316031314",
+    "Long": " -46.493914648890495"
+  },
+  {
+    "ARMÁRIO": "SPPEN010H",
+    "DSLAN 1": "SPSPO_MSAN3046",
+    "Rede": "GREEN FIELD",
+    "Detentora": "GRUPO TORRESUR",
+    "Endereço": "RUA MALACACHETA, 239 - PENHA - SÃO PAULO - SP,",
+    "Lat": "-23.510395449889472",
+    "Long": " -46.546903630269995"
+  },
+  {
+    "ARMÁRIO": "SPPEN011H",
+    "DSLAN 1": "SPSPO_MSAN3051",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MALACACHETA, 239 - PENHA - SÃO PAULO - SP,",
+    "Lat": "-23.510395449889472",
+    "Long": " -46.546903630269995"
+  },
+  {
+    "ARMÁRIO": "SPPIN003H",
+    "DSLAN 1": "SPSPO_MSAN3193",
+    "Rede": "GREEN FIELD",
+    "Detentora": "GRUPO TORRESUR",
+    "Endereço": "RUA EUGENIO DE MEDEIROS, 579 - PINHEIROS - SÃO PAULO - SP,",
+    "Lat": "-23.565986529698637",
+    "Long": " -46.700238548219204"
+  },
+  {
+    "ARMÁRIO": "SPPIN004H",
+    "DSLAN 1": "SPSPO_MSAN3194",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA FRADIQUE COUTINHO, 1494 - PINHEIROS - SÃO PAULO - SP",
+    "Lat": "-23.554682413369974",
+    "Long": " -46.691744327545166"
+  },
+  {
+    "ARMÁRIO": "SPPIN009H",
+    "DSLAN 1": "SPSPO_MSAN3198",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA FRADIQUE COUTINHO, 1494 - PINHEIROS - SÃO PAULO - SP",
+    "Lat": "-23.554682413369974",
+    "Long": " -46.691744327545166"
+  },
+  {
+    "ARMÁRIO": "SPPIR004H",
+    "DSLAN 1": "SPSPO_MSAN2971",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA ANTONIO DA SILVA GUIMARÃESN° 263 PIRITUBA - SÃO PAULO - SP,",
+    "Lat": "-23.473889425261138",
+    "Long": " -46.72715853899717"
+  },
+  {
+    "ARMÁRIO": "SPPIR006H",
+    "DSLAN 1": "SPSPO_MSAN2961",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PROFESSOR ANTONIO DE PAULA SANTOS , 140 - CHACARA INGLESA - SAO PAULO - SP,",
+    "Lat": "-23.49033045153608",
+    "Long": " -46.72674581408501"
+  },
+  {
+    "ARMÁRIO": "SPPIR007H",
+    "DSLAN 1": "SPSPO_MSAN2983",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "R. Gian Paolo Cima, 28 - Vila Renato, São Paulo - SP, 02952-085",
+    "Lat": "-23.471376272352842",
+    "Long": " -46.71883597970009"
+  },
+  {
+    "ARMÁRIO": "SPPIR010H",
+    "DSLAN 1": "SPSPO_MSAN3063",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - MANOEL EUGENIO GONÇALVES",
+    "Endereço": "RUA DOUTOR EDMUNDO BITENCOURT, 265 - PIRITUBA - SÃO PAULO - SP",
+    "Lat": "-23.484519360297543",
+    "Long": " -46.71259146183729"
+  },
+  {
+    "ARMÁRIO": "SPPIR011H",
+    "DSLAN 1": "SPSPO_MSAN3060",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - ELIZA GERALDI SARTORELLI",
+    "Endereço": "RUA OLIMPIO TOMAS FERNANDES, 292 - PIRITUBA - SÃO PAULO - SP,",
+    "Lat": "-23.506400649725293",
+    "Long": " -46.71182958079584"
+  },
+  {
+    "ARMÁRIO": "SPPIR012H",
+    "DSLAN 1": "SPSPO_MSAN3382",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - ELIZA GERALDI SARTORELLI",
+    "Endereço": "RUA OLIMPIO TOMAS FERNANDES, 292 - PIRITUBA - SÃO PAULO - SP,",
+    "Lat": "-23.506400649725293",
+    "Long": " -46.71182958079584"
+  },
+  {
+    "ARMÁRIO": "SPPIR013H",
+    "DSLAN 1": "SPSPO_MSAN3384",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR",
+    "Endereço": "RUA DOUTOR EDMUNDO BITENCOURT, 265 - PIRITUBA - SÃO PAULO - SP",
+    "Lat": "-23.484519360297543",
+    "Long": " -46.71259146183729"
+  },
+  {
+    "ARMÁRIO": "SPPIR015H",
+    "DSLAN 1": "SPSPO_MSAN3385",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA PROFESSOR ANTONIO DE PAULA SANTOS , 140 - CHACARA INGLESA - SAO PAULO - SP,",
+    "Lat": "-23.49033045153608",
+    "Long": " -46.72674581408501"
+  },
+  {
+    "ARMÁRIO": "SPPOA001H",
+    "DSLAN 1": "SPSPO_MSAN2750",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA FELICIO MARINELLI, 599 - JARDIM MEDINA - SÃO PAULO - SP,",
+    "Lat": "-23.514029719593427",
+    "Long": " -46.349944062530994"
+  },
+  {
+    "ARMÁRIO": "SPPOA002H",
+    "DSLAN 1": "SPSPO_MSAN2751",
+    "Rede": "GREEN FIELD",
+    "Detentora": "QMC",
+    "Endereço": "AVENIDA ELIAZ ZUGAIB, 51 - CIDADE KEMEL - SÃO PAULO - SP,",
+    "Lat": "-23.517760090375763",
+    "Long": " -46.36090558022261"
+  },
+  {
+    "ARMÁRIO": "SPPOA006H",
+    "DSLAN 1": "SPSPO_MSAN2755",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Associação Atlética Poaense, 527 - Jardim Emília, Poá - SP, 08566-100, Brasil",
+    "Lat": "-23.546454764408427",
+    "Long": " -46.346529618071244"
+  },
+  {
+    "ARMÁRIO": "SPPQC001H",
+    "DSLAN 1": "SPSPO_MSAN2793",
+    "Rede": "GREEN FIELD",
+    "Detentora": "CLARO",
+    "Endereço": "RUA SANTA MARCELINA, 365 - VILA CARMOSINA - SÃO PAULO - SP,",
+    "Lat": "-23.5559242843388",
+    "Long": " -46.460896352912464"
+  },
+  {
+    "ARMÁRIO": "SPPRD004H",
+    "DSLAN 1": "SPSPO_MSAN3254",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA COTOXÓ, 1147 - VILA POMPEIA - SÃO PAULO - SP,",
+    "Lat": "-23.536569615107986",
+    "Long": " -46.68792452484531"
+  },
+  {
+    "ARMÁRIO": "SPPRD005H",
+    "DSLAN 1": "SPSPO_MSAN3262",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA COTOXÓ, 1147 - VILA POMPEIA - SÃO PAULO - SP,",
+    "Lat": "-23.536569615107986",
+    "Long": " -46.68792452484531"
+  },
+  {
+    "ARMÁRIO": "SPPRD006H",
+    "DSLAN 1": "SPSPO_MSAN3255",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA COTOXÓ, 1147 - VILA POMPEIA - SÃO PAULO - SP,",
+    "Lat": "-23.536569615107986",
+    "Long": " -46.68792452484531"
+  },
+  {
+    "ARMÁRIO": "SPPRD007H",
+    "DSLAN 1": "SPSPO_MSAN3263",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA COTOXÓ, 1147 - VILA POMPEIA - SÃO PAULO - SP,",
+    "Lat": "-23.536569615107986",
+    "Long": " -46.68792452484531"
+  },
+  {
+    "ARMÁRIO": "SPPRD008H",
+    "DSLAN 1": "SPSPO_MSAN3264",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - WALDYR DI PIERI",
+    "Endereço": "RUA RIFAINA, 430 - LAPA - SÃO PAULO - SP,",
+    "Lat": "-23.54018558654018",
+    "Long": " -46.693987995386124"
+  },
+  {
+    "ARMÁRIO": "SPPTR001H",
+    "DSLAN 1": "SPSPO_MSAN2848",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Srg. Iguatemi Azevedo, 36 - Vila Sao Francisco (Zona Leste), São Paulo - SP, 03679-040",
+    "Lat": "-23.519285648496908",
+    "Long": " -46.490970364726444"
+  },
+  {
+    "ARMÁRIO": "SPPTR002H",
+    "DSLAN 1": "SPSPO_MSAN2835",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Morro do Descanso, 106 - Jardim Artur Alvim, São Paulo - SP, 03685-070",
+    "Lat": "-23.52474464413127",
+    "Long": " -46.481115482747555"
+  },
+  {
+    "ARMÁRIO": "SPPTR004H",
+    "DSLAN 1": "SPSPO_MSAN2892",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JAPARAIQUARA, 439 - PONTE RASA - SÃO PAULO - SP,",
+    "Lat": "-23.510014590580052",
+    "Long": " -46.496304729144505"
+  },
+  {
+    "ARMÁRIO": "SPRTA002H",
+    "DSLAN 1": "SPSPO_MSAN3132",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA ADHERBAL STRESSER, 475 - JARDIM ARPOADOR - SÃO PAULO - SP",
+    "Lat": "-23.593215737208162",
+    "Long": " -46.79234728217125"
+  },
+  {
+    "ARMÁRIO": "SPRTA005H",
+    "DSLAN 1": "SPSPO_MSAN3175",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PAULISTA, 1100 - JARDIM CONCEICAO - SÃO PAULO - SP",
+    "Lat": "-23.581401475927773",
+    "Long": " -46.800295894952825"
+  },
+  {
+    "ARMÁRIO": "SPSAP001H",
+    "DSLAN 1": "SPSPO_MSAN2840",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - JOÃO MORENGUI",
+    "Endereço": "RUA BENEDITO JACINTO MENDES, 178 - SAPOPEMBA - SÃO PAULO - SP,",
+    "Lat": "-23.597406566240934",
+    "Long": " -46.516190730035305"
+  },
+  {
+    "ARMÁRIO": "SPSAP045H",
+    "DSLAN 1": "SPSPO_MSAN2911",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA CUSTODIO DE SÁ, 68 - VILA RENATO - SÃO PAULO - SP",
+    "Lat": "-23.613848551350895",
+    "Long": " -46.5042865612258"
+  },
+  {
+    "ARMÁRIO": "SPSAP048H",
+    "DSLAN 1": "SPSPO_MSAN2909",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA NEPOMUCENO, 160 - SAO MATEUS - SÃO PAULO - SP",
+    "Lat": "-23.594871032392124",
+    "Long": " -46.50114001840271"
+  },
+  {
+    "ARMÁRIO": "SPSAP049H",
+    "DSLAN 1": "SPSPO_MSAN2914",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PRIMEIRO SORRISO, 30 - JARDIM DONA SINHA - SÃO PAULO - SP,",
+    "Lat": "-23.59767835572471",
+    "Long": " -46.5077713594709"
+  },
+  {
+    "ARMÁRIO": "SPSAP050H",
+    "DSLAN 1": "SPSPO_MSAN2944",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TOME DA ROCHA, 212 - SAPOPEMBA - SÃO PAULO - SP,",
+    "Lat": "-23.61831016626996",
+    "Long": " -46.512808464467525"
+  },
+  {
+    "ARMÁRIO": "SPSAP051H",
+    "DSLAN 1": "SPSPO_MSAN2945",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Sanguina, 243 - Parque Santa Madalena, São Paulo - SP, 03983-060",
+    "Lat": "-23.609386729275908",
+    "Long": " -46.508627246935305"
+  },
+  {
+    "ARMÁRIO": "SPSAP052H",
+    "DSLAN 1": "SPSPO_MSAN2946",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA NEPOMUCENO, 160 - SAO MATEUS - SÃO PAULO - SP",
+    "Lat": "-23.594871032392124",
+    "Long": " -46.50114001840271"
+  },
+  {
+    "ARMÁRIO": "SPSAP054H",
+    "DSLAN 1": "SPSPO_MSAN2964",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA TOME DA ROCHA, 212 - SAPOPEMBA - SÃO PAULO - SP,",
+    "Lat": "-23.618263473133037",
+    "Long": " -46.5128755196929"
+  },
+  {
+    "ARMÁRIO": "SPSAP056H",
+    "DSLAN 1": "SPSPO_MSAN3011",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "AVENIDA SAPOPEMBA 11743 - SAPOPEMBA - SÃO PAULO - SP,",
+    "Lat": "-23.6127348266718",
+    "Long": " -46.49479776620865"
+  },
+  {
+    "ARMÁRIO": "SPSAP057H",
+    "DSLAN 1": "SPSPO_MSAN2989",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Adutora de Rio Claro, 667 - Vila Primavera, São Paulo - SP, 03374-050",
+    "Lat": "-23.59426915497407",
+    "Long": " -46.52656720030828"
+  },
+  {
+    "ARMÁRIO": "SPSAP060H",
+    "DSLAN 1": "SPSPO_MSAN3058",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Adutora de Rio Claro, 667 - Vila Primavera, São Paulo - SP, 03374-050",
+    "Lat": "-23.59426915497407",
+    "Long": " -46.52656720030828"
+  },
+  {
+    "ARMÁRIO": "SPSAU008H",
+    "DSLAN 1": "SPSPO_MSAN3115",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JUREIA, 821 - CHACARA INGLESA - SÃO PAULO - SP,",
+    "Lat": "-23.604550637840084",
+    "Long": " -46.629971377551556"
+  },
+  {
+    "ARMÁRIO": "SPSLU007H",
+    "DSLAN 1": "SPSPO_MSAN2980",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "R. Betuli, 59 - São Lucas, São Paulo - SP, 03249-160",
+    "Lat": "-23.59962942622685",
+    "Long": " -46.53241002402018"
+  },
+  {
+    "ARMÁRIO": "SPSLU008H",
+    "DSLAN 1": "SPSPO_MSAN3151",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARCELO MULLER, 1435 - SAO LUCAS - SÃO PAULO - SP,",
+    "Lat": "-23.594317532652585",
+    "Long": " -46.55594140291214"
+  },
+  {
+    "ARMÁRIO": "SPSMI002H",
+    "DSLAN 1": "SPSPO_MSAN2903",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - EDELZUITA ALMEIDA CAMCAMPRIVADO",
+    "Endereço": "Av. Lara Campos, 74 - Jardim Ipanema (Sao Miguel)",
+    "Lat": "-23.51286378100951",
+    "Long": " -46.4353352013308"
+  },
+  {
+    "ARMÁRIO": "SPSMI003H",
+    "DSLAN 1": "SPSPO_MSAN2917",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - EDELZUITA ALMEIDA CAMCAMPRIVADO",
+    "Endereço": "Av. Lara Campos, 74 - Jardim Ipanema (Sao Miguel)",
+    "Lat": "-23.51286378100951",
+    "Long": " -46.4353352013308"
+  },
+  {
+    "ARMÁRIO": "SPSMT001H",
+    "DSLAN 1": "SPSPO_MSAN2838",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Henrique Pais, 134 - Parque Sao Rafael, São Paulo - SP, 08320-510",
+    "Lat": "-23.618391264836678",
+    "Long": " -46.476797461509705"
+  },
+  {
+    "ARMÁRIO": "SPSMT002H",
+    "DSLAN 1": "SPSPO_MSAN2839",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSE FRANCISCO DOS SANTOS, 466 - SAO MATEUS - SÃO PAULO - SP,",
+    "Lat": "-23.597699366226998",
+    "Long": " -46.48901257663965"
+  },
+  {
+    "ARMÁRIO": "SPSMT010H",
+    "DSLAN 1": "SPSPO_MSAN2981",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Luís Barbalho Bezerra, 307 - São Mateus, São Paulo - SP, 08330-330",
+    "Lat": "-23.609867986614514",
+    "Long": " -46.46181360491025"
+  },
+  {
+    "ARMÁRIO": "SPSTN011H",
+    "DSLAN 1": "SPSPO_MSAN3335",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PADRE AZEVEDO, 29 - SANTANA - SÃO PAULO - SP,",
+    "Lat": "-23.495472521696815",
+    "Long": " -46.61920700222254"
+  },
+  {
+    "ARMÁRIO": "SPSTN012H",
+    "DSLAN 1": "SPSPO_MSAN3336",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PADRE AZEVEDO, 29 - SANTANA - SÃO PAULO - SP,",
+    "Lat": "-23.495472521696815",
+    "Long": " -46.61920700222254"
+  },
+  {
+    "ARMÁRIO": "SPSZN002H",
+    "DSLAN 1": "SPSPO_MSAN2749",
+    "Rede": "GREEN FIELD",
+    "Detentora": "IHS TOWERS",
+    "Endereço": "RUA JOSÉ DE ALMEIDA, 75 – SUZANO – SÃO PAULO",
+    "Lat": "-23.543214420055993",
+    "Long": " -46.32475510239601"
+  },
+  {
+    "ARMÁRIO": "SPTBS006H",
+    "DSLAN 1": "SPSPO_MSAN2881",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CARLOS FERREIRA LINO , 38 - JARDIM MARIA LUIZA - SÃO PAULO - SP",
+    "Lat": "-23.636863841416982",
+    "Long": " -46.789331138134"
+  },
+  {
+    "ARMÁRIO": "SPTIR001H",
+    "DSLAN 1": "SPSPO_MSAN2813",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA IGUARAPE DO CAJUEIRO, 33 - CIDADE TIRADENTES - SÃO PAULO - SP,",
+    "Lat": "-23.597645599227146",
+    "Long": " -46.41253776848316"
+  },
+  {
+    "ARMÁRIO": "SPTUC001H",
+    "DSLAN 1": "SPSPO_MSAN2735",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. São Cleto, 65 - Tremembé, São Paulo - SP, 02375-000",
+    "Lat": "-23.45783767344173",
+    "Long": " -46.623828149339005"
+  },
+  {
+    "ARMÁRIO": "SPTUC012H",
+    "DSLAN 1": "SPSPO_MSAN3373",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - LUIS CARLOS BARROS",
+    "Endereço": "RUA TANQUE VELHO, 2521 - TUCURUVI - SÃO PAULO - SP,",
+    "Lat": "-23.471006307108162",
+    "Long": " -46.58836495131254"
+  },
+  {
+    "ARMÁRIO": "SPVCU001H",
+    "DSLAN 1": "SPSPO_MSAN2844",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "R. Guti, 117 - Vila Curuçá Velha, São Paulo - SP, 08030-370",
+    "Lat": "-23.500124673715874",
+    "Long": " -46.424857049739"
+  },
+  {
+    "ARMÁRIO": "SPVCU002H",
+    "DSLAN 1": "SPSPO_MSAN2845",
+    "Rede": "GREEN FIELD",
+    "Detentora": "NEXTEL",
+    "Endereço": "R. Guti, 117 - Vila Curuçá Velha, São Paulo - SP, 08030-370",
+    "Lat": "-23.500124673715874",
+    "Long": " -46.424857049739"
+  },
+  {
+    "ARMÁRIO": "SPVCU033H",
+    "DSLAN 1": "SPSPO_MSAN2923",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA LAGOA CAJUBA, 140 - VILA CURUCA - SÃO PAULO - SP,",
+    "Lat": "-23.50854280206009",
+    "Long": " -46.40894494950771"
+  },
+  {
+    "ARMÁRIO": "SPVCU034H",
+    "DSLAN 1": "SPSPO_MSAN2988",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "R. Felipe Cassiano, 213 - Jardim Senice, São Paulo - SP, 08150-540",
+    "Lat": "-23.515644361488363",
+    "Long": " -46.41062267124653"
+  },
+  {
+    "ARMÁRIO": "SPVGL002H",
+    "DSLAN 1": "SPSPO_MSAN3062",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MARIA JULIA BIANCALANA ESTEVES, 27 - VILA GUILHERME - SÃO PAULO - SP,",
+    "Lat": "-23.520384260194874",
+    "Long": " -46.606272384524345"
+  },
+  {
+    "ARMÁRIO": "SPVJA001H",
+    "DSLAN 1": "SPSPO_MSAN2829",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "Rua Dona Ana Flora Pinheiro de Sousa, 369 - Vila Jacuí, São Paulo - SP, 08060-150",
+    "Lat": "-23.503134673460128",
+    "Long": " -46.45162861794233"
+  },
+  {
+    "ARMÁRIO": "SPVJA002H",
+    "DSLAN 1": "SPSPO_MSAN2912",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MONSENHOR MARINHO DE OLIVEIRA, 96 - VILA JACUI - SÃO PAULO - SP,",
+    "Lat": "-23.50888488658645",
+    "Long": " -46.46555305708739"
+  },
+  {
+    "ARMÁRIO": "SPVJA003H",
+    "DSLAN 1": "SPSPO_MSAN2913",
+    "Rede": "GREEN FIELD",
+    "Detentora": "BRAZIL TOWER COMPANY",
+    "Endereço": "R. Rosa-de-Jerico, 109 - Jardim Pedro José Nunes, São Paulo - SP, 08061-060",
+    "Lat": "-23.499786687713193",
+    "Long": " -46.46579436957836"
+  },
+  {
+    "ARMÁRIO": "SPVJA004H",
+    "DSLAN 1": "SPSPO_MSAN2938",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA PIRES DO RIO , 2210 - ITAQUERA - SÃO PAULO - SP",
+    "Lat": "-23.51598315093427",
+    "Long": " -46.44393436610699"
+  },
+  {
+    "ARMÁRIO": "SPVLE004H",
+    "DSLAN 1": "SPSPO_MSAN3197",
+    "Rede": "GREEN FIELD",
+    "Detentora": "PARTICULAR - GRAL COMÉRCIO",
+    "Endereço": "AVENIDA ENG. ROBERTO ZUCOLO, 316 - VILA LEOPOLDINA - SÃO PAULO - SP",
+    "Lat": "-23.525199303598637",
+    "Long": " -46.74489062279463"
+  },
+  {
+    "ARMÁRIO": "SPVLE005H",
+    "DSLAN 1": "SPSPO_MSAN3351",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA PROFESSOR ARIOVALDO SILVA , 459 - VILA LEOPOLDINA - SÃO PAULO - SP",
+    "Lat": "-23.541170895365944",
+    "Long": " -46.737092328910926"
+  },
+  {
+    "ARMÁRIO": "SPVLM007H",
+    "DSLAN 1": "SPSPO_MSAN2731",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA FLORESTA CLUB, 289 - SACOMA - SÃO PAULO - SP,",
+    "Lat": "-23.625608529055903",
+    "Long": " -46.59349735826254"
+  },
+  {
+    "ARMÁRIO": "SPVLM009H",
+    "DSLAN 1": "SPSPO_MSAN2732",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA CARAPIRANGA, 270 - SACOMA - SÃO PAULO - SP,",
+    "Lat": "-23.645721079281934",
+    "Long": " -46.603458411991596"
+  },
+  {
+    "ARMÁRIO": "SPVMN022H",
+    "DSLAN 1": "SPSPO_MSAN3130",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA JOSE DO PATROCINIO, 202 - ACLIMACAO - SÃO PAULO - SP,",
+    "Lat": "-23.5777100422583",
+    "Long": " -46.63306765258312"
+  },
+  {
+    "ARMÁRIO": "SPVMR008H",
+    "DSLAN 1": "SPSPO_MSAN3026",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA FRAGATA AMAZONAS, 52 - PARQUE VELOSO - SÃO PAULO - SP,",
+    "Lat": "-23.517385401982384",
+    "Long": " -46.59827208956964"
+  },
+  {
+    "ARMÁRIO": "SPVMT001H",
+    "DSLAN 1": "SPSPO_MSAN2837",
+    "Rede": "GREEN FIELD",
+    "Detentora": "SBA",
+    "Endereço": "RUA JARBAS DE CARVALHO, N°308 - CIDADE PATRIARCA - SÃO PAULO - SP,",
+    "Lat": "-23.534978866707398",
+    "Long": " -46.50568384677172"
+  },
+  {
+    "ARMÁRIO": "SPVMT002H",
+    "DSLAN 1": "SPSPO_MSAN2887",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA MONSENHOR FRANCISCO DE PAULA, 87 - VILA MATILDE - SÃO PAULO - SP,",
+    "Lat": "-23.5339540355423",
+    "Long": " -46.54043052345514"
+  },
+  {
+    "ARMÁRIO": "SPVMT003H",
+    "DSLAN 1": "SPSPO_MSAN2884",
+    "Rede": "GREEN FIELD",
+    "Detentora": "HIGHLINE",
+    "Endereço": "Rua João Accioli, 189 - Jardim Maringa, São Paulo - SP, 03524-000",
+    "Lat": "-23.54621705817821",
+    "Long": " -46.51344045996666"
+  },
+  {
+    "ARMÁRIO": "AGG-AGREGADOR",
+    "DSLAN 1": "RT-AGG-AM-MNS02-01",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "LUIS ANTONY , 418 - ENTRADA PELA VIA EPAMINONDAS, 419",
+    "Lat": "-3.1293269394235947",
+    "Long": " -60.02715948969126"
+  },
+  {
+    "ARMÁRIO": "AGG-AGREGADOR",
+    "DSLAN 1": "RT-AGG-BSA-CLND01-01",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "QUADRA QNO - 10, 0 - CEILANDIA - DISTRITO FEDERAL - DF,",
+    "Lat": "15°47'53.0\"S 48°07'54.5\"W"
+  },
+  {
+    "ARMÁRIO": "AGG-AGREGADOR",
+    "DSLAN 1": "RT-AGG-GO-GNO02-01 ",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "AVENIDA TERCEIRA RADIAL, 413 - SETOR PEDRO LUDOVICO - GOIÁS - GO,",
+    "Lat": "-16.74804843992017",
+    "Long": " -49.31844435632229"
+  },
+  {
+    "ARMÁRIO": "AGG-AGREGADOR",
+    "DSLAN 1": "RT-AGG-GO-ANS01-01",
+    "Rede": "GREEN FIELD",
+    "Detentora": "ATC",
+    "Endereço": "RUA 22-A, S\/N - JARDIM AMERICA - ANAPOLIS - GOIÁS - GO",
+    "Lat": "-16.349507147356",
+    "Long": " -48.93818188458681"
+  }
+]

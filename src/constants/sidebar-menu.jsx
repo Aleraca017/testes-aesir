@@ -20,7 +20,20 @@ import {
   ClipboardCheck,
   Ticket,
   FilePlus2,
+  BrainCircuit,
+  RadioTower,
   ClipboardList as ClipboardListIcon,
+  SlidersHorizontal,
+  MapPin,
+  MonitorActivity,
+  Database,
+  Siren,
+  Wrench,
+  DoorOpen,
+  Clock,
+  MonitorCog,
+  LaptopMinimalCheck,
+  Contact
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -132,6 +145,109 @@ export const SIDEBAR_MENU = [
         label: "Aprovar Trocas",
         href: "/escalas/aprovar-trocas",
         icon: ArrowLeftRight,
+      },
+    ],
+  },
+  {
+    id: "inteligencia",
+    label: "Inteligência",
+    href: "/inteligencia",
+    icon: BrainCircuit,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "inteligencia-telecom",
+        label: "Telecomunicações",
+        href: "/inteligencia/telecom",
+        icon: RadioTower,
+        children: [
+          {
+            id: "inteligencia-telecom-controle",
+            label: "Controle",
+            href: "/inteligencia/telecom/controle",
+            icon: SlidersHorizontal,
+            children: [
+              {
+                id: "inteligencia-telecom-controle-sites",
+                label: "Sites",
+                href: "/inteligencia/telecom/controle/sites",
+                icon: MapPin,
+                children: [
+                  {
+                    id: "inteligencia-telecom-controle-sites-odeen",
+                    label: "Odeen",
+                    href: "/inteligencia/telecom/controle/sites/odeen",
+                    icon: MonitorActivity,
+                  },
+                  {
+                    id: "inteligencia-telecom-controle-sites-gerais",
+                    label: "Base Geral",
+                    href: "/inteligencia/telecom/controle/sites/gerais",
+                    icon: Database,
+                  },
+                ],
+              },
+              {
+                id: "inteligencia-telecom-controle-furtos",
+                label: "Furtos",
+                href: "/inteligencia/telecom/controle/furtos",
+                icon: Siren
+              },
+              {
+                id: "inteligencia-telecom-controle-checklists",
+                label: "Checklist",
+                href: "/inteligencia/telecom/controle/checklists",
+                icon: ClipboardList
+                }
+            ],
+          },
+          {
+                id: "inteligencia-telecom-tecnicos",
+                label: "Técnicos",
+                href: "/inteligencia/telecom/tecnicos",
+                icon: Wrench,
+                children: [
+                  {
+                    id: "inteligencia-telecom-tecnicos-acessos",
+                    label: "Acessos",
+                    href: "/inteligencia/telecom/tecnicos/acessos",
+                    icon: DoorOpen
+                  },
+                  {
+                    id: "inteligencia-telecom-tecnicos-historico",
+                    label: "Histórico de Acessos",
+                    href: "/inteligencia/telecom/tecnicos/historico",
+                    icon: Clock
+                  }
+                ]
+          },
+          {
+            id: "inteligencia-telecom-manutencao",
+                label: "Manutenções",
+                href: "/inteligencia/telecom/manutencao",
+                icon: MonitorCog,
+                children: [
+                  {
+                    id: "inteligencia-telecom-manutencao-relatorios",
+                    label: "Relatórios de manutenção",
+                    href: "/inteligencia/telecom/manutencao/relatorios",
+                    icon: LaptopMinimalCheck
+                  },
+                   {
+                    id: "inteligencia-telecom-manutencao-tecnicos",
+                    label: "Técnicos de manutenções",
+                    href: "/inteligencia/telecom/manutencao/tecnicos",
+                    icon: Contact
+                  },
+                ]
+          }
+        ],
       },
     ],
   },

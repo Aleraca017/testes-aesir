@@ -40,6 +40,7 @@ export function SearchableSelect({
   loading = false,
   onOpenChange,
   icon: LeadingIcon,
+  renderFooter,
   className,
   popoverClassName,
   id,
@@ -321,6 +322,16 @@ export function SearchableSelect({
                 })
               )}
             </div>
+            {renderFooter && (
+              <div className="border-t border-zinc-200/80 p-1.5 dark:border-zinc-800/80">
+                {renderFooter({
+                  close: () => {
+                    setOpen(false);
+                    setSearch("");
+                  },
+                })}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

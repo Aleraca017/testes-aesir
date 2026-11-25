@@ -43,7 +43,11 @@ function denyApi(status, code, error, request) {
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
-  const isPublic = pathname === "/" || pathname.startsWith("/api/auth/");
+  const isPublic =
+    pathname === "/" ||
+    pathname.startsWith("/api/auth/") ||
+    pathname === "/public/telecom/relatorios/preencher" ||
+    pathname === "/api/public/telecom/relatorios/preencher";
 
   if (!isPublic) {
     const sessionCookie = readSessionCookieFromStore(request.cookies);

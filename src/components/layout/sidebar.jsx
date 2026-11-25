@@ -15,6 +15,8 @@ import {
   LogOut,
   ChevronsUpDown,
   ChevronDown,
+  ChevronRight,
+  ArrowLeft,
 } from "lucide-react";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -49,23 +51,149 @@ const DEFAULT_USER = {
   avatarUrl: "",
 };
 
+function filterMenuItems(items, allowedRoutes) {
+  if (allowedRoutes === null) return items;
+  return items
+    .map((item) => {
+      if (Array.isArray(item.children)) {
+        const children = filterMenuItems(item.children, allowedRoutes);
+        return children.length > 0 ? { ...item, children } : null;
+      }
+      return allowedRoutes.includes(item.id) ? item : null;
+    })
+    .filter(Boolean);
+}
+
+function matchesRoute(href, pathname) {
+  if (!href || !pathname) return false;
+  const cleanHref = href.endsWith("/") && href.length > 1 ? href.slice(0, -1) : href;
+  return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
+}
+
+function isItemActive(item, pathname) {
+  if (matchesRoute(item.href, pathname)) return true;
+  if (Array.isArray(item.children)) {
+    return item.children.some((child) => isItemActive(child, pathname));
+  }
+  return false;
+}
+
+function collectActiveAncestorIds(items, pathname) {
+  const ids = [];
+  for (const item of items) {
+    if (Array.isArray(item.children) && item.children.length > 0) {
+      const childMatches = item.children.some((child) => isItemActive(child, pathname));
+      if (childMatches) {
+        ids.push(item.id, ...collectActiveAncestorIds(item.children, pathname));
+      }
+    }
+  }
+  return ids;
+}
+
+function findActiveCategoryId(items, pathname) {
+  const match = items.find(
+    (item) =>
+      Array.isArray(item.children) &&
+      item.children.length > 0 &&
+      isItemActive(item, pathname)
+  );
+  return match ? match.id : null;
+}
+
+function SidebarSubmenuItem({
+  item,
+  pathname,
+  isExpanded,
+  openGroups,
+  toggleGroup,
+  depth = 1,
+}) {
+  const Icon = item.icon;
+  const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+  const isActive = isItemActive(item, pathname);
+  const isLeafActive = matchesRoute(item.href, pathname);
+  const isGroupOpen = Boolean(openGroups[item.id]);
+
+  if (hasChildren) {
+    return (
+      <div className="space-y-1">
+        <button
+          type="button"
+          onClick={() => toggleGroup(item.id)}
+          title={!isExpanded ? item.label : undefined}
+          className={cn(
+            "group flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+            !isExpanded && "justify-center px-0",
+            isActive
+              ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800/80 dark:text-zinc-50"
+              : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+          )}
+        >
+          {Icon && <Icon className="h-4 w-4 shrink-0" />}
+          {isExpanded && <span className="flex-1 text-left truncate">{item.label}</span>}
+          {isExpanded && (
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200",
+                isGroupOpen && "rotate-180"
+              )}
+            />
+          )}
+        </button>
+
+        <AnimatePresence initial={false}>
+          {isExpanded && isGroupOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="ml-3.5 border-l border-zinc-200 pl-2.5 space-y-1 overflow-hidden dark:border-zinc-800"
+            >
+              {item.children.map((sub) => (
+                <SidebarSubmenuItem
+                  key={sub.id}
+                  item={sub}
+                  pathname={pathname}
+                  isExpanded={isExpanded}
+                  openGroups={openGroups}
+                  toggleGroup={toggleGroup}
+                  depth={depth + 1}
+                />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href={item.href}
+      title={!isExpanded ? item.label : undefined}
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
+        !isExpanded && "justify-center px-0",
+        isLeafActive
+          ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs"
+          : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+      )}
+    >
+      {Icon && <Icon className="h-4 w-4 shrink-0" />}
+      {isExpanded && <span className="truncate">{item.label}</span>}
+    </Link>
+  );
+}
+
 export function Sidebar({ user = DEFAULT_USER, allowedRoutes = null }) {
   const pathname = usePathname();
   const router = useRouter();
 
   // Esconde itens sem permissão (apenas UX; o bloqueio real é feito no servidor). null = tudo liberado
   const menuItems = useMemo(
-    () =>
-      SIDEBAR_MENU.map((item) => {
-        if (allowedRoutes === null) return item;
-        const children = (item.children || []).filter((sub) =>
-          allowedRoutes.includes(sub.id)
-        );
-        if (item.children) {
-          return children.length > 0 ? { ...item, children } : null;
-        }
-        return allowedRoutes.includes(item.id) ? item : null;
-      }).filter(Boolean),
+    () => filterMenuItems(SIDEBAR_MENU, allowedRoutes),
     [allowedRoutes]
   );
 
@@ -85,19 +213,49 @@ export function Sidebar({ user = DEFAULT_USER, allowedRoutes = null }) {
   const isPinned = localPinned !== null ? localPinned : isPinnedStored;
   const [isHovered, setIsHovered] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [openGroups, setOpenGroups] = useState(() => ({
-    gerencia: Boolean(pathname?.startsWith?.("/gerencia")),
-  }));
+  const [activeCategoryId, setActiveCategoryId] = useState(() =>
+    findActiveCategoryId(menuItems, pathname)
+  );
+  const [openGroups, setOpenGroups] = useState(() => {
+    const initial = {};
+    const catId = findActiveCategoryId(menuItems, pathname);
+    const cat = menuItems.find((item) => item.id === catId);
+    if (cat?.children) {
+      for (const id of collectActiveAncestorIds(cat.children, pathname)) {
+        initial[id] = true;
+      }
+    }
+    return initial;
+  });
   const userMenuRef = useRef(null);
 
-  // Mantém submenus abertos se a rota atual pertencer a eles
-  useEffect(() => {
-    menuItems.forEach((item) => {
-      if (item.children?.some((sub) => pathname?.startsWith?.(sub.href))) {
-        setOpenGroups((prev) => ({ ...prev, [item.id]: true }));
+  // Sincroniza categoria ativa e submenus abertos quando a rota muda
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    const catId = findActiveCategoryId(menuItems, pathname);
+    setActiveCategoryId(catId);
+    if (catId) {
+      const cat = menuItems.find((item) => item.id === catId);
+      if (cat?.children) {
+        const ancestorIds = collectActiveAncestorIds(cat.children, pathname);
+        if (ancestorIds.length > 0) {
+          setOpenGroups((prev) => {
+            const next = { ...prev };
+            for (const id of ancestorIds) {
+              next[id] = true;
+            }
+            return next;
+          });
+        }
       }
-    });
-  }, [pathname, menuItems]);
+    }
+  }
+
+  const activeCategory = useMemo(
+    () => menuItems.find((item) => item.id === activeCategoryId) || null,
+    [menuItems, activeCategoryId]
+  );
 
   // Durante a hidratação inicial do SSR, preserva o estado estável do servidor
   const effectivePinned = isMounted ? isPinned : true;
@@ -274,172 +432,190 @@ export function Sidebar({ user = DEFAULT_USER, allowedRoutes = null }) {
         </div>
 
         {/* MEIO: Itens de Navegação vindos de src/constants/sidebar-menu.jsx */}
-        <div suppressHydrationWarning className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1.5">
-          {isExpanded && (
-            <div suppressHydrationWarning className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 whitespace-nowrap">
-              Módulos do Sistema
-            </div>
-          )}
+        <div suppressHydrationWarning className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+          <AnimatePresence mode="wait" initial={false}>
+            {!activeCategory ? (
+              <motion.div
+                key="sidebar-level-0"
+                initial={{ opacity: 0, x: -24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -24 }}
+                transition={{ duration: 0.18, ease: "easeInOut" }}
+                className="space-y-1.5"
+              >
+                {isExpanded && (
+                  <div
+                    suppressHydrationWarning
+                    className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 whitespace-nowrap"
+                  >
+                    Módulos do Sistema
+                  </div>
+                )}
 
-          <nav className="space-y-1" aria-label="Menu principal">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const hasChildren = Array.isArray(item.children) && item.children.length > 0;
-              const isActive =
-                pathname === item.href ||
-                pathname.startsWith(`${item.href}/`) ||
-                (hasChildren && item.children.some((sub) => pathname.startsWith(sub.href)));
+                <nav className="space-y-1" aria-label="Menu principal">
+                  {menuItems.map((item) => {
+                    const Icon = item.icon;
+                    const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                    const isActive = isItemActive(item, pathname);
 
-              const isGroupOpen = Boolean(openGroups[item.id]);
-
-              if (hasChildren) {
-                return (
-                  <div key={item.id} className="space-y-1 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 mt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isExpanded) {
-                          router.push(item.children[0].href);
-                        } else {
-                          toggleGroup(item.id);
-                        }
-                      }}
-                      title={!isExpanded ? `${item.label} > ${item.children[0].label}` : undefined}
-                      className={cn(
-                        "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 cursor-pointer",
-                        !isExpanded && "justify-center px-0",
-                        isActive
-                          ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800/80 dark:text-zinc-50"
-                          : cn(
-                              "text-zinc-600 dark:text-zinc-400 border border-transparent",
-                              item.hoverClass
-                            )
-                      )}
-                    >
-                      <Icon
-                        className={cn(
-                          "h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105",
-                          item.iconColorClass
-                        )}
-                      />
-
-                      <AnimatePresence initial={false}>
-                        {isExpanded && (
-                          <motion.span
-                            initial={{ opacity: 0, width: 0 }}
-                            animate={{ opacity: 1, width: "auto" }}
-                            exit={{ opacity: 0, width: 0 }}
-                            transition={{ duration: 0.18 }}
-                            className="flex-1 text-left whitespace-nowrap overflow-hidden truncate"
-                          >
-                            {item.label}
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
-
-                      {isExpanded && (
-                        <ChevronDown
+                    if (hasChildren) {
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveCategoryId(item.id)}
+                          title={!isExpanded ? item.label : undefined}
                           className={cn(
-                            "h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200",
-                            isGroupOpen && "rotate-180"
+                            "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 cursor-pointer",
+                            !isExpanded && "justify-center px-0",
+                            isActive
+                              ? "bg-zinc-200/80 text-zinc-950 dark:bg-zinc-800/80 dark:text-zinc-50"
+                              : cn(
+                                  "text-zinc-600 dark:text-zinc-400 border border-transparent",
+                                  item.hoverClass
+                                )
+                          )}
+                        >
+                          <Icon
+                            className={cn(
+                              "h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105",
+                              item.iconColorClass
+                            )}
+                          />
+
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.span
+                                initial={{ opacity: 0, width: 0 }}
+                                animate={{ opacity: 1, width: "auto" }}
+                                exit={{ opacity: 0, width: 0 }}
+                                transition={{ duration: 0.18 }}
+                                className="flex-1 text-left whitespace-nowrap overflow-hidden truncate"
+                              >
+                                {item.label}
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
+
+                          {isExpanded && (
+                            <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 group-hover:translate-x-0.5" />
+                          )}
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        title={!isExpanded ? item.label : undefined}
+                        className={cn(
+                          "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150",
+                          !isExpanded && "justify-center px-0",
+                          isActive
+                            ? item.activeClass
+                            : cn(
+                                "text-zinc-600 dark:text-zinc-400 border border-transparent",
+                                item.hoverClass
+                              )
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105",
+                            isActive
+                              ? item.id === "home"
+                                ? "text-current"
+                                : item.iconColorClass
+                              : item.iconColorClass
                           )}
                         />
-                      )}
-                    </button>
 
-                    <AnimatePresence initial={false}>
-                      {isExpanded && isGroupOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.2 }}
-                          className="ml-4 border-l border-zinc-200 pl-2.5 space-y-1 overflow-hidden dark:border-zinc-800"
-                        >
-                          {item.children.map((sub) => {
-                            const SubIcon = sub.icon;
-                            const isSubActive =
-                              pathname === sub.href || pathname.startsWith(`${sub.href}/`);
+                        <AnimatePresence initial={false}>
+                          {isExpanded && (
+                            <motion.span
+                              initial={{ opacity: 0, width: 0 }}
+                              animate={{ opacity: 1, width: "auto" }}
+                              exit={{ opacity: 0, width: 0 }}
+                              transition={{ duration: 0.18 }}
+                              className="flex-1 whitespace-nowrap overflow-hidden truncate"
+                            >
+                              {item.label}
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
 
-                            return (
-                              <Link
-                                key={sub.id}
-                                href={sub.href}
-                                className={cn(
-                                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
-                                  isSubActive
-                                    ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs"
-                                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
-                                )}
-                              >
-                                {SubIcon && <SubIcon className="h-4 w-4 shrink-0" />}
-                                <span className="truncate">{sub.label}</span>
-                              </Link>
-                            );
-                          })}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              }
-
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  title={!isExpanded ? item.label : undefined}
+                        {isExpanded && item.id !== "home" && (
+                          <span
+                            className={cn(
+                              "h-2 w-2 shrink-0 rounded-full transition-opacity",
+                              item.dotClass,
+                              isActive
+                                ? "opacity-100"
+                                : "opacity-40 group-hover:opacity-90"
+                            )}
+                          />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`sidebar-category-${activeCategory.id}`}
+                initial={{ opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 24 }}
+                transition={{ duration: 0.18, ease: "easeInOut" }}
+                className="space-y-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveCategoryId(null)}
+                  title={!isExpanded ? "Voltar aos módulos" : undefined}
                   className={cn(
-                    "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150",
-                    !isExpanded && "justify-center px-0",
-                    isActive
-                      ? item.activeClass
-                      : cn(
-                          "text-zinc-600 dark:text-zinc-400 border border-transparent",
-                          item.hoverClass
-                        )
+                    "group flex w-full items-center gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-100/70 px-3 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 dark:border-zinc-800/80 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 cursor-pointer",
+                    !isExpanded && "justify-center px-0"
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105",
-                      isActive
-                        ? item.id === "home"
-                          ? "text-current"
-                          : item.iconColorClass
-                        : item.iconColorClass
-                    )}
-                  />
-
-                  <AnimatePresence initial={false}>
-                    {isExpanded && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        transition={{ duration: 0.18 }}
-                        className="flex-1 whitespace-nowrap overflow-hidden truncate"
-                      >
-                        {item.label}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-
-                  {isExpanded && item.id !== "home" && (
-                    <span
-                      className={cn(
-                        "h-2 w-2 shrink-0 rounded-full transition-opacity",
-                        item.dotClass,
-                        isActive
-                          ? "opacity-100"
-                          : "opacity-40 group-hover:opacity-90"
-                      )}
-                    />
+                  <ArrowLeft className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5" />
+                  {isExpanded && (
+                    <span className="truncate">Voltar aos módulos</span>
                   )}
-                </Link>
-              );
-            })}
-          </nav>
+                </button>
+
+                {isExpanded && (
+                  <div className="flex items-center gap-2 px-2.5 pt-1 pb-0.5">
+                    {activeCategory.icon && (
+                      <activeCategory.icon
+                        className={cn("h-4 w-4 shrink-0", activeCategory.iconColorClass)}
+                      />
+                    )}
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">
+                      {activeCategory.label}
+                    </span>
+                  </div>
+                )}
+
+                <hr className="mb-4"/>
+
+                <nav className="space-y-1" aria-label={`Submenu ${activeCategory.label}`}>
+                  {activeCategory.children.map((sub) => (
+                    <SidebarSubmenuItem
+                      key={sub.id}
+                      item={sub}
+                      pathname={pathname}
+                      isExpanded={isExpanded}
+                      openGroups={openGroups}
+                      toggleGroup={toggleGroup}
+                      depth={1}
+                    />
+                  ))}
+                </nav>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* RODAPÉ: Alterador de tema + Card do Usuário com Tooltip para cima */}
