@@ -143,6 +143,7 @@ async function loadActiveSchema() {
 }
 
 async function resolveEnderecoReverso(lat, lng) {
+  // 1. Tenta serviço interno configurável (se existir)
   const baseUrl = process.env.BUSCA_LTLN_API_URL?.trim();
   if (baseUrl) {
     try {
@@ -155,21 +156,142 @@ async function resolveEnderecoReverso(lat, lng) {
         method: "GET",
         headers: { Accept: "application/json" },
         cache: "no-store",
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(5000),
       });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const first =
+          Array.isArray(json?.results) && json.results.length > 0
+            ? json.results[0]
+            : json && typeof json === "object" && (json.address || json.street)
+            ? json
+            : null;
+        if (first) {
+          const parts = [
+            first.address || first.street,
+            first.district || first.neighborhood,
+            first.city && first.state
+              ? `${first.city} - ${String(first.state).toUpperCase()}`
+              : first.city || first.state,
+            first.cep ? `CEP ${first.cep}` : "",
+          ]
+            .map((s) => (typeof s === "string" ? s.trim() : ""))
+            .filter(Boolean);
+          if (parts.length > 0) {
+            return parts.join(", ");
+          }
+        }
+      }
+    } catch {
+      // Prossegue para geocodificação reversa pública
+    }
+  }
+
+  // 2. Geocodificação reversa via OpenStreetMap Nominatim (coordenadas reais do dispositivo)
+  try {
+    const nominatimUrl = new URL("https://nominatim.openstreetmap.org/reverse");
+    nominatimUrl.searchParams.set("format", "jsonv2");
+    nominatimUrl.searchParams.set("lat", String(lat));
+    nominatimUrl.searchParams.set("lon", String(lng));
+    nominatimUrl.searchParams.set("zoom", "18");
+    nominatimUrl.searchParams.set("addressdetails", "1");
+    nominatimUrl.searchParams.set("accept-language", "pt-BR");
+
+    const res = await fetch(nominatimUrl.toString(), {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "AESIR-Telecom-Campo/2.0",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (res.ok) {
       const json = await res.json().catch(() => null);
-      const first =
-        Array.isArray(json?.results) && json.results.length > 0
-          ? json.results[0]
-          : null;
-      if (first) {
+      const addr = json?.address;
+      if (addr && typeof addr === "object") {
+        const logradouro =
+          addr.road ||
+          addr.pedestrian ||
+          addr.residential ||
+          addr.footway ||
+          addr.highway ||
+          addr.path ||
+          "";
+        const numero = addr.house_number || "";
+        const ruaCompleta =
+          logradouro && numero
+            ? `${logradouro}, ${numero}`
+            : logradouro || numero;
+        const bairro =
+          addr.suburb ||
+          addr.neighbourhood ||
+          addr.quarter ||
+          addr.city_district ||
+          addr.district ||
+          "";
+        const cidade =
+          addr.city ||
+          addr.town ||
+          addr.municipality ||
+          addr.village ||
+          addr.county ||
+          "";
+        const ufRaw = addr["ISO3166-2-lvl4"]
+          ? String(addr["ISO3166-2-lvl4"]).replace(/^BR-/i, "")
+          : addr.state_code || addr.state || "";
+        const cidadeUf =
+          cidade && ufRaw ? `${cidade} - ${ufRaw}` : cidade || ufRaw;
+        const cep = addr.postcode ? `CEP ${addr.postcode}` : "";
+
+        const parts = [ruaCompleta, bairro, cidadeUf, cep]
+          .map((s) => (typeof s === "string" ? s.trim() : ""))
+          .filter(Boolean);
+
+        if (parts.length > 0) {
+          return parts.join(", ");
+        }
+      }
+      if (typeof json?.display_name === "string" && json.display_name.trim()) {
+        return json.display_name.trim();
+      }
+    }
+  } catch {
+    // Prossegue para fallback secundário
+  }
+
+  // 3. Contingência secundária caso Nominatim limite requisições do IP de saída
+  try {
+    const fallbackUrl = new URL(
+      "https://api.bigdatacloud.net/data/reverse-geocode-client"
+    );
+    fallbackUrl.searchParams.set("latitude", String(lat));
+    fallbackUrl.searchParams.set("longitude", String(lng));
+    fallbackUrl.searchParams.set("localityLanguage", "pt");
+
+    const res = await fetch(fallbackUrl.toString(), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json && typeof json === "object") {
+        const uf = json.principalSubdivisionCode
+          ? String(json.principalSubdivisionCode).replace(/^BR-/i, "")
+          : json.principalSubdivision || "";
+        const cidade = json.city || json.locality || "";
+        const bairro =
+          json.locality && json.city && json.locality !== json.city
+            ? json.locality
+            : "";
         const parts = [
-          first.address,
-          first.district,
-          first.city && first.state
-            ? `${first.city} - ${String(first.state).toUpperCase()}`
-            : first.city || first.state,
-          first.cep ? `CEP ${first.cep}` : "",
+          bairro,
+          cidade && uf ? `${cidade} - ${uf}` : cidade || uf,
+          json.postcode ? `CEP ${json.postcode}` : "",
         ]
           .map((s) => (typeof s === "string" ? s.trim() : ""))
           .filter(Boolean);
@@ -177,10 +299,11 @@ async function resolveEnderecoReverso(lat, lng) {
           return parts.join(", ");
         }
       }
-    } catch {
-      // Continua para fallback vazio
     }
+  } catch {
+    // Ignora erro de contingência
   }
+
   return "";
 }
 
@@ -215,9 +338,9 @@ export async function GET(request) {
       const enderecoExtenso = await resolveEnderecoReverso(lat, lng);
       return NextResponse.json({
         enderecoExtenso:
-          enderecoExtenso ||
-          authCheck.data?.dadosBasicos?.enderecoSite ||
-          `Lat ${lat.toFixed(6)}, Lng ${lng.toFixed(6)}`,
+          enderecoExtenso || "Endereço aproximado pelas coordenadas GPS",
+        latitude: lat,
+        longitude: lng,
       });
     }
 
