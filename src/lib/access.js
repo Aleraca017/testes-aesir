@@ -6,11 +6,17 @@ const CACHE_TTL_MS = 30_000;
 const CACHE_MAX_ENTRIES = 500;
 const cache = new Map();
 
+function flattenMenuRoutes(items = []) {
+  return items.flatMap((item) => [
+    ...(item?.href && item?.id ? [{ href: item.href, id: item.id }] : []),
+    ...flattenMenuRoutes(item?.children || []),
+  ]);
+}
+
 // Regras href -> id derivadas do SIDEBAR_MENU (mais específicas primeiro)
-const ROUTE_RULES = SIDEBAR_MENU.flatMap((item) => [
-  { href: item.href, id: item.id },
-  ...(item.children || []).map((child) => ({ href: child.href, id: child.id })),
-]).sort((a, b) => b.href.length - a.href.length);
+const ROUTE_RULES = flattenMenuRoutes(SIDEBAR_MENU).sort(
+  (a, b) => b.href.length - a.href.length
+);
 
 // Retorna o id de permissão de rota exigido para o caminho (páginas e /api/*) ou null se livre
 export function getRequiredRoutePermission(pathname) {

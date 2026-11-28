@@ -203,14 +203,29 @@ function PreencherRelatorioContent() {
     geoInfoRef.current = geoInfo;
   }, [geoInfo]);
 
-  // Navegação por fases (0..4)
+  // Navegação por fases (0..4) e cache temporário em localStorage
   const [faseIdx, setFaseIdx] = useState(0);
   const [respostas, setRespostas] = useState({});
   const [uploadingKey, setUploadingKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftHydratedRef = useRef(false);
 
   // Aba interna da interligação de baterias na Fase 4 ("foto" | "video")
   const [batteryMediaTab, setBatteryMediaTab] = useState("foto");
+
+  const draftStorageKey = relatorioId
+    ? `aesir_relatorio_draft_${relatorioId}`
+    : "";
+
+  const clearLocalDraft = useCallback(() => {
+    if (!draftStorageKey || typeof window === "undefined") return;
+    try {
+      window.localStorage.removeItem(draftStorageKey);
+    } catch {
+      // ignora restrição de storage
+    }
+  }, [draftStorageKey]);
 
   // Modal de Câmera Ao Vivo (Foto Mobile)
   const [cameraTarget, setCameraTarget] = useState(null); // { faseId, campoId }
@@ -259,6 +274,13 @@ function PreencherRelatorioContent() {
         if (!isMounted) return;
 
         if (!res.ok) {
+          if (res.status === 410 && draftStorageKey && typeof window !== "undefined") {
+            try {
+              window.localStorage.removeItem(draftStorageKey);
+            } catch {
+              // ignora
+            }
+          }
           setAuthError(
             data.error || "Este link não é válido ou já foi utilizado."
           );
@@ -266,8 +288,43 @@ function PreencherRelatorioContent() {
           return;
         }
 
+        const loadedSchema = data.schema || [];
         setRelatorio(data.relatorio);
-        setSchema(data.schema || []);
+        setSchema(loadedSchema);
+
+        if (draftStorageKey && typeof window !== "undefined") {
+          try {
+            const rawDraft = window.localStorage.getItem(draftStorageKey);
+            if (rawDraft) {
+              const parsed = JSON.parse(rawDraft);
+              if (
+                parsed &&
+                typeof parsed === "object" &&
+                parsed.respostas &&
+                typeof parsed.respostas === "object"
+              ) {
+                setRespostas(parsed.respostas);
+                if (typeof parsed.faseIdx === "number" && loadedSchema.length > 0) {
+                  setFaseIdx(
+                    Math.max(0, Math.min(parsed.faseIdx, loadedSchema.length - 1))
+                  );
+                }
+                if (
+                  parsed.batteryMediaTab === "foto" ||
+                  parsed.batteryMediaTab === "video"
+                ) {
+                  setBatteryMediaTab(parsed.batteryMediaTab);
+                }
+                if (Object.keys(parsed.respostas).length > 0) {
+                  setDraftRestored(true);
+                }
+              }
+            }
+          } catch {
+            // ignora rascunho corrompido ou storage bloqueado
+          }
+        }
+        draftHydratedRef.current = true;
       } catch {
         if (isMounted) {
           setAuthError("Falha de conexão ao validar o relatório.");
@@ -281,7 +338,32 @@ function PreencherRelatorioContent() {
     return () => {
       isMounted = false;
     };
-  }, [relatorioId, rawToken, publicFetch]);
+  }, [relatorioId, rawToken, publicFetch, draftStorageKey]);
+
+  // Persiste rascunho temporário automaticamente no navegador
+  useEffect(() => {
+    if (
+      !draftHydratedRef.current ||
+      !draftStorageKey ||
+      completed ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          respostas,
+          faseIdx,
+          batteryMediaTab,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+    } catch {
+      // ignora erro de quota ou modo privado
+    }
+  }, [respostas, faseIdx, batteryMediaTab, draftStorageKey, completed]);
 
   // Solicita geolocalização real do dispositivo móvel preservando o gesto do usuário (toque)
   const solicitarLocalizacaoMobile = useCallback(
@@ -875,6 +957,8 @@ function PreencherRelatorioContent() {
         return;
       }
 
+      clearLocalDraft();
+      setDraftRestored(false);
       setCompleted(true);
       toast.success("Relatório enviado com sucesso!");
     } catch {
@@ -1041,6 +1125,30 @@ function PreencherRelatorioContent() {
       </header>
 
       <div className="mx-auto max-w-3xl px-4 pt-5 space-y-5">
+        {draftRestored && (
+          <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+            <span className="text-blue-700 dark:text-blue-300 font-medium">
+              Rascunho temporário restaurado — seus dados preenchidos foram
+              mantidos.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                clearLocalDraft();
+                setRespostas({});
+                setFaseIdx(0);
+                setDraftRestored(false);
+                toast.success("Rascunho limpo.");
+              }}
+              className="h-7 text-[11px] text-blue-700 hover:bg-blue-500/20 dark:text-blue-300 shrink-0"
+            >
+              Limpar rascunho
+            </Button>
+          </div>
+        )}
+
         {/* Status GPS no Mobile */}
         {isMobile && (
           <div

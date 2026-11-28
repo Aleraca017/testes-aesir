@@ -17,6 +17,11 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
+  Activity,
+  AlertTriangle,
+  ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +91,7 @@ export default function RelatoriosManutencaoListPage() {
   const { apiFetch } = useApiAuth();
 
   const [relatorios, setRelatorios] = useState([]);
+  const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [statusTab, setStatusTab] = useState("todos");
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,6 +112,7 @@ export default function RelatoriosManutencaoListPage() {
         return;
       }
       setRelatorios(data.relatorios || []);
+      setDashboard(data.dashboard || null);
     } catch {
       toast.error("Falha de conexão");
     } finally {
@@ -125,6 +132,7 @@ export default function RelatoriosManutencaoListPage() {
         if (!isMounted) return;
         if (res.ok) {
           setRelatorios(data.relatorios || []);
+          setDashboard(data.dashboard || null);
         } else {
           toast.error("Erro ao carregar relatórios");
         }
@@ -205,6 +213,13 @@ export default function RelatoriosManutencaoListPage() {
             Atualizar
           </Button>
 
+          <Link href="/inteligencia/telecom/manutencao/configuracao">
+            <Button type="button" variant="outline">
+              <SlidersHorizontal className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              Configurar Formulário
+            </Button>
+          </Link>
+
           <Link href="/inteligencia/telecom/manutencao/relatorios/novo">
             <Button
               type="button"
@@ -216,6 +231,166 @@ export default function RelatoriosManutencaoListPage() {
           </Link>
         </div>
       </motion.div>
+
+      {/* Dashboard Sites x Relatórios (Janela de 60 dias) */}
+      {dashboard && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: 0.04 }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+              <CardContent className="p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-zinc-500">
+                      Média de Saúde (60 dias)
+                    </p>
+                    <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">
+                      {dashboard.mediaSaude}%
+                    </p>
+                  </div>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                    <Activity className="h-5 w-5" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-blue-600 transition-all"
+                      style={{ width: `${dashboard.mediaSaude}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500">
+                    {dashboard.sitesEmDia} de {dashboard.totalSites} sites com
+                    relatório em até 60d ({dashboard.coberturaPercentual}%)
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-zinc-500">
+                    Sites Saudáveis (&gt; 15d)
+                  </p>
+                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                    {dashboard.saudaveis}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    Dentro da janela ideal
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-amber-500/30 bg-white dark:bg-zinc-950">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                    Alerta Amarelo (7 a 15d)
+                  </p>
+                  <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
+                    {dashboard.alertaAmarelo}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    Próximos do vencimento
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-red-500/30 bg-white dark:bg-zinc-950">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                    Alerta Vermelho (&lt; 7d / Venc.)
+                  </p>
+                  <p className="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
+                    {dashboard.alertaVermelho + dashboard.vencidosOuSem}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    {dashboard.alertaVermelho} vencendo &bull;{" "}
+                    {dashboard.vencidosOuSem} vencidos/sem rel.
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
+                  <ShieldAlert className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {Array.isArray(dashboard.sitesAtencao) &&
+            dashboard.sitesAtencao.length > 0 && (
+              <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+                <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold">
+                      Sites Próximos do Vencimento ou Críticos
+                    </h2>
+                    <p className="text-[11px] text-zinc-500">
+                      Amarelo: 7 a 15 dias restantes &bull; Vermelho: menos de 7
+                      dias ou sem relatório nos últimos 60 dias.
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-zinc-500">
+                    {dashboard.sitesAtencao.length}{" "}
+                    {dashboard.sitesAtencao.length === 1 ? "site" : "sites"}
+                  </span>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-60 overflow-y-auto pr-1">
+                    {dashboard.sitesAtencao.map((s) => {
+                      const isAmarelo = s.nivel === "amarelo";
+                      return (
+                        <div
+                          key={s.siteId}
+                          className={cn(
+                            "flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs",
+                            isAmarelo
+                              ? "border-amber-500/30 bg-amber-500/5"
+                              : "border-red-500/30 bg-red-500/5"
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold truncate text-zinc-950 dark:text-zinc-50">
+                              {s.siteNome}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 font-mono truncate">
+                              {s.msan || "Sem MSAN"}
+                            </p>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                              isAmarelo
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                : "border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300"
+                            )}
+                          >
+                            {s.diasRestantes < 0
+                              ? "Vencido"
+                              : `${s.diasRestantes}d`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+        </motion.div>
+      )}
 
       <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
         <CardHeader className="pb-4">

@@ -28,6 +28,10 @@ import {
   Globe,
   Smile,
   Eye,
+  HatGlasses,
+  Link2,
+  Unlink,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,6 +88,12 @@ const MODULOS_DEFINICAO = [
     descricao: "Sistema integrado de chamados, suporte e despachos.",
     icone: Ticket,
   },
+  {
+    chave: "sindicancias",
+    nome: "Sindicâncias",
+    descricao: "Sindicâncias e Perícias",
+    icone: HatGlasses,
+  },
 ];
 
 const CORES_PRESET = [
@@ -131,8 +141,16 @@ export default function GerenciaClientesPage() {
     webMonitoramento: { ativo: false },
     protection: { ativo: false },
     tickets: { ativo: false },
+    sindicancias: { ativo: false},
   });
   const [tiposPermitidos, setTiposPermitidos] = useState({});
+  const [sci2CliId, setSci2CliId] = useState(null);
+  const [sci2CliNome, setSci2CliNome] = useState("");
+  const [sci2Clientes, setSci2Clientes] = useState([]);
+  const [loadingSci2, setLoadingSci2] = useState(false);
+  const [sci2Loaded, setSci2Loaded] = useState(false);
+  const [sci2Search, setSci2Search] = useState("");
+  const [sci2ImportMode, setSci2ImportMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
@@ -266,6 +284,39 @@ export default function GerenciaClientesPage() {
     [apiFetch]
   );
 
+  // Busca clientes do SCI2 sob demanda (/cliente/dropdown)
+  const handleFetchSci2Clientes = useCallback(
+    async ({ prefillSearch } = {}) => {
+      if (prefillSearch !== undefined) {
+        setSci2Search(prefillSearch);
+      }
+      setLoadingSci2(true);
+      try {
+        const response = await apiFetch("/api/gerencia/clientes?scope=sci2", {
+          method: "GET",
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          toast.error("Erro ao consultar SCI2", {
+            description:
+              data.error || "Não foi possível carregar os clientes do SCI2.",
+          });
+          return;
+        }
+        setSci2Clientes(data.clientesSci2 || []);
+        setSci2Loaded(true);
+      } catch {
+        toast.error("Falha de conexão com SCI2", {
+          description: "Não foi possível consultar os clientes do SCI2.",
+        });
+      } finally {
+        setLoadingSci2(false);
+      }
+    },
+    [apiFetch]
+  );
+
   // Abertura para Criação
   const handleOpenCreateSheet = () => {
     if (!podeGerenciarClientes) {
@@ -276,6 +327,7 @@ export default function GerenciaClientesPage() {
       return;
     }
     setSheetMode("create");
+    setSci2ImportMode(false);
     setSelectedCliente(null);
     setNome("");
     setCorSistema("#3b82f6");
@@ -289,9 +341,49 @@ export default function GerenciaClientesPage() {
       webMonitoramento: { ativo: false },
       protection: { ativo: false },
       tickets: { ativo: false },
+      sindicancias: { ativo: false },
     });
     setTiposPermitidos({});
+    setSci2CliId(null);
+    setSci2CliNome("");
+    setSci2Search("");
     setSheetOpen(true);
+  };
+
+  // Abertura para Trazer Cliente do SCI2
+  const handleOpenImportSci2Sheet = () => {
+    if (!podeGerenciarClientes) {
+      toast.error("Ação não permitida", {
+        description:
+          "Você não possui permissão para cadastrar clientes (gerenciar_clientes = true).",
+      });
+      return;
+    }
+    setSheetMode("create");
+    setSci2ImportMode(true);
+    setSelectedCliente(null);
+    setNome("");
+    setCorSistema("#3b82f6");
+    setUenResponsavelId("");
+    setTimes([]);
+    setVisibilidadeTimes({});
+    setNovoTimeInput("");
+    setModulosContratados({
+      monitoramentoWebRedesSociais: { ativo: false },
+      monitoramentoWebSentimento: { ativo: false },
+      webMonitoramento: { ativo: false },
+      protection: { ativo: false },
+      tickets: { ativo: false },
+      sindicancias: { ativo: false },
+    });
+    setTiposPermitidos({});
+    setSci2CliId(null);
+    setSci2CliNome("");
+    setSci2Search("");
+    setSheetOpen(true);
+    if (!sci2Loaded) {
+      handleFetchSci2Clientes({ prefillSearch: "" });
+    }
   };
 
   // Abertura para Edição
@@ -304,6 +396,7 @@ export default function GerenciaClientesPage() {
       return;
     }
     setSheetMode("edit");
+    setSci2ImportMode(false);
     setSelectedCliente(cliente);
     setNome(cliente.nome || "");
     setCorSistema(cliente.corSistema || "#3b82f6");
@@ -328,10 +421,31 @@ export default function GerenciaClientesPage() {
         webMonitoramento: { ativo: false },
         protection: { ativo: false },
         tickets: { ativo: false },
+        sindicancias: { ativo: false },
       }
     );
     setTiposPermitidos(cliente.tiposPermitidos || {});
+    setSci2CliId(
+      Number.isInteger(cliente.sci2_cliId) ? cliente.sci2_cliId : null
+    );
+    setSci2CliNome(cliente.sci2_cliNome || "");
+    setSci2Search(cliente.nome || "");
     setSheetOpen(true);
+  };
+
+  const handleSelectSci2Cliente = (item) => {
+    if (!podeGerenciarClientes || !item) return;
+    setSci2CliId(item.value);
+    setSci2CliNome(item.label);
+    if (sheetMode === "create" && (sci2ImportMode || !nome.trim())) {
+      setNome(item.label);
+    }
+  };
+
+  const handleClearSci2Link = () => {
+    if (!podeGerenciarClientes) return;
+    setSci2CliId(null);
+    setSci2CliNome("");
   };
 
   // Adicionar Time
@@ -536,6 +650,8 @@ export default function GerenciaClientesPage() {
       visibilidadeTimes: visibilidadeFinal,
       modulosContratados,
       tiposPermitidos,
+      sci2_cliId: sci2CliId,
+      sci2_cliNome: sci2CliNome,
     };
 
     try {
@@ -716,6 +832,26 @@ export default function GerenciaClientesPage() {
       }));
   }, [auxiliares.solicitacoes, tiposPermitidos]);
 
+  const sci2VinculadosMap = React.useMemo(() => {
+    const map = new Map();
+    for (const c of clientes) {
+      if (Number.isInteger(c.sci2_cliId)) {
+        map.set(c.sci2_cliId, c);
+      }
+    }
+    return map;
+  }, [clientes]);
+
+  const sci2ClientesFiltrados = React.useMemo(() => {
+    const termo = sci2Search.toLowerCase().trim();
+    if (!termo) return sci2Clientes;
+    return sci2Clientes.filter(
+      (item) =>
+        item.label.toLowerCase().includes(termo) ||
+        String(item.value).includes(termo)
+    );
+  }, [sci2Clientes, sci2Search]);
+
   const clientesFiltrados = clientes.filter((c) => {
     const termo = searchQuery.toLowerCase().trim();
     if (!termo) return true;
@@ -723,6 +859,8 @@ export default function GerenciaClientesPage() {
       c.nome?.toLowerCase().includes(termo) ||
       c.uenResponsavelNome?.toLowerCase().includes(termo) ||
       c.diretoriaResponsavelNome?.toLowerCase().includes(termo) ||
+      c.sci2_cliNome?.toLowerCase().includes(termo) ||
+      String(c.sci2_cliId ?? "").includes(termo) ||
       c.times?.some((t) => t.toLowerCase().includes(termo))
     );
   });
@@ -762,6 +900,25 @@ export default function GerenciaClientesPage() {
               className={cn("h-4 w-4", loadingList && "animate-spin")}
             />
             Atualizar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!podeGerenciarClientes}
+            onClick={handleOpenImportSci2Sheet}
+            title={
+              !podeGerenciarClientes
+                ? "Sem permissão para cadastrar clientes (gerenciar_clientes = true)"
+                : "Selecionar e trazer um cliente do sistema SCI2"
+            }
+            className={cn(
+              !podeGerenciarClientes &&
+                "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+            )}
+          >
+            <Download className="h-4 w-4" />
+            Trazer do SCI2
           </Button>
 
           <Button
@@ -853,13 +1010,24 @@ export default function GerenciaClientesPage() {
                         <TableRow key={c.id}>
                           {/* Nome e Cor */}
                           <TableCell className="font-semibold text-zinc-900 dark:text-zinc-100 align-top">
-                            <div className="flex items-center gap-3">
-                              <span
-                                className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white dark:ring-zinc-900 shadow-xs"
-                                style={{ backgroundColor: c.corSistema || "#3b82f6" }}
-                                title={`Cor do Sistema: ${c.corSistema}`}
-                              />
-                              <span className="truncate">{c.nome}</span>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-3">
+                                <span
+                                  className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white dark:ring-zinc-900 shadow-xs"
+                                  style={{ backgroundColor: c.corSistema || "#3b82f6" }}
+                                  title={`Cor do Sistema: ${c.corSistema}`}
+                                />
+                                <span className="truncate">{c.nome}</span>
+                              </div>
+                              {Number.isInteger(c.sci2_cliId) && (
+                                <div className="pl-6">
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+                                    <Link2 className="h-2.5 w-2.5 shrink-0" />
+                                    SCI2 #{c.sci2_cliId}
+                                    {c.sci2_cliNome ? ` • ${c.sci2_cliNome}` : ""}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           </TableCell>
 
@@ -995,7 +1163,9 @@ export default function GerenciaClientesPage() {
               </div>
               <SheetTitle>
                 {sheetMode === "create"
-                  ? "Cadastrar Novo Cliente"
+                  ? sci2ImportMode
+                    ? "Trazer Cliente do SCI2"
+                    : "Cadastrar Novo Cliente"
                   : `Editar: ${selectedCliente?.nome}`}
               </SheetTitle>
               <SheetDescription>
@@ -1097,6 +1267,168 @@ export default function GerenciaClientesPage() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* VÍNCULO COM SISTEMA SCI2 */}
+              <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Link2 className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
+                      <Label className="text-sm font-semibold">
+                        Vínculo com Sistema SCI2
+                      </Label>
+                      {Number.isInteger(sci2CliId) ? (
+                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          Vinculado (#{sci2CliId})
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+                          Não vinculado
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Busque e vincule este cliente ao cadastro correspondente no SCI2, ou selecione um cliente do SCI2 para importar.
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingSci2 || !podeGerenciarClientes}
+                    onClick={() =>
+                      handleFetchSci2Clientes({
+                        prefillSearch:
+                          !sci2Loaded && !sci2Search && nome.trim()
+                            ? nome.trim()
+                            : undefined,
+                      })
+                    }
+                    className="h-8 shrink-0 text-xs"
+                  >
+                    {loadingSci2 ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Buscando SCI2...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        {sci2Loaded ? "Atualizar lista SCI2" : "Buscar no SCI2"}
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {Number.isInteger(sci2CliId) && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-emerald-900 dark:text-emerald-200 truncate">
+                        {sci2CliNome || "Cliente SCI2"}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                        sci2_cliId: <strong>{sci2CliId}</strong>
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!podeGerenciarClientes}
+                      onClick={handleClearSci2Link}
+                      className="h-7 px-2 text-xs text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                    >
+                      <Unlink className="h-3.5 w-3.5" />
+                      Desvincular
+                    </Button>
+                  </div>
+                )}
+
+                {sci2Loaded && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                        <Input
+                          type="search"
+                          value={sci2Search}
+                          onChange={(e) => setSci2Search(e.target.value)}
+                          placeholder="Buscar cliente no SCI2 por nome ou ID..."
+                          className="h-8 pl-8 text-xs"
+                        />
+                      </div>
+                      {nome.trim() && sci2Search !== nome.trim() && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSci2Search(nome.trim())}
+                          className="h-8 shrink-0 text-[11px]"
+                        >
+                          Buscar &ldquo;{nome.trim()}&rdquo;
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="max-h-48 overflow-y-auto rounded-lg border border-zinc-200 bg-white divide-y divide-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:divide-zinc-800/80">
+                      {sci2ClientesFiltrados.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                          Nenhum cliente encontrado no SCI2 para &ldquo;{sci2Search}&rdquo;.
+                        </div>
+                      ) : (
+                        sci2ClientesFiltrados.map((item) => {
+                          const isSelected = sci2CliId === item.value;
+                          const vinculadoOutro = sci2VinculadosMap.get(item.value);
+                          const outroClienteNome =
+                            vinculadoOutro &&
+                            vinculadoOutro.id !== selectedCliente?.id
+                              ? vinculadoOutro.nome
+                              : null;
+
+                          return (
+                            <button
+                              key={item.value}
+                              type="button"
+                              disabled={!podeGerenciarClientes}
+                              onClick={() => handleSelectSci2Cliente(item)}
+                              className={cn(
+                                "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer",
+                                isSelected
+                                  ? "bg-emerald-500/10 text-emerald-900 dark:text-emerald-200"
+                                  : "hover:bg-zinc-100/80 dark:hover:bg-zinc-900 text-zinc-800 dark:text-zinc-200"
+                              )}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium truncate">
+                                    {item.label}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                                    #{item.value}
+                                  </span>
+                                </div>
+                                {outroClienteNome && (
+                                  <p className="text-[10px] text-amber-600 dark:text-amber-400 truncate">
+                                    Já vinculado a: {outroClienteNome}
+                                  </p>
+                                )}
+                              </div>
+                              {isSelected ? (
+                                <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <span className="shrink-0 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                  Selecionar
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* TIMES DO CLIENTE */}

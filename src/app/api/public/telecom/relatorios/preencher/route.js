@@ -9,7 +9,7 @@ import {
   isSameOrigin,
   registerFailure,
 } from "@/lib/security";
-import { DEFAULT_RELATORIO_CAMPO_SCHEMA } from "@/constants/relatorio-campo-schema";
+import { loadActiveRelatorioSchema } from "@/lib/relatorio-campo-config";
 
 const COLLECTION_NAME = "relatorios_manutencao";
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -125,21 +125,8 @@ async function authenticatePublicRelatorio(request, id) {
 }
 
 async function loadActiveSchema() {
-  try {
-    const cfgSnap = await centraisDb
-      .collection("config_telecom")
-      .doc("relatorio_campo_schema")
-      .get();
-    if (cfgSnap.exists) {
-      const cfg = cfgSnap.data();
-      if (Array.isArray(cfg?.fases) && cfg.fases.length > 0) {
-        return cfg.fases;
-      }
-    }
-  } catch {
-    // fallback silencioso para o schema padrão
-  }
-  return DEFAULT_RELATORIO_CAMPO_SCHEMA;
+  const { fases } = await loadActiveRelatorioSchema();
+  return fases;
 }
 
 async function resolveEnderecoReverso(lat, lng) {
@@ -574,6 +561,7 @@ export async function POST(request) {
     const agora = Timestamp.now();
     const preenchimentoCampo = {
       fases: respostas,
+      schemaSnapshot: schema,
       dispositivoModo: body?.dispositivoModo === "mobile" ? "mobile" : "desktop",
       localizacaoCapturada:
         body?.localizacaoCapturada && typeof body.localizacaoCapturada === "object"

@@ -9,6 +9,7 @@ const MODULOS_DISPONIVEIS = [
   "webMonitoramento",
   "protection",
   "tickets",
+  "sindicancias",
 ];
 
 function sanitizeTimes(times) {
@@ -56,6 +57,24 @@ function sanitizeModulos(modulos) {
     };
   }
   return result;
+}
+
+function sanitizeSci2Link(sci2CliId, sci2CliNome) {
+  if (sci2CliId === null || sci2CliId === undefined || sci2CliId === "") {
+    return { sci2_cliId: null, sci2_cliNome: "" };
+  }
+
+  const parsedId =
+    typeof sci2CliId === "number" && Number.isFinite(sci2CliId)
+      ? Math.trunc(sci2CliId)
+      : Number.parseInt(String(sci2CliId).trim(), 10);
+
+  if (!Number.isFinite(parsedId)) {
+    return { sci2_cliId: null, sci2_cliNome: "" };
+  }
+
+  const nome = typeof sci2CliNome === "string" ? sci2CliNome.trim() : "";
+  return { sci2_cliId: parsedId, sci2_cliNome: nome };
 }
 
 function sanitizeTiposPermitidos(tiposPermitidos) {
@@ -162,6 +181,72 @@ export async function GET(request) {
       return NextResponse.json({ solicitacoes });
     }
 
+    // Busca sob demanda de clientes do SCI2 (/cliente/dropdown)
+    if (scope === "sci2") {
+      const baseUrl = process.env.SCI2_BASE_URL_APISCI2?.trim()?.replace(/\/+$/, "");
+      const apiKey = process.env.ALEXANDRE_KEY?.trim();
+
+      if (!baseUrl || !apiKey) {
+        return NextResponse.json(
+          {
+            code: "SERVER_ERROR",
+            error: "Integração com a API SCI2 não está configurada no servidor.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const response = await fetch(`${baseUrl}/cliente/dropdown`, {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        return NextResponse.json(
+          {
+            code: "UPSTREAM_ERROR",
+            error:
+              data?.message ||
+              data?.error ||
+              "A API SCI2 retornou um erro ao consultar os clientes.",
+          },
+          { status: 502 }
+        );
+      }
+
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.data)
+        ? data.data
+        : Array.isArray(data?.results)
+        ? data.results
+        : Array.isArray(data?.items)
+        ? data.items
+        : [];
+
+      const clientesSci2 = rawList
+        .map((item) => {
+          const value =
+            typeof item?.value === "number" && Number.isFinite(item.value)
+              ? Math.trunc(item.value)
+              : Number.parseInt(String(item?.value ?? "").trim(), 10);
+          const label =
+            typeof item?.label === "string" ? item.label.trim() : "";
+          return { value, label };
+        })
+        .filter((item) => Number.isFinite(item.value) && item.label.length > 0)
+        .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+
+      return NextResponse.json({ clientesSci2 });
+    }
+
     // Listagem padrão da página: consulta APENAS a coleção 'clientes'
     const clientesSnap = await adminDb.collection("clientes").get();
 
@@ -185,6 +270,9 @@ export async function GET(request) {
         ),
         modulosContratados: sanitizeModulos(data.modulosContratados),
         tiposPermitidos: data.tiposPermitidos || {},
+        sci2_cliId: Number.isInteger(data.sci2_cliId) ? data.sci2_cliId : null,
+        sci2_cliNome:
+          typeof data.sci2_cliNome === "string" ? data.sci2_cliNome : "",
         criadoEm: data.criadoEm?.toDate
           ? data.criadoEm.toDate().toISOString()
           : null,
@@ -248,6 +336,8 @@ export async function POST(request) {
       visibilidadeTimes,
       modulosContratados,
       tiposPermitidos,
+      sci2_cliId,
+      sci2_cliNome,
     } = body ?? {};
 
     if (typeof nome !== "string" || !nome.trim()) {
@@ -313,6 +403,7 @@ export async function POST(request) {
     );
     const sanitizedModulos = sanitizeModulos(modulosContratados);
     const sanitizedTipos = sanitizeTiposPermitidos(tiposPermitidos);
+    const sanitizedSci2 = sanitizeSci2Link(sci2_cliId, sci2_cliNome);
     const criadoEm = Timestamp.now();
 
     const docData = {
@@ -326,6 +417,7 @@ export async function POST(request) {
       visibilidadeTimes: sanitizedVisibilidadeTimes,
       modulosContratados: sanitizedModulos,
       tiposPermitidos: sanitizedTipos,
+      ...sanitizedSci2,
       criadoEm,
     };
 
@@ -406,6 +498,8 @@ export async function PATCH(request) {
       visibilidadeTimes,
       modulosContratados,
       tiposPermitidos,
+      sci2_cliId,
+      sci2_cliNome,
     } = body ?? {};
 
     if (!id || typeof id !== "string") {
@@ -486,6 +580,9 @@ export async function PATCH(request) {
         : {}),
       ...(tiposPermitidos !== undefined
         ? { tiposPermitidos: sanitizeTiposPermitidos(tiposPermitidos) }
+        : {}),
+      ...(sci2_cliId !== undefined || sci2_cliNome !== undefined
+        ? sanitizeSci2Link(sci2_cliId, sci2_cliNome)
         : {}),
       atualizadoEm: Timestamp.now(),
     };

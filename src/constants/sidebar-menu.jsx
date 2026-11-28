@@ -33,7 +33,12 @@ import {
   Clock,
   MonitorCog,
   LaptopMinimalCheck,
-  Contact
+  Contact,
+  Settings2,
+  HatGlasses,
+  FilePlus,
+  FileSearchCorner,
+  BoxesLinked
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -245,9 +250,61 @@ export const SIDEBAR_MENU = [
                     href: "/inteligencia/telecom/manutencao/tecnicos",
                     icon: Contact
                   },
+                  {
+                    id: "inteligencia-telecom-manutencao-configuracoes",
+                    label: "Configurações",
+                    href: "/inteligencia/telecom/manutencao/configuracao",
+                    icon: Settings2
+                  },
                 ]
+          },
+          {
+            id: "inteligencia-telecom-plantao",
+            label: "Plantão",
+            href: "/inteligencia/telecom/plantao",
+            icon: Clock,
+            children: [
+              {
+                id: "inteligencia-telecom-plantao-atual",
+                label: "Plantão Atual",
+                href: "/inteligencia/telecom/plantao/atual",
+                icon: ClipboardCheck
+              }
+            ]
           }
         ],
+      },
+      {
+        id: "inteligencia-sindicancia",
+        label: "Sindicancias",
+        href: "/inteligencia/sindicancia",
+        icon: HatGlasses,
+        children: [
+          {
+            id: "inteligencia-sindicancia-nova",
+            label: "Nova Sindicância",
+            href: "/inteligencia/sindicancia/nova",
+            icon: FilePlus,
+          },
+          {
+            id: "inteligencia-sindicancia-tratar",
+            label: "Tratar Sindicâncias",
+            href: "/inteligencia/sindicancia/tratar",
+            icon: FileSearchCorner
+          },
+          {
+            id: "inteligencia-sindicancia-integracao",
+            label: "Integração (SCi2)",
+            href: "/inteligencia/sindicancia/integracao",
+            icon: BoxesLinked
+          },
+          {
+            id: "inteligencia-sindicancia-configuracao",
+            label: "Configurações",
+            href: "/inteligencia/sindicancia/configuracao",
+            icon: Settings2
+          },
+        ]
       },
     ],
   },

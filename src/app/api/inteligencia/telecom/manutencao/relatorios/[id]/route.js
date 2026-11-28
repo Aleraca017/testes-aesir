@@ -4,11 +4,7 @@ import { centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
-import {
-  DEFAULT_RELATORIO_CAMPO_SCHEMA,
-  ORIGEM_FINALIZACAO_OPCOES,
-  DUPLA_VALIDACAO_OPCOES,
-} from "@/constants/relatorio-campo-schema";
+import { loadActiveRelatorioSchema } from "@/lib/relatorio-campo-config";
 import { formatRelatorioSummary } from "../route";
 
 const COLLECTION_NAME = "relatorios_manutencao";
@@ -20,7 +16,7 @@ function serializeTimestamp(ts) {
   return null;
 }
 
-function formatFullRelatorio(id, data = {}) {
+function formatFullRelatorio(id, data = {}, activeSchema = []) {
   const base = formatRelatorioSummary(id, data);
   const campo =
     data.preenchimentoCampo && typeof data.preenchimentoCampo === "object"
@@ -52,11 +48,16 @@ function formatFullRelatorio(id, data = {}) {
         }
       : null;
 
+  const schema =
+    Array.isArray(campo?.schemaSnapshot) && campo.schemaSnapshot.length > 0
+      ? campo.schemaSnapshot
+      : activeSchema;
+
   return {
     ...base,
     preenchimentoCampo: campo,
     finalizacaoInterna: fin,
-    schema: DEFAULT_RELATORIO_CAMPO_SCHEMA,
+    schema,
   };
 }
 
@@ -82,7 +83,10 @@ export async function GET(request, context) {
       );
     }
 
-    const docSnap = await centraisDb.collection(COLLECTION_NAME).doc(id).get();
+    const [docSnap, activeSchemaCfg] = await Promise.all([
+      centraisDb.collection(COLLECTION_NAME).doc(id).get(),
+      loadActiveRelatorioSchema(),
+    ]);
     if (!docSnap.exists) {
       return NextResponse.json(
         { code: "NOT_FOUND", error: "Relatório não encontrado." },
@@ -91,7 +95,11 @@ export async function GET(request, context) {
     }
 
     return NextResponse.json({
-      relatorio: formatFullRelatorio(docSnap.id, docSnap.data()),
+      relatorio: formatFullRelatorio(
+        docSnap.id,
+        docSnap.data(),
+        activeSchemaCfg.fases
+      ),
     });
   } catch (error) {
     console.error("[RELATORIO_MANUTENCAO_ID_GET]", error?.code || error?.message);

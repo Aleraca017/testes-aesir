@@ -80,6 +80,26 @@ const TIPOS_INTERNOS = [
   },
 ];
 
+function collectSubtreeIds(node) {
+  if (!node) return [];
+  const ids = node.id ? [node.id] : [];
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      ids.push(...collectSubtreeIds(child));
+    }
+  }
+  return ids;
+}
+
+function collectDescendantIds(node) {
+  if (!node || !Array.isArray(node.children)) return [];
+  return node.children.flatMap((child) => collectSubtreeIds(child));
+}
+
+function collectAllMenuIds(items) {
+  return items.flatMap((item) => collectSubtreeIds(item));
+}
+
 export default function GruposAcessoPage() {
   const { apiFetch } = useApiAuth();
   const [grupos, setGrupos] = useState([]);
@@ -222,17 +242,8 @@ export default function GruposAcessoPage() {
     };
   }, [apiFetch]);
 
-  // Lista de todos os IDs de permissões possíveis (rotas e subrotas)
-  const todasPermissoesIds = useMemo(() => {
-    const ids = [];
-    SIDEBAR_MENU.forEach((grupo) => {
-      ids.push(grupo.id);
-      if (Array.isArray(grupo.children)) {
-        grupo.children.forEach((sub) => ids.push(sub.id));
-      }
-    });
-    return ids;
-  }, []);
+  // Lista de todos os IDs de permissões possíveis (rotas e subrotas em todos os níveis)
+  const todasPermissoesIds = useMemo(() => collectAllMenuIds(SIDEBAR_MENU), []);
 
   // Opções de diretorias formatadas para o SearchableSelect
   const opcoesDiretorias = useMemo(() => {
@@ -648,55 +659,46 @@ export default function GruposAcessoPage() {
     });
   };
 
-  // Alterna Rota Principal (seleciona/desmarca todas as subrotas automaticamente)
-  const handleToggleRotaPrincipal = (grupo) => {
-    const childrenIds = (grupo.children || []).map((c) => c.id);
-    const hasChildren = childrenIds.length > 0;
-    const isAllSelected = hasChildren
-      ? childrenIds.every((id) => permissoes.includes(id)) && permissoes.includes(grupo.id)
-      : permissoes.includes(grupo.id);
+  // Alterna qualquer rota ou subrota em cascata (seleciona/desmarca descendentes e ajusta ancestrais)
+  const handleToggleRota = (node, ancestors = []) => {
+    const subtreeIds = collectSubtreeIds(node);
+    const isAllSelected = subtreeIds.every((id) => permissoes.includes(id));
 
     setPermissoes((prev) => {
       if (isAllSelected) {
-        // Desmarca a rota principal e todas as subrotas
-        const toRemove = new Set([grupo.id, ...childrenIds]);
-        return prev.filter((id) => !toRemove.has(id));
-      } else {
-        // Marca a rota principal e todas as subrotas automaticamente
-        const combined = new Set([...prev, grupo.id, ...childrenIds]);
-        return Array.from(combined);
-      }
-    });
-  };
+        const toRemove = new Set(subtreeIds);
+        const nextSet = new Set(prev.filter((id) => !toRemove.has(id)));
 
-  // Alterna Subrota Individual (adiciona ou remove individualmente sem forçar as demais)
-  const handleToggleSubrota = (grupo, subId) => {
-    const isChildSelected = permissoes.includes(subId);
-    const children = grupo.children || [];
-
-    setPermissoes((prev) => {
-      if (isChildSelected) {
-        // Remove esta subrota específica
-        const next = prev.filter((id) => id !== subId);
-        // Se não sobrou nenhuma outra subrota deste grupo, remove também a rota principal
-        const otherChildrenSelected = children.some(
-          (c) => c.id !== subId && next.includes(c.id)
-        );
-        if (!otherChildrenSelected) {
-          return next.filter((id) => id !== grupo.id);
+        // Remove ancestrais que ficaram sem nenhuma subrota selecionada
+        for (let i = ancestors.length - 1; i >= 0; i--) {
+          const ancestor = ancestors[i];
+          const hasSelectedChild = (ancestor.children || []).some((child) =>
+            nextSet.has(child.id)
+          );
+          if (!hasSelectedChild) {
+            nextSet.delete(ancestor.id);
+          }
         }
-        return next;
-      } else {
-        // Adiciona esta subrota específica e garante o grupo pai ativo para navegação
-        const combined = new Set([...prev, grupo.id, subId]);
-        return Array.from(combined);
+
+        return Array.from(nextSet);
       }
+
+      const combined = new Set([
+        ...prev,
+        ...subtreeIds,
+        ...ancestors.map((a) => a.id),
+      ]);
+      return Array.from(combined);
     });
   };
 
   // Marcar ou desmarcar todas as permissões
+  const todasPermissoesSelecionadas =
+    todasPermissoesIds.length > 0 &&
+    todasPermissoesIds.every((id) => permissoes.includes(id));
+
   const handleToggleTodasPermissoes = () => {
-    if (permissoes.length === todasPermissoesIds.length) {
+    if (todasPermissoesSelecionadas) {
       setPermissoes([]);
     } else {
       setPermissoes(todasPermissoesIds);
@@ -1779,7 +1781,7 @@ export default function GruposAcessoPage() {
                     onClick={handleToggleTodasPermissoes}
                     className="h-7 text-xs self-start sm:self-auto shrink-0"
                   >
-                    {permissoes.length === todasPermissoesIds.length
+                    {todasPermissoesSelecionadas
                       ? "Desmarcar Todas"
                       : "Selecionar Todas"}
                   </Button>
@@ -1790,19 +1792,116 @@ export default function GruposAcessoPage() {
                   {SIDEBAR_MENU.map((grupo) => {
                     const children = grupo.children || [];
                     const hasChildren = children.length > 0;
-                    const childrenIds = children.map((c) => c.id);
-                    const selectedChildrenCount = childrenIds.filter((id) =>
+                    const descendantIds = collectDescendantIds(grupo);
+                    const selectedDescendantsCount = descendantIds.filter((id) =>
                       permissoes.includes(id)
                     ).length;
                     const isAllSelected = hasChildren
-                      ? selectedChildrenCount === childrenIds.length &&
+                      ? selectedDescendantsCount === descendantIds.length &&
                         permissoes.includes(grupo.id)
                       : permissoes.includes(grupo.id);
                     const isSomeSelected =
                       !isAllSelected &&
-                      (selectedChildrenCount > 0 || permissoes.includes(grupo.id));
+                      (selectedDescendantsCount > 0 || permissoes.includes(grupo.id));
 
                     const GrupoIcone = grupo.icon || Layers;
+
+                    const renderSubrotaNode = (node, ancestors) => {
+                      const nodeChildren = node.children || [];
+                      const nodeHasChildren = nodeChildren.length > 0;
+                      const nodeDescendantIds = nodeHasChildren
+                        ? collectDescendantIds(node)
+                        : [];
+                      const nodeSelectedCount = nodeHasChildren
+                        ? nodeDescendantIds.filter((id) =>
+                            permissoes.includes(id)
+                          ).length
+                        : 0;
+                      const isNodeAllSelected = nodeHasChildren
+                        ? nodeSelectedCount === nodeDescendantIds.length &&
+                          permissoes.includes(node.id)
+                        : permissoes.includes(node.id);
+                      const isNodeSomeSelected =
+                        nodeHasChildren &&
+                        !isNodeAllSelected &&
+                        (nodeSelectedCount > 0 || permissoes.includes(node.id));
+                      const SubIcone = node.icon || KeyRound;
+
+                      return (
+                        <div key={node.id} className="space-y-1.5">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleToggleRota(node, ancestors)}
+                            className={cn(
+                              "relative flex items-center justify-between gap-3 rounded-lg border p-2.5 text-left text-xs transition-all cursor-pointer select-none",
+                              isNodeAllSelected
+                                ? "border-zinc-900 bg-zinc-100 font-semibold text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 shadow-2xs"
+                                : isNodeSomeSelected
+                                ? "border-zinc-400 bg-zinc-100/80 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-100"
+                                : "border-zinc-200/80 bg-zinc-50/50 text-zinc-700 hover:bg-zinc-100/80 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/30 dark:text-zinc-300 dark:hover:bg-zinc-900/60"
+                            )}
+                          >
+                            {/* Traço conector horizontal da árvore */}
+                            <div className="pointer-events-none absolute -left-[18px] top-1/2 h-px w-3 bg-zinc-300 dark:bg-zinc-700" />
+
+                            <div className="flex items-center gap-2.5 truncate">
+                              <SubIcone className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                              <div className="truncate">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium leading-none truncate">
+                                    {node.label}
+                                  </p>
+                                  {nodeHasChildren && (
+                                    <span
+                                      className={cn(
+                                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                                        isNodeAllSelected
+                                          ? "bg-zinc-900 text-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                                          : isNodeSomeSelected
+                                          ? "border border-amber-500/30 bg-amber-500/20 text-amber-700 dark:text-amber-400"
+                                          : "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                                      )}
+                                    >
+                                      {nodeSelectedCount}/{nodeDescendantIds.length}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono mt-0.5 font-normal truncate">
+                                  {node.href}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Checkbox da Subrota */}
+                            <div
+                              className={cn(
+                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                isNodeAllSelected
+                                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                                  : isNodeSomeSelected
+                                  ? "border-amber-600 bg-amber-500 text-white"
+                                  : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-950"
+                              )}
+                            >
+                              {isNodeAllSelected ? (
+                                <Check className="h-3 w-3 stroke-[2.5]" />
+                              ) : isNodeSomeSelected ? (
+                                <Minus className="h-3 w-3 stroke-[3]" />
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {nodeHasChildren && (
+                            <div className="relative ml-4 border-l-2 border-zinc-200 pl-4 py-1 space-y-1.5 dark:border-zinc-800">
+                              {nodeChildren.map((child) =>
+                                renderSubrotaNode(child, [...ancestors, node])
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    };
 
                     return (
                       <div
@@ -1813,7 +1912,7 @@ export default function GruposAcessoPage() {
                         <div
                           role="button"
                           tabIndex={0}
-                          onClick={() => handleToggleRotaPrincipal(grupo)}
+                          onClick={() => handleToggleRota(grupo, [])}
                           className={cn(
                             "flex items-center justify-between gap-3 rounded-lg border p-3 text-left transition-all cursor-pointer select-none",
                             isAllSelected
@@ -1851,7 +1950,7 @@ export default function GruposAcessoPage() {
                                   )}
                                 >
                                   {hasChildren
-                                    ? `${selectedChildrenCount}/${childrenIds.length} subrotas`
+                                    ? `${selectedDescendantsCount}/${descendantIds.length} subrotas`
                                     : "Rota individual"}
                                 </span>
                               </div>
@@ -1894,52 +1993,9 @@ export default function GruposAcessoPage() {
                         {/* DESENHO VERTICAL DAS SUBROTAS COM CONECTOR */}
                         {hasChildren && (
                           <div className="relative ml-5 border-l-2 border-zinc-200 pl-4 py-1 space-y-1.5 dark:border-zinc-800">
-                            {children.map((sub) => {
-                              const isChildSelected = permissoes.includes(sub.id);
-                              const SubIcone = sub.icon || KeyRound;
-
-                              return (
-                                <div
-                                  key={sub.id}
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={() => handleToggleSubrota(grupo, sub.id)}
-                                  className={cn(
-                                    "relative flex items-center justify-between gap-3 rounded-lg border p-2.5 text-left text-xs transition-all cursor-pointer select-none",
-                                    isChildSelected
-                                      ? "border-zinc-900 bg-zinc-100 font-semibold text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 shadow-2xs"
-                                      : "border-zinc-200/80 bg-zinc-50/50 text-zinc-700 hover:bg-zinc-100/80 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/30 dark:text-zinc-300 dark:hover:bg-zinc-900/60"
-                                  )}
-                                >
-                                  {/* Traço conector horizontal da árvore */}
-                                  <div className="pointer-events-none absolute -left-[18px] top-1/2 h-px w-3 bg-zinc-300 dark:bg-zinc-700" />
-
-                                  <div className="flex items-center gap-2.5 truncate">
-                                    <SubIcone className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                                    <div className="truncate">
-                                      <p className="font-medium leading-none truncate">
-                                        {sub.label}
-                                      </p>
-                                      <p className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono mt-0.5 font-normal">
-                                        {sub.href}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  {/* Checkbox da Subrota */}
-                                  <div
-                                    className={cn(
-                                      "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
-                                      isChildSelected
-                                        ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                                        : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-950"
-                                    )}
-                                  >
-                                    {isChildSelected && <Check className="h-3 w-3 stroke-[2.5]" />}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                            {children.map((sub) =>
+                              renderSubrotaNode(sub, [grupo])
+                            )}
                           </div>
                         )}
                       </div>

@@ -145,25 +145,162 @@ export async function GET(request) {
       return NextResponse.json({ prestadores });
     }
 
-    if (!centraisDb) {
+    if (!centraisDb || !adminDb) {
       return NextResponse.json(
-        { code: "SERVER_ERROR", error: "Banco 'centrais' indisponível." },
+        { code: "SERVER_ERROR", error: "Banco de dados indisponível." },
         { status: 503 }
       );
     }
 
-    const snap = await centraisDb
-      .collection(COLLECTION_NAME)
-      .orderBy("criadoEm", "desc")
-      .limit(50)
-      .get();
+    const JANELA_SAUDE_DIAS = 60;
+    const MS_POR_DIA = 24 * 60 * 60 * 1000;
+    const agoraMs = Date.now();
+    const limite60Dias = Timestamp.fromDate(
+      new Date(agoraMs - JANELA_SAUDE_DIAS * MS_POR_DIA)
+    );
+
+    const [snap, sitesSnap, recentReportsSnap] = await Promise.all([
+      centraisDb
+        .collection(COLLECTION_NAME)
+        .orderBy("criadoEm", "desc")
+        .limit(50)
+        .get(),
+      adminDb.collection("sites_odeen").select("nome", "msan", "ativo").get(),
+      centraisDb
+        .collection(COLLECTION_NAME)
+        .where("criadoEm", ">=", limite60Dias)
+        .select("dadosBasicos.siteId", "dadosBasicos.dataFim", "criadoEm", "status")
+        .get(),
+    ]);
 
     const relatorios = [];
     snap.forEach((doc) => {
       relatorios.push(formatRelatorioSummary(doc.id, doc.data()));
     });
 
-    return NextResponse.json({ relatorios });
+    // Mapeia a data mais recente de relatório por site dentro da janela de 60 dias
+    const ultimoPorSite = new Map();
+    recentReportsSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      const siteId = d?.dadosBasicos?.siteId;
+      if (!siteId) return;
+      const refIso =
+        serializeTimestamp(d?.dadosBasicos?.dataFim) ||
+        serializeTimestamp(d?.criadoEm);
+      if (!refIso) return;
+      const refMs = new Date(refIso).getTime();
+      if (!Number.isFinite(refMs)) return;
+
+      const prev = ultimoPorSite.get(siteId);
+      if (!prev || refMs > prev.refMs) {
+        ultimoPorSite.set(siteId, {
+          refMs,
+          refIso,
+          status: d.status || "Pendente",
+        });
+      }
+    });
+
+    let totalSites = 0;
+    let saudaveis = 0;
+    let alertaAmarelo = 0;
+    let alertaVermelho = 0;
+    let vencidosOuSem = 0;
+    let somaSaude = 0;
+    const sitesAtencao = [];
+
+    sitesSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      if (d.ativo === false) return;
+      totalSites += 1;
+
+      const info = ultimoPorSite.get(doc.id);
+      if (!info) {
+        vencidosOuSem += 1;
+        sitesAtencao.push({
+          siteId: doc.id,
+          siteNome: typeof d.nome === "string" ? d.nome : doc.id,
+          msan: typeof d.msan === "string" ? d.msan : "",
+          nivel: "critico",
+          diasRestantes: -1,
+          ultimoRelatorioEm: null,
+        });
+        return;
+      }
+
+      const diasDecorridos = Math.max(
+        0,
+        Math.floor((agoraMs - info.refMs) / MS_POR_DIA)
+      );
+      const diasRestantes = JANELA_SAUDE_DIAS - diasDecorridos;
+
+      if (diasRestantes < 0) {
+        vencidosOuSem += 1;
+        sitesAtencao.push({
+          siteId: doc.id,
+          siteNome: typeof d.nome === "string" ? d.nome : doc.id,
+          msan: typeof d.msan === "string" ? d.msan : "",
+          nivel: "critico",
+          diasRestantes,
+          ultimoRelatorioEm: info.refIso,
+        });
+        return;
+      }
+
+      const saudeSite = Math.max(
+        0,
+        Math.min(100, (diasRestantes / JANELA_SAUDE_DIAS) * 100)
+      );
+      somaSaude += saudeSite;
+
+      if (diasRestantes < 7) {
+        alertaVermelho += 1;
+        sitesAtencao.push({
+          siteId: doc.id,
+          siteNome: typeof d.nome === "string" ? d.nome : doc.id,
+          msan: typeof d.msan === "string" ? d.msan : "",
+          nivel: "vermelho",
+          diasRestantes,
+          ultimoRelatorioEm: info.refIso,
+        });
+      } else if (diasRestantes <= 15) {
+        alertaAmarelo += 1;
+        sitesAtencao.push({
+          siteId: doc.id,
+          siteNome: typeof d.nome === "string" ? d.nome : doc.id,
+          msan: typeof d.msan === "string" ? d.msan : "",
+          nivel: "amarelo",
+          diasRestantes,
+          ultimoRelatorioEm: info.refIso,
+        });
+      } else {
+        saudaveis += 1;
+      }
+    });
+
+    sitesAtencao.sort((a, b) => a.diasRestantes - b.diasRestantes);
+
+    const sitesEmDia = saudaveis + alertaAmarelo + alertaVermelho;
+    const mediaSaude =
+      totalSites > 0 ? Math.round(somaSaude / totalSites) : 0;
+    const coberturaPercentual =
+      totalSites > 0 ? Math.round((sitesEmDia / totalSites) * 100) : 0;
+
+    return NextResponse.json({
+      relatorios,
+      dashboard: {
+        janelaDias: JANELA_SAUDE_DIAS,
+        totalSites,
+        sitesEmDia,
+        saudaveis,
+        alertaAmarelo,
+        alertaVermelho,
+        vencidosOuSem,
+        mediaSaude,
+        coberturaPercentual,
+        sitesAtencao,
+      },
+    });
   } catch (error) {
     console.error("[RELATORIOS_MANUTENCAO_GET]", error?.code || error?.message);
     return NextResponse.json(
