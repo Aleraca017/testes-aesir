@@ -14,7 +14,11 @@ import {
   Pencil,
   Check,
   Loader2,
+  ShoppingBag,
+  TrendingDown,
 } from "lucide-react";
+import { FaFacebook } from "react-icons/fa";
+import { SiMercadopago } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -62,9 +66,48 @@ const SENTIMENTO_OPCOES = [
   { value: "NEGATIVO", label: "Negativo", dot: "bg-red-500" },
 ];
 
+function formatCurrencyValue(price, currency = "BRL") {
+  if (typeof price !== "number" || !Number.isFinite(price)) return null;
+  try {
+    return new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: currency || "BRL",
+    }).format(price);
+  } catch {
+    return `R$ ${price.toFixed(2)}`;
+  }
+}
+
+function getFonteVisual(fonte) {
+  const lower = String(fonte || "").toLowerCase();
+  if (lower.includes("facebook")) {
+    return {
+      Icon: FaFacebook,
+      iconClass: "text-blue-600 dark:text-blue-400",
+    };
+  }
+  if (lower === "olx" || lower.includes("olx")) {
+    return {
+      Icon: ShoppingBag,
+      iconClass: "text-purple-600 dark:text-purple-400",
+    };
+  }
+  if (lower.includes("mercado livre") || lower.includes("mercadolivre")) {
+    return {
+      Icon: SiMercadopago,
+      iconClass: "text-amber-600 dark:text-amber-400",
+    };
+  }
+  return {
+    Icon: Globe,
+    iconClass: "text-zinc-400",
+  };
+}
+
 export function FeedItemCard({
   item,
   isNew = false,
+  isMarketplace = false,
   canEditSentimento = false,
   onEditSentimento,
   onOpenReader,
@@ -73,6 +116,7 @@ export function FeedItemCard({
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [savingSentimento, setSavingSentimento] = useState(false);
+  const [failedImageUrl, setFailedImageUrl] = useState(null);
   const editMenuRef = useRef(null);
 
   useEffect(() => {
@@ -115,9 +159,30 @@ export function FeedItemCard({
 
   const relTime = formatRelativeTime(item.ts);
 
-  const localText = [item.bairro, item.cidadeUf || item.cidade || item.uf]
-    .filter(Boolean)
-    .join(" • ");
+  const localParts = [
+    item.bairro,
+    item.cidadeUf || item.cidade || item.uf,
+  ].filter(Boolean);
+  if (
+    item.marketplaceLocation &&
+    !localParts.some(
+      (p) => p.toLocaleLowerCase("pt-BR") === item.marketplaceLocation.toLocaleLowerCase("pt-BR")
+    )
+  ) {
+    localParts.unshift(item.marketplaceLocation);
+  }
+  const localText = localParts.join(" • ");
+
+  const priceFormatted = formatCurrencyValue(item.price, item.currency);
+  const prevPriceFormatted = formatCurrencyValue(
+    item.previousPrice,
+    item.currency
+  );
+  const showThumbnail =
+    Boolean(item.imageUrl) && failedImageUrl !== item.imageUrl;
+  const { Icon: FonteIcon, iconClass: fonteIconClass } = getFonteVisual(
+    item.fonte
+  );
 
   const cardInner = (
     <div
@@ -234,20 +299,52 @@ export function FeedItemCard({
                 e.stopPropagation();
                 onQuickFilter?.("classificacao", item.classificacao);
               }}
-              title="Filtrar por esta categoria"
+              title={
+                isMarketplace
+                  ? "Filtrar por esta busca"
+                  : "Filtrar por esta categoria"
+              }
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <Layers className="h-3 w-3 text-zinc-400" />
               {item.classificacao}
             </button>
           )}
+
+          {priceFormatted && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/30">
+              {priceFormatted}
+            </span>
+          )}
+
+          {item.priceDropped && prevPriceFormatted && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+              <TrendingDown className="h-3 w-3" />
+              era {prevPriceFormatted}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-          <span className="inline-flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300">
-            <Globe className="h-3.5 w-3.5 text-zinc-400" />
-            {item.fonte}
-          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isMarketplace && item.fonte) {
+                onQuickFilter?.("fonte", item.fonte);
+              }
+            }}
+            title={
+              isMarketplace ? `Filtrar por ${item.fonte}` : item.fonte
+            }
+            className={cn(
+              "inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300",
+              isMarketplace && "cursor-pointer hover:underline"
+            )}
+          >
+            <FonteIcon className={cn("h-3.5 w-3.5 shrink-0", fonteIconClass)} />
+            <span>{item.fonte}</span>
+          </button>
 
           {formattedDate && (
             <span
@@ -266,26 +363,48 @@ export function FeedItemCard({
         </div>
       </div>
 
-      {/* Título e Resumo */}
-      <div className="space-y-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            if (isNew) onMarkSeen?.(item.id);
-            onOpenReader?.(item);
-          }}
-          className="text-left group cursor-pointer"
-        >
-          <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-            {item.titulo}
-          </h3>
-        </button>
-
-        {item.resumo && (
-          <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-            {item.resumo}
-          </p>
+      {/* Título, Miniatura (Marketplace) e Resumo */}
+      <div className="flex items-start gap-3.5">
+        {showThumbnail && (
+          <button
+            type="button"
+            onClick={() => {
+              if (isNew) onMarkSeen?.(item.id);
+              onOpenReader?.(item);
+            }}
+            className="h-20 w-20 sm:h-24 sm:w-24 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 overflow-hidden shrink-0 cursor-pointer group"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.imageUrl}
+              alt={item.titulo}
+              loading="lazy"
+              onError={() => setFailedImageUrl(item.imageUrl)}
+              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-200"
+            />
+          </button>
         )}
+
+        <div className="space-y-1.5 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (isNew) onMarkSeen?.(item.id);
+              onOpenReader?.(item);
+            }}
+            className="text-left group cursor-pointer"
+          >
+            <h3 className="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              {item.titulo}
+            </h3>
+          </button>
+
+          {item.resumo && (
+            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+              {item.resumo}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Rodapé: Localidade, Tags e Ações */}
@@ -360,7 +479,7 @@ export function FeedItemCard({
             className="h-8 px-2.5 text-xs text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
           >
             <BookOpen className="h-3.5 w-3.5 mr-1.5" />
-            Ler conteúdo
+            {isMarketplace ? "Ver detalhes" : "Ler conteúdo"}
           </Button>
 
           {item.urlNoticia && (
@@ -374,7 +493,7 @@ export function FeedItemCard({
               }}
               className="inline-flex items-center gap-1 h-8 px-3 rounded-md text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 transition-colors"
             >
-              Abrir original
+              {isMarketplace ? "Ver anúncio" : "Abrir original"}
               <ExternalLink className="h-3 w-3 ml-0.5" />
             </a>
           )}

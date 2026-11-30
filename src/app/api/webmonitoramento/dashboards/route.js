@@ -15,6 +15,8 @@ const SELECT_METADATA_FIELDS = [
   "recebidoEm",
   "criadoEm",
   "data",
+  "firstSeen",
+  "lastSeen",
   "sentimento",
   "fonte",
   "plataforma",
@@ -23,6 +25,7 @@ const SELECT_METADATA_FIELDS = [
   "url",
   "uf",
   "cidade",
+  "location",
   "classificacao",
   "assunto",
   "marcasEncontradas",
@@ -38,8 +41,15 @@ const SELECT_METADATA_FIELDS = [
   "username",
   "usuario",
   "pesquisa",
+  "pesquisas",
   "titulo",
+  "title",
   "resumo",
+  "price",
+  "previousPrice",
+  "priceDropped",
+  "currency",
+  "imageUrl",
 ];
 
 function getWebmonFirestore() {
@@ -67,7 +77,24 @@ const MODULO_CONFIG = {
     configKey: "redesSociais",
     collection: "webmonitoramento_redesSociais",
   },
+  monitoramentoWebMarketplace: {
+    configKey: "marketplace",
+    collection: "webmonitoramento_marketplace",
+  },
 };
+
+const MARKETPLACE_FONTE_LABELS = {
+  facebook: "Facebook Marketplace",
+  olx: "OLX",
+  mercadolivre: "Mercado Livre",
+};
+
+function formatFonteLabel(raw) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return MARKETPLACE_FONTE_LABELS[trimmed.toLowerCase()] || trimmed;
+}
 
 const WEBMONITORAMENTO_MODULOS = Object.keys(MODULO_CONFIG);
 
@@ -284,27 +311,39 @@ function normalizeDocument(docSnap, candidateTermsLower) {
     parseTimestampMs(data.timestampPublicacao) ??
     parseTimestampMs(data.data) ??
     parseTimestampMs(data.criadoEm) ??
-    parseTimestampMs(data.recebidoEm);
+    parseTimestampMs(data.recebidoEm) ??
+    parseTimestampMs(data.firstSeen) ??
+    parseTimestampMs(data.lastSeen);
 
   const sentimento = normalizeSentimento(data.sentimento);
 
-  const fonteRaw =
+  const rawFonte =
     (typeof data.fonte === "string" && data.fonte.trim()) ||
     (typeof data.plataforma === "string" && data.plataforma.trim()) ||
     (typeof data.redeSocial === "string" && data.redeSocial.trim()) ||
     extractDomainFromUrl(data.urlNoticia || data.url) ||
     "Não informada";
+  const fonte = formatFonteLabel(rawFonte) || "Não informada";
 
   const uf =
     typeof data.uf === "string" ? data.uf.trim().toUpperCase() : "";
   const cidade =
     typeof data.cidade === "string" ? data.cidade.trim() : "";
   const cidadeUf = cidade && uf ? `${cidade} - ${uf}` : "";
+  const marketplaceLocation =
+    typeof data.location === "string" ? data.location.trim() : "";
+
+  const pesquisas = normalizeStringList(data.pesquisas);
+  const pesquisa =
+    (typeof data.pesquisa === "string" && data.pesquisa.trim()) ||
+    pesquisas[0] ||
+    "";
 
   const classificacao =
     (typeof data.classificacao === "string" && data.classificacao.trim()) ||
     (typeof data["classificação"] === "string" && data["classificação"].trim()) ||
     (typeof data.assunto === "string" && data.assunto.trim()) ||
+    pesquisa ||
     "Sem classificação";
 
   const marcas = normalizeStringList(
@@ -329,8 +368,10 @@ function normalizeDocument(docSnap, candidateTermsLower) {
   // Verifica presença de termos configurados pelo cliente no documento (sem trafegar Texto completo para o front)
   const searchableBlob = [
     typeof data.titulo === "string" ? data.titulo : "",
+    typeof data.title === "string" ? data.title : "",
     typeof data.resumo === "string" ? data.resumo : "",
-    typeof data.pesquisa === "string" ? data.pesquisa : "",
+    pesquisa,
+    ...pesquisas,
     typeof data.Texto === "string" ? data.Texto : "",
     typeof data.texto === "string" ? data.texto : "",
     ...marcas,
@@ -362,6 +403,7 @@ function normalizeDocument(docSnap, candidateTermsLower) {
 
   const titulo =
     (typeof data.titulo === "string" && data.titulo.trim()) ||
+    (typeof data.title === "string" && data.title.trim()) ||
     (typeof data.resumo === "string" &&
       data.resumo.replace(/&nbsp;/gi, " ").trim()) ||
     "Publicação sem título";
@@ -371,22 +413,47 @@ function normalizeDocument(docSnap, candidateTermsLower) {
     (typeof data.url === "string" && data.url.trim()) ||
     "";
 
+  const price =
+    typeof data.price === "number" && Number.isFinite(data.price)
+      ? data.price
+      : null;
+  const previousPrice =
+    typeof data.previousPrice === "number" && Number.isFinite(data.previousPrice)
+      ? data.previousPrice
+      : null;
+  const priceDropped = Boolean(data.priceDropped);
+  const currency =
+    typeof data.currency === "string" && data.currency.trim()
+      ? data.currency.trim()
+      : "BRL";
+  const imageUrl =
+    typeof data.imageUrl === "string" && data.imageUrl.trim()
+      ? data.imageUrl.trim()
+      : null;
+
   return {
     id: docSnap.id,
     ts,
     titulo,
     urlNoticia,
     sentimento,
-    fonte: fonteRaw,
+    fonte,
     uf,
     cidade,
     cidadeUf,
+    marketplaceLocation,
     classificacao,
     marcas,
     palavrasChave,
     hashtags: Array.from(extractedHashtags),
     perfis: rawPerfis,
-    pesquisa: typeof data.pesquisa === "string" ? data.pesquisa.trim() : "",
+    pesquisa,
+    pesquisas,
+    price,
+    previousPrice,
+    priceDropped,
+    currency,
+    imageUrl,
     matchedTerms,
   };
 }
@@ -565,35 +632,78 @@ export async function GET(request) {
     const rawModuloConfig =
       targetClienteData?.webmonitoramento?.config?.[modInfo.configKey] || {};
 
-    const moduloConfig =
-      modInfo.configKey === "redesSociais"
-        ? {
-            tipo: "redesSociais",
-            hashtags: Array.isArray(rawModuloConfig.hashtags)
-              ? rawModuloConfig.hashtags
-              : [],
-            keywords: Array.isArray(rawModuloConfig.keywords)
-              ? rawModuloConfig.keywords
-              : [],
-            perfis: Array.isArray(rawModuloConfig.perfis)
-              ? rawModuloConfig.perfis
-              : [],
+    let moduloConfig;
+    if (modInfo.configKey === "redesSociais") {
+      moduloConfig = {
+        tipo: "redesSociais",
+        hashtags: Array.isArray(rawModuloConfig.hashtags)
+          ? rawModuloConfig.hashtags
+          : [],
+        keywords: Array.isArray(rawModuloConfig.keywords)
+          ? rawModuloConfig.keywords
+          : [],
+        perfis: Array.isArray(rawModuloConfig.perfis)
+          ? rawModuloConfig.perfis
+          : [],
+      };
+    } else if (modInfo.configKey === "marketplace") {
+      const cidadesMap = new Map();
+      const buscasMap = new Map();
+      const plataformasSet = new Set();
+
+      for (const plat of ["facebook", "olx", "mercadolivre"]) {
+        const list = Array.isArray(rawModuloConfig?.[plat])
+          ? rawModuloConfig[plat]
+          : [];
+        for (const entry of list) {
+          if (!entry || typeof entry !== "object" || entry.enabled === false) {
+            continue;
           }
-        : {
-            tipo: modInfo.configKey,
-            cidadesInteresse: Array.isArray(rawModuloConfig.cidadesInteresse)
-              ? rawModuloConfig.cidadesInteresse
-              : [],
-            keywords: Array.isArray(rawModuloConfig.keywords)
-              ? rawModuloConfig.keywords
-              : [],
-            topKeywords: Array.isArray(rawModuloConfig.topKeywords)
-              ? rawModuloConfig.topKeywords
-              : [],
-            query: Array.isArray(rawModuloConfig.query)
-              ? rawModuloConfig.query
-              : [],
-          };
+          plataformasSet.add(formatFonteLabel(plat));
+          const q = typeof entry.query === "string" ? entry.query.trim() : "";
+          if (q && !buscasMap.has(q.toLocaleLowerCase("pt-BR"))) {
+            buscasMap.set(q.toLocaleLowerCase("pt-BR"), q);
+          }
+          const cid =
+            typeof entry.cidade === "string" ? entry.cidade.trim() : "";
+          const uf =
+            typeof entry.uf === "string" ? entry.uf.trim().toUpperCase() : "";
+          if (cid && uf) {
+            const formatted = `${cid} - ${uf}`;
+            if (!cidadesMap.has(formatted.toLocaleLowerCase("pt-BR"))) {
+              cidadesMap.set(formatted.toLocaleLowerCase("pt-BR"), formatted);
+            }
+          }
+        }
+      }
+
+      const buscas = Array.from(buscasMap.values());
+      moduloConfig = {
+        tipo: "marketplace",
+        cidadesInteresse: Array.from(cidadesMap.values()),
+        keywords: buscas,
+        topKeywords: buscas.slice(0, 6),
+        buscas,
+        plataformas: Array.from(plataformasSet),
+        query: buscas.map((b) => ({ classificacao: b, expressao: b })),
+      };
+    } else {
+      moduloConfig = {
+        tipo: modInfo.configKey,
+        cidadesInteresse: Array.isArray(rawModuloConfig.cidadesInteresse)
+          ? rawModuloConfig.cidadesInteresse
+          : [],
+        keywords: Array.isArray(rawModuloConfig.keywords)
+          ? rawModuloConfig.keywords
+          : [],
+        topKeywords: Array.isArray(rawModuloConfig.topKeywords)
+          ? rawModuloConfig.topKeywords
+          : [],
+        query: Array.isArray(rawModuloConfig.query)
+          ? rawModuloConfig.query
+          : [],
+      };
+    }
 
     // Termos configurados pelo cliente para detecção precisa nas notícias
     const candidateTermsLower = Array.from(

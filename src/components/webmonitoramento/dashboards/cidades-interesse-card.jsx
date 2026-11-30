@@ -39,6 +39,7 @@ export function CidadesInteresseCard({
   onDrilldown,
 }) {
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const { rows, mode } = useMemo(() => {
     if (isRedesSociais) {
@@ -187,17 +188,26 @@ export function CidadesInteresseCard({
             <div className="flex items-center gap-2">
               <Icon className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
               <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {mode === "perfis" ? "Perfis Monitorados" : "Cidades de Interesse"}
+                {mode === "perfis"
+                  ? "Perfis Monitorados"
+                  : isMarketplace
+                  ? "Anúncios por Cidade Monitorada"
+                  : "Cidades de Interesse"}
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
               {mode === "perfis"
                 ? "Comparativo de sentimento das publicações ligadas aos perfis cadastrados."
+                : isMarketplace
+                ? "Comparativo dos anúncios vinculados às cidades cadastradas nas buscas."
                 : "Comparativo de sentimento das notícias pertencentes às cidades cadastradas."}
             </CardDescription>
           </div>
 
-          <ChartTotalBadge total={totalExibido} suffix="menções" />
+          <ChartTotalBadge
+            total={totalExibido}
+            suffix={isMarketplace ? "anúncios" : "menções"}
+          />
         </div>
       </CardHeader>
       <CardContent className="p-4 md:p-5 pt-2">
@@ -207,6 +217,8 @@ export function CidadesInteresseCard({
           emptyMessage={
             mode === "perfis"
               ? "Nenhuma menção encontrada para os perfis monitorados no período."
+              : isMarketplace
+              ? "Nenhum anúncio vinculado às cidades monitoradas no período selecionado."
               : "Nenhuma notícia vinculada às cidades de interesse no período selecionado."
           }
         />

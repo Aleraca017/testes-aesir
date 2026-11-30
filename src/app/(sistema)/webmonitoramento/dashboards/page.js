@@ -18,6 +18,10 @@ import {
   ThumbsDown,
   Minus,
   FileText,
+  ShoppingBag,
+  DollarSign,
+  TrendingDown,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -64,7 +68,19 @@ const MODULOS_METADATA = {
     icon: Globe,
     iconClass: "text-sky-600 dark:text-sky-400",
   },
+  monitoramentoWebMarketplace: {
+    id: "monitoramentoWebMarketplace",
+    nome: "Marketplaces",
+    nomeCompleto: "Monitoramento Web — Marketplaces",
+    icon: ShoppingBag,
+    iconClass: "text-violet-600 dark:text-violet-400",
+  },
 };
+
+const brlFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
 const EMPTY_FILTERS = {
   sentimento: "",
@@ -364,15 +380,25 @@ export default function WebmonitoramentoDashboardsPage() {
     const ufsSet = new Set();
     const marcasSet = new Map();
     const classifSet = new Map();
+    const isMkt = moduloConfig?.tipo === "marketplace";
 
     for (const q of moduloConfig?.query || []) {
       const c = typeof q?.classificacao === "string" ? q.classificacao.trim() : "";
       if (c) classifSet.set(c.toLocaleLowerCase("pt-BR"), c);
     }
 
-    for (const p of moduloConfig?.perfis || []) {
-      const clean = String(p || "").replace(/^@+/, "").trim();
-      if (clean) marcasSet.set(clean.toLocaleLowerCase("pt-BR"), `@${clean}`);
+    if (isMkt) {
+      for (const plat of moduloConfig?.plataformas || []) {
+        if (plat) fontesSet.set(plat.toLocaleLowerCase("pt-BR"), plat);
+      }
+      for (const cid of moduloConfig?.cidadesInteresse || []) {
+        if (cid) marcasSet.set(cid.toLocaleLowerCase("pt-BR"), cid);
+      }
+    } else {
+      for (const p of moduloConfig?.perfis || []) {
+        const clean = String(p || "").replace(/^@+/, "").trim();
+        if (clean) marcasSet.set(clean.toLocaleLowerCase("pt-BR"), `@${clean}`);
+      }
     }
 
     for (const item of rawItems) {
@@ -382,12 +408,21 @@ export default function WebmonitoramentoDashboardsPage() {
       if (item.uf) {
         ufsSet.add(item.uf);
       }
-      for (const m of item.marcas || []) {
-        if (m) marcasSet.set(m.toLocaleLowerCase("pt-BR"), m);
-      }
-      for (const p of item.perfis || []) {
-        const clean = p.replace(/^@+/, "").trim();
-        if (clean) marcasSet.set(clean.toLocaleLowerCase("pt-BR"), `@${clean}`);
+      if (isMkt) {
+        if (item.cidadeUf) {
+          marcasSet.set(
+            item.cidadeUf.toLocaleLowerCase("pt-BR"),
+            item.cidadeUf
+          );
+        }
+      } else {
+        for (const m of item.marcas || []) {
+          if (m) marcasSet.set(m.toLocaleLowerCase("pt-BR"), m);
+        }
+        for (const p of item.perfis || []) {
+          const clean = p.replace(/^@+/, "").trim();
+          if (clean) marcasSet.set(clean.toLocaleLowerCase("pt-BR"), `@${clean}`);
+        }
       }
       if (item.classificacao) {
         classifSet.set(
@@ -419,6 +454,8 @@ export default function WebmonitoramentoDashboardsPage() {
 
   // Filtra pelos seletores globais (exceto recorte de período, para servir também ao card de 24h)
   const allFilteredItems = useMemo(() => {
+    const isMkt = moduloConfig?.tipo === "marketplace";
+
     return rawItems.filter((item) => {
       if (filters.sentimento && item.sentimento !== filters.sentimento) {
         return false;
@@ -434,17 +471,27 @@ export default function WebmonitoramentoDashboardsPage() {
         return false;
       }
       if (filters.marca) {
-        const cleanTarget = filters.marca
-          .replace(/^@+/, "")
-          .toLocaleLowerCase("pt-BR");
-        const hasMarca =
-          (item.marcas || []).some(
-            (m) => m.toLocaleLowerCase("pt-BR") === cleanTarget
-          ) ||
-          (item.perfis || []).some(
-            (p) => p.replace(/^@+/, "").toLocaleLowerCase("pt-BR") === cleanTarget
-          );
-        if (!hasMarca) return false;
+        if (isMkt) {
+          if (
+            (item.cidadeUf || "").toLocaleLowerCase("pt-BR") !==
+            filters.marca.toLocaleLowerCase("pt-BR")
+          ) {
+            return false;
+          }
+        } else {
+          const cleanTarget = filters.marca
+            .replace(/^@+/, "")
+            .toLocaleLowerCase("pt-BR");
+          const hasMarca =
+            (item.marcas || []).some(
+              (m) => m.toLocaleLowerCase("pt-BR") === cleanTarget
+            ) ||
+            (item.perfis || []).some(
+              (p) =>
+                p.replace(/^@+/, "").toLocaleLowerCase("pt-BR") === cleanTarget
+            );
+          if (!hasMarca) return false;
+        }
       }
       if (
         filters.classificacao &&
@@ -455,7 +502,7 @@ export default function WebmonitoramentoDashboardsPage() {
       }
       return true;
     });
-  }, [rawItems, filters]);
+  }, [rawItems, filters, moduloConfig]);
 
   // Itens estritamente dentro do intervalo De-Até selecionado
   const periodItems = useMemo(() => {
@@ -489,6 +536,35 @@ export default function WebmonitoramentoDashboardsPage() {
       negativoPct: pct(negativo),
     };
   }, [periodItems]);
+
+  const marketplaceKpis = useMemo(() => {
+    const pricedItems = periodItems.filter(
+      (it) => typeof it.price === "number" && Number.isFinite(it.price)
+    );
+    const priceDropItems = periodItems.filter((it) => it.priceDropped);
+
+    let sum = 0;
+    let minPrice = null;
+    let maxPrice = null;
+
+    for (const it of pricedItems) {
+      sum += it.price;
+      if (minPrice === null || it.price < minPrice) minPrice = it.price;
+      if (maxPrice === null || it.price > maxPrice) maxPrice = it.price;
+    }
+
+    const avgPrice = pricedItems.length > 0 ? sum / pricedItems.length : null;
+
+    return {
+      pricedItems,
+      priceDropItems,
+      avgPrice,
+      minPrice,
+      maxPrice,
+    };
+  }, [periodItems]);
+
+  const isMarketplace = moduloAtivo === "monitoramentoWebMarketplace";
 
   // Âncora das últimas 24h: tempo atual se o intervalo inclui hoje, ou final do período selecionado
   const anchor24hMs = useMemo(() => {
@@ -750,6 +826,138 @@ export default function WebmonitoramentoDashboardsPage() {
             ) : (
               <>
                 {/* KPIs Resumo Interativos */}
+                {isMarketplace ? (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Card
+                      onClick={() =>
+                        periodItems.length > 0 &&
+                        setDrilldown({
+                          title: "Todos os anúncios no período",
+                          subtitle: `${appliedDe} até ${appliedAte}`,
+                          items: periodItems,
+                        })
+                      }
+                      className={cn(
+                        "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs transition-all",
+                        periodItems.length > 0 &&
+                          "cursor-pointer hover:border-zinc-400 dark:hover:border-zinc-600"
+                      )}
+                    >
+                      <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Anúncios no período
+                          </p>
+                          <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50 mt-0.5">
+                            {kpis.total}
+                          </p>
+                        </div>
+                        <div className="h-10 w-10 rounded-xl bg-violet-500/10 flex items-center justify-center">
+                          <ShoppingBag className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card
+                      onClick={() =>
+                        marketplaceKpis.pricedItems.length > 0 &&
+                        setDrilldown({
+                          title: "Anúncios com preço informado",
+                          subtitle: `Média: ${brlFormatter.format(marketplaceKpis.avgPrice)}`,
+                          items: marketplaceKpis.pricedItems,
+                        })
+                      }
+                      className={cn(
+                        "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs transition-all",
+                        marketplaceKpis.pricedItems.length > 0 &&
+                          "cursor-pointer hover:border-blue-500/50"
+                      )}
+                    >
+                      <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Preço médio
+                          </p>
+                          <p className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50 mt-0.5 truncate">
+                            {marketplaceKpis.avgPrice !== null
+                              ? brlFormatter.format(marketplaceKpis.avgPrice)
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
+                          <DollarSign className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card
+                      onClick={() =>
+                        marketplaceKpis.pricedItems.length > 0 &&
+                        setDrilldown({
+                          title: "Anúncios a partir do menor preço",
+                          subtitle:
+                            marketplaceKpis.maxPrice !== null
+                              ? `Faixa encontrada: ${brlFormatter.format(marketplaceKpis.minPrice)} até ${brlFormatter.format(marketplaceKpis.maxPrice)}`
+                              : undefined,
+                          items: [...marketplaceKpis.pricedItems].sort(
+                            (a, b) => (a.price || 0) - (b.price || 0)
+                          ),
+                        })
+                      }
+                      className={cn(
+                        "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs transition-all",
+                        marketplaceKpis.pricedItems.length > 0 &&
+                          "cursor-pointer hover:border-amber-500/50"
+                      )}
+                    >
+                      <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Menor preço encontrado
+                          </p>
+                          <p className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 mt-0.5 truncate">
+                            {marketplaceKpis.minPrice !== null
+                              ? brlFormatter.format(marketplaceKpis.minPrice)
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="h-10 w-10 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
+                          <Tag className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card
+                      onClick={() =>
+                        marketplaceKpis.priceDropItems.length > 0 &&
+                        setDrilldown({
+                          title: "Anúncios com queda de preço",
+                          subtitle: `${marketplaceKpis.priceDropItems.length} anúncio(s) reduziram de valor`,
+                          items: marketplaceKpis.priceDropItems,
+                        })
+                      }
+                      className={cn(
+                        "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs transition-all",
+                        marketplaceKpis.priceDropItems.length > 0 &&
+                          "cursor-pointer hover:border-emerald-500/50"
+                      )}
+                    >
+                      <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            Quedas de preço
+                          </p>
+                          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            {marketplaceKpis.priceDropItems.length}
+                          </p>
+                        </div>
+                        <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
+                          <TrendingDown className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <Card
                     onClick={() =>
@@ -880,6 +1088,7 @@ export default function WebmonitoramentoDashboardsPage() {
                     </CardContent>
                   </Card>
                 </div>
+                )}
 
                 {/* Linha 1: Análise de Sentimento + Principais Fontes (Top 5) */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">

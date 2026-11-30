@@ -30,6 +30,7 @@ export function SentimentoKeywordsCard({
   onDrilldown,
 }) {
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const targetTerms = useMemo(() => {
     if (isRedesSociais) {
@@ -38,6 +39,14 @@ export function SentimentoKeywordsCard({
         ...(moduloConfig?.keywords || []),
       ];
       if (configured.length > 0) return configured.slice(0, 6);
+      return extractTopKeywordsFromItems(items, [], 5);
+    }
+
+    if (isMarketplace) {
+      const configuredBuscas = Array.isArray(moduloConfig?.buscas)
+        ? moduloConfig.buscas
+        : [];
+      if (configuredBuscas.length > 0) return configuredBuscas.slice(0, 6);
       return extractTopKeywordsFromItems(items, [], 5);
     }
 
@@ -51,7 +60,7 @@ export function SentimentoKeywordsCard({
       moduloConfig?.keywords || [],
       3
     );
-  }, [isRedesSociais, moduloConfig, items]);
+  }, [isRedesSociais, isMarketplace, moduloConfig, items]);
 
   const chartData = useMemo(() => {
     return targetTerms.map((term) => {
@@ -115,17 +124,24 @@ export function SentimentoKeywordsCard({
             <div className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
               <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Análise de Sentimento
+                {isMarketplace
+                  ? "Polaridade e Volume por Busca"
+                  : "Análise de Sentimento"}
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              {isRedesSociais
+              {isMarketplace
+                ? "Comparativo dos anúncios encontrados por produto/termo configurado."
+                : isRedesSociais
                 ? "Comparativo de polaridade por hashtags e keywords monitoradas."
                 : "Comparativo de polaridade das Top Keywords registradas para o cliente."}
             </CardDescription>
           </div>
 
-          <ChartTotalBadge total={totalExibido} suffix="menções" />
+          <ChartTotalBadge
+            total={totalExibido}
+            suffix={isMarketplace ? "anúncios" : "menções"}
+          />
         </div>
       </CardHeader>
       <CardContent className="p-4 md:p-5 pt-2">
@@ -133,7 +149,9 @@ export function SentimentoKeywordsCard({
           data={chartData}
           onSelectBar={handleSelectBar}
           emptyMessage={
-            isRedesSociais
+            isMarketplace
+              ? "Nenhum anúncio retornado para as buscas configuradas no período."
+              : isRedesSociais
               ? "Nenhuma menção encontrada para as hashtags ou keywords deste módulo."
               : "Nenhuma notícia encontrada para as Top Keywords no período selecionado."
           }

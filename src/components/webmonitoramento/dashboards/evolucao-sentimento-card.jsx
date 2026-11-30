@@ -44,6 +44,7 @@ export function EvolucaoSentimentoCard({
 }) {
   const [mode, setMode] = useState("line");
   const [selectedClassificacao, setSelectedClassificacao] = useState("");
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const classificacaoOptions = useMemo(() => {
     const map = new Map();
@@ -146,14 +147,16 @@ export function EvolucaoSentimentoCard({
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              Acompanhamento diário de notícias positivas, neutras e negativas por classificação.
+              {isMarketplace
+                ? "Acompanhamento diário de anúncios positivos, neutros e negativos por produto buscado."
+                : "Acompanhamento diário de notícias positivas, neutras e negativas por classificação."}
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <ChartTotalBadge
               total={classifFilteredItems.length}
-              suffix="publicações"
+              suffix={isMarketplace ? "anúncios" : "publicações"}
             />
 
             <div className="w-56">
@@ -161,10 +164,18 @@ export function EvolucaoSentimentoCard({
                 value={activeClassificacao}
                 onValueChange={setSelectedClassificacao}
                 options={classificacaoOptions}
-                placeholder="Todas as classificações"
-                searchPlaceholder="Filtrar classificação..."
-                emptyMessage="Nenhuma classificação."
-                clearOptionLabel="Todas as classificações"
+                placeholder={
+                  isMarketplace ? "Todas as buscas" : "Todas as classificações"
+                }
+                searchPlaceholder={
+                  isMarketplace ? "Filtrar busca..." : "Filtrar classificação..."
+                }
+                emptyMessage={
+                  isMarketplace ? "Nenhuma busca." : "Nenhuma classificação."
+                }
+                clearOptionLabel={
+                  isMarketplace ? "Todas as buscas" : "Todas as classificações"
+                }
                 allowClear
                 icon={Layers}
                 className="h-8 text-xs"

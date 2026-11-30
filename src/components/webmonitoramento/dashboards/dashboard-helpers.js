@@ -121,6 +121,22 @@ export function doesItemMatchTerm(item, rawTerm) {
     return true;
   }
 
+  if (
+    Array.isArray(item.pesquisas) &&
+    item.pesquisas.some((p) =>
+      String(p || "").toLocaleLowerCase("pt-BR").includes(cleanTerm)
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    typeof item.titulo === "string" &&
+    item.titulo.toLocaleLowerCase("pt-BR").includes(cleanTerm)
+  ) {
+    return true;
+  }
+
   return false;
 }
 
@@ -142,6 +158,8 @@ export function extractTopKeywordsFromItems(items, configuredKeywords = [], limi
       const pool = [
         ...(item.palavrasChave || []),
         ...(item.hashtags || []),
+        ...(item.pesquisas || []),
+        ...(item.pesquisa ? [item.pesquisa] : []),
       ];
       for (const kw of pool) {
         const key = String(kw || "").trim();

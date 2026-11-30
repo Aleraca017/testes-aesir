@@ -17,6 +17,7 @@ export function PrincipaisFontesCard({
   onDrilldown,
 }) {
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const top5Fontes = useMemo(() => {
     const counts = new Map();
@@ -61,17 +62,24 @@ export function PrincipaisFontesCard({
             <div className="flex items-center gap-2">
               <PieChart className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
               <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Principais Fontes (Top 5)
+                {isMarketplace
+                  ? "Anúncios por Plataforma"
+                  : "Principais Fontes (Top 5)"}
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              {isRedesSociais
+              {isMarketplace
+                ? "Distribuição dos anúncios coletados por plataforma de marketplace."
+                : isRedesSociais
                 ? "Plataformas e origens com maior volume de menções no período."
                 : "Portais e veículos de imprensa mais retornados no período."}
             </CardDescription>
           </div>
 
-          <ChartTotalBadge total={totalTop5} suffix="publicações" />
+          <ChartTotalBadge
+            total={totalTop5}
+            suffix={isMarketplace ? "anúncios" : "publicações"}
+          />
         </div>
       </CardHeader>
       <CardContent className="p-4 md:p-5 pt-2">

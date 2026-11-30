@@ -34,6 +34,7 @@ import {
   Download,
   ChevronDown,
   Package,
+  ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,6 +82,13 @@ const WEBMONITORAMENTO_SUBMODULOS = [
     nomeCompleto: "Web Monitoramento - Redes Sociais",
     descricao: "Varredura contínua e inteligência em plataformas sociais.",
     icone: Radar,
+  },
+  {
+    chave: "monitoramentoWebMarketplace",
+    nome: "Marketplaces",
+    nomeCompleto: "Web Monitoramento - Marketplaces",
+    descricao: "Monitoramento de anúncios e produtos em marketplaces.",
+    icone: ShoppingBag,
   },
 ];
 
@@ -148,9 +156,10 @@ export default function GerenciaClientesPage() {
     monitoramentoWebRedesSociais: { ativo: false },
     monitoramentoWebSentimento: { ativo: false },
     monitoramentoWebCargas: { ativo: false },
+    monitoramentoWebMarketplace: { ativo: false },
     protection: { ativo: false },
     tickets: { ativo: false },
-    sindicancias: { ativo: false},
+    sindicancias: { ativo: false },
   });
   const [tiposPermitidos, setTiposPermitidos] = useState({});
   const [sci2CliId, setSci2CliId] = useState(null);
@@ -376,6 +385,7 @@ export default function GerenciaClientesPage() {
       monitoramentoWebRedesSociais: { ativo: false },
       monitoramentoWebSentimento: { ativo: false },
       monitoramentoWebCargas: { ativo: false },
+      monitoramentoWebMarketplace: { ativo: false },
       protection: { ativo: false },
       tickets: { ativo: false },
       sindicancias: { ativo: false },
@@ -410,6 +420,7 @@ export default function GerenciaClientesPage() {
       monitoramentoWebRedesSociais: { ativo: false },
       monitoramentoWebSentimento: { ativo: false },
       monitoramentoWebCargas: { ativo: false },
+      monitoramentoWebMarketplace: { ativo: false },
       protection: { ativo: false },
       tickets: { ativo: false },
       sindicancias: { ativo: false },
@@ -453,16 +464,16 @@ export default function GerenciaClientesPage() {
     }
     setVisibilidadeTimes(initialVisibilidade);
     setNovoTimeInput("");
-    setModulosContratados(
-      cliente.modulosContratados || {
-        monitoramentoWebRedesSociais: { ativo: false },
-        monitoramentoWebSentimento: { ativo: false },
-        monitoramentoWebCargas: { ativo: false },
-        protection: { ativo: false },
-        tickets: { ativo: false },
-        sindicancias: { ativo: false },
-      }
-    );
+    setModulosContratados({
+      monitoramentoWebRedesSociais: { ativo: false },
+      monitoramentoWebSentimento: { ativo: false },
+      monitoramentoWebCargas: { ativo: false },
+      monitoramentoWebMarketplace: { ativo: false },
+      protection: { ativo: false },
+      tickets: { ativo: false },
+      sindicancias: { ativo: false },
+      ...(cliente.modulosContratados || {}),
+    });
     setTiposPermitidos(cliente.tiposPermitidos || {});
     setSci2CliId(
       Number.isInteger(cliente.sci2_cliId) ? cliente.sci2_cliId : null

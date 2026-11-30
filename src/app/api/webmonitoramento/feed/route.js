@@ -299,19 +299,55 @@ export async function GET(request) {
     const rawModuloConfig =
       targetClienteData?.webmonitoramento?.config?.[modInfo.configKey] || {};
 
-    const cidadesInteresse = Array.isArray(rawModuloConfig.cidadesInteresse)
-      ? rawModuloConfig.cidadesInteresse
-      : [];
+    let cidadesInteresse = [];
+    let classificacoesConfiguradas = [];
 
-    const classificacoesConfiguradas = Array.from(
-      new Set(
-        (Array.isArray(rawModuloConfig.query) ? rawModuloConfig.query : [])
-          .map((q) =>
-            typeof q?.classificacao === "string" ? q.classificacao.trim() : ""
-          )
-          .filter(Boolean)
-      )
-    );
+    if (modInfo.configKey === "marketplace") {
+      const cidadesMap = new Map();
+      const buscasMap = new Map();
+
+      for (const plat of ["facebook", "olx", "mercadolivre"]) {
+        const list = Array.isArray(rawModuloConfig?.[plat])
+          ? rawModuloConfig[plat]
+          : [];
+        for (const entry of list) {
+          if (!entry || typeof entry !== "object" || entry.enabled === false) {
+            continue;
+          }
+          const q = typeof entry.query === "string" ? entry.query.trim() : "";
+          if (q && !buscasMap.has(q.toLocaleLowerCase("pt-BR"))) {
+            buscasMap.set(q.toLocaleLowerCase("pt-BR"), q);
+          }
+          const cid =
+            typeof entry.cidade === "string" ? entry.cidade.trim() : "";
+          const uf =
+            typeof entry.uf === "string" ? entry.uf.trim().toUpperCase() : "";
+          if (cid && uf) {
+            const formatted = `${cid} - ${uf}`;
+            if (!cidadesMap.has(formatted.toLocaleLowerCase("pt-BR"))) {
+              cidadesMap.set(formatted.toLocaleLowerCase("pt-BR"), formatted);
+            }
+          }
+        }
+      }
+
+      cidadesInteresse = Array.from(cidadesMap.values());
+      classificacoesConfiguradas = Array.from(buscasMap.values());
+    } else {
+      cidadesInteresse = Array.isArray(rawModuloConfig.cidadesInteresse)
+        ? rawModuloConfig.cidadesInteresse
+        : [];
+
+      classificacoesConfiguradas = Array.from(
+        new Set(
+          (Array.isArray(rawModuloConfig.query) ? rawModuloConfig.query : [])
+            .map((q) =>
+              typeof q?.classificacao === "string" ? q.classificacao.trim() : ""
+            )
+            .filter(Boolean)
+        )
+      );
+    }
 
     const docs = await queryFeedDocuments({
       db: webmonDb,

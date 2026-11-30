@@ -7,6 +7,7 @@ const MODULOS_DISPONIVEIS = [
   "monitoramentoWebRedesSociais",
   "monitoramentoWebSentimento",
   "monitoramentoWebCargas",
+  "monitoramentoWebMarketplace",
   "protection",
   "tickets",
   "sindicancias",
