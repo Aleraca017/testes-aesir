@@ -11,6 +11,9 @@ import {
   sanitizeRelatorioSchema,
 } from "@/lib/relatorio-campo-config";
 
+// Alterar/restaurar a configuração exige a permissão da tela de configurações (admin inclusive via canAccessRoute)
+const ROTA_CONFIGURACAO = "inteligencia-telecom-manutencao-configuracoes";
+
 // GET /api/inteligencia/telecom/manutencao/relatorios/configuracao
 export async function GET(request) {
   try {
@@ -40,7 +43,7 @@ export async function PUT(request) {
       );
     }
 
-    const auth = await authorize({ request });
+    const auth = await authorize({ rota: ROTA_CONFIGURACAO, request });
     if (!auth.ok) return auth.response;
 
     if (!centraisDb) {
@@ -108,7 +111,7 @@ export async function DELETE(request) {
       );
     }
 
-    const auth = await authorize({ request });
+    const auth = await authorize({ rota: ROTA_CONFIGURACAO, request });
     if (!auth.ok) return auth.response;
 
     if (!centraisDb) {

@@ -38,7 +38,9 @@ import {
   HatGlasses,
   FilePlus,
   FileSearchCorner,
-  BoxesLinked
+  BoxesLinked,
+  Gauge,
+  Newspaper
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -334,6 +336,42 @@ export const SIDEBAR_MENU = [
         icon: ClipboardCheck,
       },
     ],
+  },
+  {
+    id: "webmonitoramento",
+    label: "Webmonitoramento",
+    href: "/webmonitoramento",
+    icon: Radio,
+    color: "white",
+    color: "white",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "webmonitoramento-configuracao",
+        label: "Configurar",
+        href: "/webmonitoramento/configuracao",
+        icon: Settings2
+      },
+      {
+        id: "webmonitoramento-dashboards",
+        label: "Dashboards",
+        href: "/webmonitoramento/dashboards",
+        icon: Gauge
+      },
+      {
+        id: "webmonitoramento-feed",
+        label: "Feed",
+        href: "/webmonitoramento/feed",
+        icon: Newspaper
+      }
+
+      
+    ]
   },
   {
     id: "desenvolvedor",

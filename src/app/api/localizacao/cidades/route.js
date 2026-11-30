@@ -24,7 +24,6 @@ function normalizeCidadeItem(item) {
   return {
     value: nome,
     label: nome,
-    codigoIbge,
   };
 }
 

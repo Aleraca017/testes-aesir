@@ -6,7 +6,7 @@ import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 const MODULOS_DISPONIVEIS = [
   "monitoramentoWebRedesSociais",
   "monitoramentoWebSentimento",
-  "webMonitoramento",
+  "monitoramentoWebCargas",
   "protection",
   "tickets",
   "sindicancias",

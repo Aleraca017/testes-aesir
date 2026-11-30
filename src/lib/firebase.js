@@ -47,6 +47,18 @@ const adminAuth = app ? getAuth(app) : null;
 const adminDb = app ? getFirestore(app, databaseId) : null;
 // Conecta ao banco Firestore com id 'centrais'
 const centraisDb = app ? getFirestore(app, "centrais") : null;
+// Conecta ao banco Firestore com id 'webmonitoramento'
+const webmonitoramentoDb = app ? getFirestore(app, "webmonitoramento") : null;
 const adminStorage = app ? getStorage(app) : null;
 
-export { app, adminAuth, adminDb, centraisDb, adminStorage, Timestamp, FieldValue, GeoPoint };
+export {
+  app,
+  adminAuth,
+  adminDb,
+  centraisDb,
+  webmonitoramentoDb,
+  adminStorage,
+  Timestamp,
+  FieldValue,
+  GeoPoint,
+};

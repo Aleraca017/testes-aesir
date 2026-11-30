@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
   Building,
@@ -32,6 +32,8 @@ import {
   Link2,
   Unlink,
   Download,
+  ChevronDown,
+  Package,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,28 +56,35 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
-const MODULOS_DEFINICAO = [
+const WEBMONITORAMENTO_SUBMODULOS = [
   {
-    chave: "monitoramentoWebRedesSociais",
-    nome: "Monitoramento Web - Redes Sociais",
-    descricao: "Varredura contínua e inteligência em plataformas sociais.",
-    icone: Radar,
+    chave: "monitoramentoWebCargas",
+    nome: "Cargas",
+    nomeCompleto: "Web Monitoramento - Cargas",
+    descricao: "Rastreio e monitoramento de cargas e ocorrências.",
+    icone: Package,
   },
   {
     chave: "monitoramentoWebSentimento",
-    nome: "Monitoramento Web - Sentimento",
+    nome: "Sentimento",
+    nomeCompleto: "Web Monitoramento - Sentimento",
     descricao: "Classificação analítica de menções e polaridade.",
     icone: Smile,
   },
   {
-    chave: "webMonitoramento",
-    nome: "Web Monitoramento",
-    descricao: "Rastreio e alertas de fontes web abertas e indexadas.",
-    icone: Globe,
+    chave: "monitoramentoWebRedesSociais",
+    nome: "Redes Sociais",
+    nomeCompleto: "Web Monitoramento - Redes Sociais",
+    descricao: "Varredura contínua e inteligência em plataformas sociais.",
+    icone: Radar,
   },
+];
+
+const MODULOS_DEFINICAO = [
   {
     chave: "protection",
     nome: "Protection",
@@ -138,7 +147,7 @@ export default function GerenciaClientesPage() {
   const [modulosContratados, setModulosContratados] = useState({
     monitoramentoWebRedesSociais: { ativo: false },
     monitoramentoWebSentimento: { ativo: false },
-    webMonitoramento: { ativo: false },
+    monitoramentoWebCargas: { ativo: false },
     protection: { ativo: false },
     tickets: { ativo: false },
     sindicancias: { ativo: false},
@@ -152,6 +161,34 @@ export default function GerenciaClientesPage() {
   const [sci2Search, setSci2Search] = useState("");
   const [sci2ImportMode, setSci2ImportMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [webDropdownOpen, setWebDropdownOpen] = useState(false);
+  const webDropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!webDropdownOpen) return;
+
+    function handleClickOutside(event) {
+      if (
+        webDropdownRef.current &&
+        !webDropdownRef.current.contains(event.target)
+      ) {
+        setWebDropdownOpen(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setWebDropdownOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [webDropdownOpen]);
 
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
@@ -338,7 +375,7 @@ export default function GerenciaClientesPage() {
     setModulosContratados({
       monitoramentoWebRedesSociais: { ativo: false },
       monitoramentoWebSentimento: { ativo: false },
-      webMonitoramento: { ativo: false },
+      monitoramentoWebCargas: { ativo: false },
       protection: { ativo: false },
       tickets: { ativo: false },
       sindicancias: { ativo: false },
@@ -347,6 +384,7 @@ export default function GerenciaClientesPage() {
     setSci2CliId(null);
     setSci2CliNome("");
     setSci2Search("");
+    setWebDropdownOpen(false);
     setSheetOpen(true);
   };
 
@@ -371,7 +409,7 @@ export default function GerenciaClientesPage() {
     setModulosContratados({
       monitoramentoWebRedesSociais: { ativo: false },
       monitoramentoWebSentimento: { ativo: false },
-      webMonitoramento: { ativo: false },
+      monitoramentoWebCargas: { ativo: false },
       protection: { ativo: false },
       tickets: { ativo: false },
       sindicancias: { ativo: false },
@@ -380,6 +418,7 @@ export default function GerenciaClientesPage() {
     setSci2CliId(null);
     setSci2CliNome("");
     setSci2Search("");
+    setWebDropdownOpen(false);
     setSheetOpen(true);
     if (!sci2Loaded) {
       handleFetchSci2Clientes({ prefillSearch: "" });
@@ -418,7 +457,7 @@ export default function GerenciaClientesPage() {
       cliente.modulosContratados || {
         monitoramentoWebRedesSociais: { ativo: false },
         monitoramentoWebSentimento: { ativo: false },
-        webMonitoramento: { ativo: false },
+        monitoramentoWebCargas: { ativo: false },
         protection: { ativo: false },
         tickets: { ativo: false },
         sindicancias: { ativo: false },
@@ -430,6 +469,7 @@ export default function GerenciaClientesPage() {
     );
     setSci2CliNome(cliente.sci2_cliNome || "");
     setSci2Search(cliente.nome || "");
+    setWebDropdownOpen(false);
     setSheetOpen(true);
   };
 
@@ -999,6 +1039,9 @@ export default function GerenciaClientesPage() {
                   <TableBody>
                     {clientesFiltrados.map((c) => {
                       const isDeleting = deletingId === c.id;
+                      const webModulosAtivos = WEBMONITORAMENTO_SUBMODULOS.filter(
+                        (m) => c.modulosContratados?.[m.chave]?.ativo
+                      );
                       const modulosAtivos = MODULOS_DEFINICAO.filter(
                         (m) => c.modulosContratados?.[m.chave]?.ativo
                       );
@@ -1011,13 +1054,22 @@ export default function GerenciaClientesPage() {
                           {/* Nome e Cor */}
                           <TableCell className="font-semibold text-zinc-900 dark:text-zinc-100 align-top">
                             <div className="space-y-1">
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
                                 <span
                                   className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white dark:ring-zinc-900 shadow-xs"
                                   style={{ backgroundColor: c.corSistema || "#3b82f6" }}
                                   title={`Cor do Sistema: ${c.corSistema}`}
                                 />
-                                <span className="truncate">{c.nome}</span>
+                                <Tooltip
+                                  content={c.nome}
+                                  onlyWhenTruncated
+                                  hideFromScreenReader
+                                  className="flex-1 min-w-0"
+                                >
+                                  <span className="block truncate">
+                                    {c.nome}
+                                  </span>
+                                </Tooltip>
                               </div>
                               {Number.isInteger(c.sci2_cliId) && (
                                 <div className="pl-6">
@@ -1065,19 +1117,36 @@ export default function GerenciaClientesPage() {
 
                           {/* Módulos Contratados */}
                           <TableCell className="text-xs align-top">
-                            {modulosAtivos.length === 0 ? (
+                            {webModulosAtivos.length === 0 &&
+                            modulosAtivos.length === 0 ? (
                               <span className="italic text-zinc-400 text-[11px]">
                                 Nenhum módulo
                               </span>
                             ) : (
                               <div className="flex flex-wrap gap-1">
+                                {webModulosAtivos.length > 0 && (
+                                  <span
+                                    title={`Web Monitoramento: ${webModulosAtivos
+                                      .map((m) => m.nome)
+                                      .join(", ")}`}
+                                    className="inline-flex flex-wrap items-center gap-1 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+                                  >
+                                    <Globe className="h-3 w-3 shrink-0" />
+                                    <span>Web Monitoramento:</span>
+                                    <span className="font-semibold">
+                                      {webModulosAtivos
+                                        .map((m) => m.nome)
+                                        .join(", ")}
+                                    </span>
+                                  </span>
+                                )}
                                 {modulosAtivos.map((mod) => (
                                   <span
                                     key={mod.chave}
                                     className="inline-flex items-center gap-1 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
                                   >
                                     <Check className="h-3 w-3" />
-                                    {mod.nome.split(" - ")[1] || mod.nome}
+                                    {mod.nome}
                                   </span>
                                 ))}
                               </div>
@@ -1325,9 +1394,15 @@ export default function GerenciaClientesPage() {
                 {Number.isInteger(sci2CliId) && (
                   <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
                     <div className="min-w-0">
-                      <p className="font-semibold text-emerald-900 dark:text-emerald-200 truncate">
-                        {sci2CliNome || "Cliente SCI2"}
-                      </p>
+                      <Tooltip
+                        content={sci2CliNome || "Cliente SCI2"}
+                        onlyWhenTruncated
+                        hideFromScreenReader
+                      >
+                        <p className="font-semibold text-emerald-900 dark:text-emerald-200 truncate">
+                          {sci2CliNome || "Cliente SCI2"}
+                        </p>
+                      </Tooltip>
                       <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                         sci2_cliId: <strong>{sci2CliId}</strong>
                       </p>
@@ -1401,18 +1476,31 @@ export default function GerenciaClientesPage() {
                               )}
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium truncate">
-                                    {item.label}
-                                  </span>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Tooltip
+                                    content={item.label}
+                                    onlyWhenTruncated
+                                    hideFromScreenReader
+                                    className="min-w-0"
+                                  >
+                                    <span className="block font-medium truncate">
+                                      {item.label}
+                                    </span>
+                                  </Tooltip>
                                   <span className="shrink-0 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                                     #{item.value}
                                   </span>
                                 </div>
                                 {outroClienteNome && (
-                                  <p className="text-[10px] text-amber-600 dark:text-amber-400 truncate">
-                                    Já vinculado a: {outroClienteNome}
-                                  </p>
+                                  <Tooltip
+                                    content={`Já vinculado a: ${outroClienteNome}`}
+                                    onlyWhenTruncated
+                                    hideFromScreenReader
+                                  >
+                                    <p className="text-[10px] text-amber-600 dark:text-amber-400 truncate">
+                                      Já vinculado a: {outroClienteNome}
+                                    </p>
+                                  </Tooltip>
                                 )}
                               </div>
                               {isSelected ? (
@@ -1629,6 +1717,169 @@ export default function GerenciaClientesPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  {/* Dropdown Agrupado de Web Monitoramento */}
+                  {(() => {
+                    const webAtivos = WEBMONITORAMENTO_SUBMODULOS.filter(
+                      (sub) => Boolean(modulosContratados[sub.chave]?.ativo)
+                    );
+                    const hasAnyWebAtivo = webAtivos.length > 0;
+
+                    return (
+                      <div ref={webDropdownRef} className="relative">
+                        <button
+                          type="button"
+                          disabled={!podeGerenciarClientes}
+                          aria-expanded={webDropdownOpen}
+                          aria-controls="web-monitoramento-dropdown"
+                          onClick={() => setWebDropdownOpen((prev) => !prev)}
+                          title={
+                            !podeGerenciarClientes
+                              ? "Sem permissão (gerenciar_clientes = true)"
+                              : undefined
+                          }
+                          className={cn(
+                            "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60",
+                            !podeGerenciarClientes
+                              ? "opacity-60 cursor-not-allowed pointer-events-auto"
+                              : "cursor-pointer",
+                            hasAnyWebAtivo
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-100 shadow-2xs"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-900"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
+                              hasAnyWebAtivo
+                                ? "border-emerald-500/30 bg-emerald-500 text-white"
+                                : "border-zinc-300 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+                            )}
+                          >
+                            <Globe className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <Tooltip
+                              content="Web Monitoramento"
+                              onlyWhenTruncated
+                              hideFromScreenReader
+                            >
+                              <p className="font-semibold text-xs leading-snug truncate">
+                                Web Monitoramento
+                              </p>
+                            </Tooltip>
+                            <Tooltip
+                              content={
+                                hasAnyWebAtivo
+                                  ? webAtivos.map((m) => m.nome).join(", ")
+                                  : "Selecione os tipos de monitoramento"
+                              }
+                              onlyWhenTruncated
+                              hideFromScreenReader
+                            >
+                              <p className="text-[11px] opacity-80 line-clamp-1 mt-0.5">
+                                {hasAnyWebAtivo
+                                  ? webAtivos.map((m) => m.nome).join(", ")
+                                  : "Selecione os tipos de monitoramento"}
+                              </p>
+                            </Tooltip>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                            {hasAnyWebAtivo && (
+                              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white">
+                                {webAtivos.length}
+                              </span>
+                            )}
+                            <ChevronDown
+                              className={cn(
+                                "h-4 w-4 opacity-70 transition-transform duration-200",
+                                webDropdownOpen && "rotate-180"
+                              )}
+                            />
+                          </div>
+                        </button>
+
+                        <AnimatePresence>
+                          {webDropdownOpen && (
+                            <motion.div
+                              id="web-monitoramento-dropdown"
+                              initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                              transition={{ duration: 0.14 }}
+                              className="absolute left-0 top-full z-40 mt-1.5 w-full sm:w-[340px] rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+                            >
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                                Tipos de Web Monitoramento
+                              </div>
+                              <div className="space-y-1">
+                                {WEBMONITORAMENTO_SUBMODULOS.map((sub) => {
+                                  const ativo = Boolean(
+                                    modulosContratados[sub.chave]?.ativo
+                                  );
+                                  const SubIcon = sub.icone;
+
+                                  return (
+                                    <button
+                                      key={sub.chave}
+                                      type="button"
+                                      role="checkbox"
+                                      aria-checked={ativo}
+                                      disabled={!podeGerenciarClientes}
+                                      onClick={() =>
+                                        handleToggleModulo(sub.chave)
+                                      }
+                                      className={cn(
+                                        "flex w-full items-start gap-2.5 rounded-lg border p-2 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60",
+                                        ativo
+                                          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-100"
+                                          : "border-transparent hover:bg-zinc-100 text-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                                      )}
+                                    >
+                                      <div
+                                        className={cn(
+                                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border",
+                                          ativo
+                                            ? "border-emerald-500/30 bg-emerald-500 text-white"
+                                            : "border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900"
+                                        )}
+                                      >
+                                        <SubIcon className="h-3.5 w-3.5" />
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-xs leading-snug">
+                                          {sub.nomeCompleto}
+                                        </p>
+                                        <Tooltip
+                                          content={sub.descricao}
+                                          onlyWhenTruncated
+                                          hideFromScreenReader
+                                        >
+                                          <p className="text-[11px] opacity-75 line-clamp-1">
+                                            {sub.descricao}
+                                          </p>
+                                        </Tooltip>
+                                      </div>
+                                      <div
+                                        className={cn(
+                                          "h-4 w-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5",
+                                          ativo
+                                            ? "border-emerald-500 bg-emerald-500 text-white"
+                                            : "border-zinc-300 dark:border-zinc-700"
+                                        )}
+                                      >
+                                        {ativo && <Check className="h-3 w-3" />}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })()}
+
                   {MODULOS_DEFINICAO.map((mod) => {
                     const ativo = Boolean(modulosContratados[mod.chave]?.ativo);
                     const Icon = mod.icone;
@@ -1665,12 +1916,24 @@ export default function GerenciaClientesPage() {
                           <Icon className="h-4 w-4" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-xs leading-snug truncate">
-                            {mod.nome}
-                          </p>
-                          <p className="text-[11px] opacity-80 line-clamp-1 mt-0.5">
-                            {mod.descricao}
-                          </p>
+                          <Tooltip
+                            content={mod.nome}
+                            onlyWhenTruncated
+                            hideFromScreenReader
+                          >
+                            <p className="font-semibold text-xs leading-snug truncate">
+                              {mod.nome}
+                            </p>
+                          </Tooltip>
+                          <Tooltip
+                            content={mod.descricao}
+                            onlyWhenTruncated
+                            hideFromScreenReader
+                          >
+                            <p className="text-[11px] opacity-80 line-clamp-1 mt-0.5">
+                              {mod.descricao}
+                            </p>
+                          </Tooltip>
                         </div>
                         <div
                           className={cn(
