@@ -62,6 +62,7 @@ export function DashboardsFilters({
   options,
 }) {
   const isRedesSociais = moduloTipo === "redesSociais";
+  const isMarketplace = moduloTipo === "marketplace";
   const hasPendingDateChange =
     Boolean(draftDe && draftAte) &&
     (draftDe !== appliedDe || draftAte !== appliedAte);
@@ -196,16 +197,26 @@ export function DashboardsFilters({
 
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Fonte
+              {isMarketplace ? "Plataforma" : "Fonte"}
             </Label>
             <SearchableSelect
               value={filters.fonte}
               onValueChange={(val) => onFilterChange("fonte", val)}
               options={options.fontes}
-              placeholder="Todas as fontes"
-              searchPlaceholder="Buscar fonte..."
-              emptyMessage="Nenhuma fonte no período."
-              clearOptionLabel="Todas as fontes"
+              placeholder={
+                isMarketplace ? "Todas as plataformas" : "Todas as fontes"
+              }
+              searchPlaceholder={
+                isMarketplace ? "Buscar plataforma..." : "Buscar fonte..."
+              }
+              emptyMessage={
+                isMarketplace
+                  ? "Nenhuma plataforma no período."
+                  : "Nenhuma fonte no período."
+              }
+              clearOptionLabel={
+                isMarketplace ? "Todas as plataformas" : "Todas as fontes"
+              }
               allowClear
               icon={Globe}
             />
@@ -230,37 +241,67 @@ export function DashboardsFilters({
 
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              {isRedesSociais ? "Marca / Perfil" : "Marca mencionada"}
+              {isMarketplace
+                ? "Cidade"
+                : isRedesSociais
+                ? "Marca / Perfil"
+                : "Marca mencionada"}
             </Label>
             <SearchableSelect
               value={filters.marca}
               onValueChange={(val) => onFilterChange("marca", val)}
               options={options.marcas}
               placeholder={
-                isRedesSociais ? "Todos os perfis/marcas" : "Todas as marcas"
+                isMarketplace
+                  ? "Todas as cidades"
+                  : isRedesSociais
+                  ? "Todos os perfis/marcas"
+                  : "Todas as marcas"
               }
-              searchPlaceholder="Buscar marca ou perfil..."
-              emptyMessage="Nenhuma menção encontrada."
+              searchPlaceholder={
+                isMarketplace
+                  ? "Buscar cidade..."
+                  : "Buscar marca ou perfil..."
+              }
+              emptyMessage={
+                isMarketplace
+                  ? "Nenhuma cidade encontrada."
+                  : "Nenhuma menção encontrada."
+              }
               clearOptionLabel={
-                isRedesSociais ? "Todos os perfis/marcas" : "Todas as marcas"
+                isMarketplace
+                  ? "Todas as cidades"
+                  : isRedesSociais
+                  ? "Todos os perfis/marcas"
+                  : "Todas as marcas"
               }
               allowClear
-              icon={Tag}
+              icon={isMarketplace ? MapPin : Tag}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              Assunto (Classificação)
+              {isMarketplace ? "Produto / Busca" : "Assunto (Classificação)"}
             </Label>
             <SearchableSelect
               value={filters.classificacao}
               onValueChange={(val) => onFilterChange("classificacao", val)}
               options={options.classificacoes}
-              placeholder="Todos os assuntos"
-              searchPlaceholder="Buscar assunto..."
-              emptyMessage="Nenhum assunto encontrado."
-              clearOptionLabel="Todos os assuntos"
+              placeholder={
+                isMarketplace ? "Todas as buscas" : "Todos os assuntos"
+              }
+              searchPlaceholder={
+                isMarketplace ? "Buscar produto..." : "Buscar assunto..."
+              }
+              emptyMessage={
+                isMarketplace
+                  ? "Nenhuma busca encontrada."
+                  : "Nenhum assunto encontrado."
+              }
+              clearOptionLabel={
+                isMarketplace ? "Todas as buscas" : "Todos os assuntos"
+              }
               allowClear
               icon={Layers}
             />

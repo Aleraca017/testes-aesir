@@ -26,6 +26,9 @@ import {
   ChevronDown,
   Inbox,
   Pencil,
+  ShoppingBag,
+  Store,
+  TrendingDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +73,13 @@ const MODULOS_METADATA = {
     icon: Globe,
     iconClass: "text-sky-600 dark:text-sky-400",
   },
+  monitoramentoWebMarketplace: {
+    id: "monitoramentoWebMarketplace",
+    nome: "Marketplaces",
+    nomeCompleto: "Monitoramento Web — Marketplaces",
+    icon: ShoppingBag,
+    iconClass: "text-violet-600 dark:text-violet-400",
+  },
 };
 
 const PERIOD_PRESETS = [
@@ -89,10 +99,16 @@ const SENTIMENTO_OPTIONS = [
 const EMPTY_FILTERS = {
   uf: "",
   apenasCidadesInteresse: false,
+  fonte: "",
   classificacao: "",
   sentimento: "",
   busca: "",
 };
+
+const brlFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
 const UF_NAME_MAP = new Map(BRASIL_UFS.map((u) => [u.sigla, u.nome]));
 
@@ -677,10 +693,16 @@ export default function WebmonitoramentoFeedPage() {
     });
   }, [modulosAtivos]);
 
-  // Opções dinâmicas de UF e Categoria (Classificação)
+  // Opções dinâmicas de UF, Fonte e Categoria (Classificação / Busca)
   const filterOptions = useMemo(() => {
     const ufsSet = new Set();
     const categoriasMap = new Map();
+    const fontesMap = new Map();
+
+    if (moduloAtivo === "monitoramentoWebMarketplace") {
+      fontesMap.set("facebook marketplace", "Facebook Marketplace");
+      fontesMap.set("olx", "OLX");
+    }
 
     for (const c of classificacoesConfiguradas) {
       if (c) categoriasMap.set(c.toLocaleLowerCase("pt-BR"), c);
@@ -688,6 +710,9 @@ export default function WebmonitoramentoFeedPage() {
 
     for (const it of items) {
       if (it.uf) ufsSet.add(it.uf);
+      if (it.fonte) {
+        fontesMap.set(it.fonte.toLocaleLowerCase("pt-BR"), it.fonte);
+      }
       if (it.classificacao) {
         categoriasMap.set(
           it.classificacao.toLocaleLowerCase("pt-BR"),
@@ -704,11 +729,14 @@ export default function WebmonitoramentoFeedPage() {
           label: sigla,
           description: UF_NAME_MAP.get(sigla),
         })),
+      fontes: Array.from(fontesMap.values())
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .map((f) => ({ value: f, label: f })),
       categorias: Array.from(categoriasMap.values())
         .sort((a, b) => a.localeCompare(b, "pt-BR"))
         .map((cat) => ({ value: cat, label: cat })),
     };
-  }, [items, classificacoesConfiguradas]);
+  }, [items, classificacoesConfiguradas, moduloAtivo]);
 
   const filteredItems = useMemo(() => {
     const searchTerm = filters.busca.trim().toLocaleLowerCase("pt-BR");
@@ -722,6 +750,14 @@ export default function WebmonitoramentoFeedPage() {
         if (!matchesAnyCidadeInteresse(item, cidadesInteresse)) {
           return false;
         }
+      }
+
+      if (
+        filters.fonte &&
+        (item.fonte || "").toLocaleLowerCase("pt-BR") !==
+          filters.fonte.toLocaleLowerCase("pt-BR")
+      ) {
+        return false;
       }
 
       if (
@@ -742,6 +778,12 @@ export default function WebmonitoramentoFeedPage() {
           (item.resumo || "").toLocaleLowerCase("pt-BR").includes(searchTerm) ||
           (item.fonte || "").toLocaleLowerCase("pt-BR").includes(searchTerm) ||
           (item.cidadeUf || "").toLocaleLowerCase("pt-BR").includes(searchTerm) ||
+          (item.marketplaceLocation || "")
+            .toLocaleLowerCase("pt-BR")
+            .includes(searchTerm) ||
+          (item.pesquisa || "")
+            .toLocaleLowerCase("pt-BR")
+            .includes(searchTerm) ||
           (item.marcas || []).some((m) =>
             m.toLocaleLowerCase("pt-BR").includes(searchTerm)
           ) ||
@@ -763,6 +805,7 @@ export default function WebmonitoramentoFeedPage() {
   const hasActiveFilter = Boolean(
     filters.uf ||
       filters.apenasCidadesInteresse ||
+      filters.fonte ||
       filters.classificacao ||
       filters.sentimento ||
       filters.busca.trim()
@@ -773,6 +816,7 @@ export default function WebmonitoramentoFeedPage() {
     (draftDe !== appliedDe || draftAte !== appliedAte);
 
   const isRedesSociais = moduloAtivo === "monitoramentoWebRedesSociais";
+  const isMarketplace = moduloAtivo === "monitoramentoWebMarketplace";
   const canUseCidadesSwitch = !isRedesSociais && cidadesInteresse.length > 0;
 
   if (loadingInitial) {
@@ -1155,7 +1199,7 @@ export default function WebmonitoramentoFeedPage() {
                   </div>
                 </div>
 
-                {/* Filtros: Estado, Switch Cidades de Interesse, Categoria, Sentimento e Busca */}
+                {/* Filtros: Estado, Switch Cidades de Interesse, Plataforma (Marketplace), Categoria/Busca, Sentimento e Busca livre */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                   {/* Estado (UF) */}
                   <div className="lg:col-span-2 space-y-1.5">
@@ -1176,7 +1220,12 @@ export default function WebmonitoramentoFeedPage() {
                   </div>
 
                   {/* Switch: Cidades de Interesse */}
-                  <div className="lg:col-span-3 space-y-1.5">
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      isMarketplace ? "lg:col-span-2" : "lg:col-span-3"
+                    )}
+                  >
                     <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                       Cidades de interesse
                     </Label>
@@ -1195,7 +1244,7 @@ export default function WebmonitoramentoFeedPage() {
                         isRedesSociais
                           ? "Indisponível para o módulo de Redes Sociais"
                           : cidadesInteresse.length === 0
-                          ? "Nenhuma cidade de interesse cadastrada para este cliente"
+                          ? "Nenhuma cidade cadastrada para este cliente"
                           : `Filtrar pelas ${cidadesInteresse.length} cidades cadastradas`
                       }
                       className={cn(
@@ -1208,7 +1257,7 @@ export default function WebmonitoramentoFeedPage() {
                       <span className="truncate">
                         {isRedesSociais
                           ? "Não aplicável"
-                          : `Apenas cadastradas (${cidadesInteresse.length})`}
+                          : `Cadastradas (${cidadesInteresse.length})`}
                       </span>
 
                       <span
@@ -1237,10 +1286,36 @@ export default function WebmonitoramentoFeedPage() {
                     </button>
                   </div>
 
-                  {/* Categoria */}
-                  <div className="lg:col-span-3 space-y-1.5">
+                  {isMarketplace && (
+                    <div className="lg:col-span-2 space-y-1.5">
+                      <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        Plataforma
+                      </Label>
+                      <SearchableSelect
+                        value={filters.fonte}
+                        onValueChange={(val) =>
+                          handleFilterChange("fonte", val)
+                        }
+                        options={filterOptions.fontes}
+                        placeholder="Todas"
+                        searchPlaceholder="Buscar plataforma..."
+                        emptyMessage="Nenhuma plataforma."
+                        clearOptionLabel="Todas as plataformas"
+                        allowClear
+                        icon={Store}
+                      />
+                    </div>
+                  )}
+
+                  {/* Categoria / Produto Buscado */}
+                  <div
+                    className={cn(
+                      "space-y-1.5",
+                      isMarketplace ? "lg:col-span-2" : "lg:col-span-3"
+                    )}
+                  >
                     <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Categoria
+                      {isMarketplace ? "Produto / Busca" : "Categoria"}
                     </Label>
                     <SearchableSelect
                       value={filters.classificacao}
@@ -1248,10 +1323,24 @@ export default function WebmonitoramentoFeedPage() {
                         handleFilterChange("classificacao", val)
                       }
                       options={filterOptions.categorias}
-                      placeholder="Todas as categorias"
-                      searchPlaceholder="Buscar categoria..."
-                      emptyMessage="Nenhuma categoria encontrada."
-                      clearOptionLabel="Todas as categorias"
+                      placeholder={
+                        isMarketplace
+                          ? "Todas as buscas"
+                          : "Todas as categorias"
+                      }
+                      searchPlaceholder={
+                        isMarketplace ? "Buscar produto..." : "Buscar categoria..."
+                      }
+                      emptyMessage={
+                        isMarketplace
+                          ? "Nenhuma busca encontrada."
+                          : "Nenhuma categoria encontrada."
+                      }
+                      clearOptionLabel={
+                        isMarketplace
+                          ? "Todas as buscas"
+                          : "Todas as categorias"
+                      }
                       allowClear
                       icon={Layers}
                     />
@@ -1288,7 +1377,11 @@ export default function WebmonitoramentoFeedPage() {
                         onChange={(e) =>
                           handleFilterChange("busca", e.target.value)
                         }
-                        placeholder="Título ou fonte..."
+                        placeholder={
+                          isMarketplace
+                            ? "Anúncio ou local..."
+                            : "Título ou fonte..."
+                        }
                         className="h-10 pl-8 text-xs bg-white dark:bg-zinc-950/60 border-zinc-200 dark:border-zinc-800"
                       />
                     </div>
@@ -1362,6 +1455,7 @@ export default function WebmonitoramentoFeedPage() {
                     key={item.id}
                     item={item}
                     isNew={newItemIds.has(item.id)}
+                    isMarketplace={isMarketplace}
                     canEditSentimento={Boolean(usuario?.podeEditarSentimento)}
                     onEditSentimento={handleEditSentimento}
                     onOpenReader={handleOpenReader}
@@ -1457,6 +1551,20 @@ export default function WebmonitoramentoFeedPage() {
                       {readerItem.classificacao}
                     </span>
                   )}
+                  {typeof readerItem.price === "number" &&
+                    Number.isFinite(readerItem.price) && (
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/30">
+                        {brlFormatter.format(readerItem.price)}
+                      </span>
+                    )}
+                  {readerItem.priceDropped &&
+                    typeof readerItem.previousPrice === "number" &&
+                    Number.isFinite(readerItem.previousPrice) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <TrendingDown className="h-3 w-3" />
+                        era {brlFormatter.format(readerItem.previousPrice)}
+                      </span>
+                    )}
                   {readerItem.urlNoticia && (
                     <a
                       href={readerItem.urlNoticia}
@@ -1464,7 +1572,9 @@ export default function WebmonitoramentoFeedPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
                     >
-                      Abrir publicação original
+                      {isMarketplace
+                        ? "Abrir anúncio original"
+                        : "Abrir publicação original"}
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
@@ -1510,6 +1620,29 @@ export default function WebmonitoramentoFeedPage() {
               </SheetHeader>
 
               <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+                {readerItem.imageUrl && (
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900/60 overflow-hidden flex items-center justify-center max-h-72">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={readerItem.imageUrl}
+                      alt={readerItem.titulo}
+                      className="max-h-72 w-auto object-contain"
+                    />
+                  </div>
+                )}
+
+                {isMarketplace && readerItem.marketplaceLocation && (
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 p-3 text-xs text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-zinc-400 shrink-0" />
+                    <span>
+                      Localização informada no anúncio:{" "}
+                      <strong className="text-zinc-900 dark:text-zinc-100">
+                        {readerItem.marketplaceLocation}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+
                 {loadingFullText ? (
                   <div className="flex items-center justify-center py-16 gap-2.5 text-xs text-zinc-500">
                     <Loader2 className="h-5 w-5 animate-spin" />

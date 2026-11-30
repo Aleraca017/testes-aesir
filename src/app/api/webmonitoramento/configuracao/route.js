@@ -10,6 +10,7 @@ const MODULO_TO_CONFIG_KEY = {
   monitoramentoWebSentimento: "sentimento",
   monitoramentoWebCargas: "cargas",
   monitoramentoWebRedesSociais: "redesSociais",
+  monitoramentoWebMarketplace: "marketplace",
 };
 
 const WEBMONITORAMENTO_MODULOS = Object.keys(MODULO_TO_CONFIG_KEY);
@@ -153,6 +154,110 @@ function sanitizePerfis(value) {
   return result;
 }
 
+function slugifyLocation(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 100);
+}
+
+function slugifyIdPart(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+function sanitizeOptionalPrice(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed =
+    typeof value === "number"
+      ? value
+      : Number(String(value).trim().replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.round(parsed * 100) / 100;
+}
+
+function sanitizeMarketplacePlatformList(platformKey, rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const seenKeys = new Set();
+  const seenIds = new Set();
+  const result = [];
+
+  for (let idx = 0; idx < rawList.length; idx += 1) {
+    const item = rawList[idx];
+    if (!item || typeof item !== "object") continue;
+
+    const query =
+      typeof item.query === "string"
+        ? item.query.trim().replace(/\s+/g, " ").slice(0, 160)
+        : "";
+    const cidade =
+      typeof item.cidade === "string" ? item.cidade.trim().slice(0, 120) : "";
+    const uf =
+      typeof item.uf === "string"
+        ? item.uf.trim().toUpperCase().slice(0, 2)
+        : "";
+
+    if (!query || !cidade || uf.length !== 2) continue;
+
+    const location = slugifyLocation(cidade) || slugifyLocation(item.location);
+    const olxState = uf.toLowerCase();
+
+    let minPrice = sanitizeOptionalPrice(item.minPrice);
+    let maxPrice = sanitizeOptionalPrice(item.maxPrice);
+    if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+      [minPrice, maxPrice] = [maxPrice, minPrice];
+    }
+
+    const enabled = item.enabled !== false;
+
+    const dedupKey = [
+      query.toLocaleLowerCase("pt-BR"),
+      uf,
+      cidade.toLocaleLowerCase("pt-BR"),
+      minPrice ?? "",
+      maxPrice ?? "",
+    ].join("::");
+
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
+    let id =
+      typeof item.id === "string" && item.id.trim()
+        ? item.id.trim().slice(0, 120)
+        : `${platformKey}_${slugifyIdPart(query) || "busca"}_${location || "br"}-${olxState}_${idx + 1}`;
+
+    if (seenIds.has(id)) {
+      id = `${id}_${idx + 1}`;
+    }
+    seenIds.add(id);
+
+    result.push({
+      id,
+      query,
+      cidade,
+      uf,
+      location,
+      olxState,
+      minPrice,
+      maxPrice,
+      enabled,
+    });
+
+    if (result.length >= 300) break;
+  }
+
+  return result;
+}
+
 function sanitizeTipoConfig(configKey, rawEntry = {}) {
   const entry = rawEntry && typeof rawEntry === "object" ? rawEntry : {};
 
@@ -161,6 +266,17 @@ function sanitizeTipoConfig(configKey, rawEntry = {}) {
       hashtags: sanitizeHashtags(entry.hashtags),
       keywords: sanitizeKeywords(entry.keywords),
       perfis: sanitizePerfis(entry.perfis),
+    };
+  }
+
+  if (configKey === "marketplace") {
+    return {
+      facebook: sanitizeMarketplacePlatformList("facebook", entry.facebook),
+      olx: sanitizeMarketplacePlatformList("olx", entry.olx),
+      mercadolivre: sanitizeMarketplacePlatformList(
+        "mercadolivre",
+        entry.mercadolivre
+      ),
     };
   }
 

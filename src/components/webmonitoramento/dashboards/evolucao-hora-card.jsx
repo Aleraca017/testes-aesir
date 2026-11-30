@@ -34,6 +34,7 @@ export function EvolucaoHoraCard({
 }) {
   const [mode, setMode] = useState("line");
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const hourlyBase = useMemo(
     () => buildHourlyBuckets24h(anchorEndMs),
@@ -52,6 +53,8 @@ export function EvolucaoHoraCard({
   const targetKeywords = useMemo(() => {
     const configured = isRedesSociais
       ? [...(moduloConfig?.keywords || []), ...(moduloConfig?.hashtags || [])]
+      : isMarketplace
+      ? moduloConfig?.buscas || []
       : [
           ...(moduloConfig?.topKeywords || []),
           ...(moduloConfig?.keywords || []),
@@ -61,7 +64,7 @@ export function EvolucaoHoraCard({
     if (fromWindow.length > 0) return fromWindow;
 
     return configured.slice(0, 5);
-  }, [windowItems, isRedesSociais, moduloConfig]);
+  }, [windowItems, isRedesSociais, isMarketplace, moduloConfig]);
 
   const series = useMemo(
     () =>
@@ -130,7 +133,9 @@ export function EvolucaoHoraCard({
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              Volume horário de retorno das keywords no último dia analisado.
+              {isMarketplace
+                ? "Volume horário de retorno das buscas configuradas nas últimas 24h."
+                : "Volume horário de retorno das keywords no último dia analisado."}
             </CardDescription>
           </div>
 

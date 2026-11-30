@@ -20,6 +20,10 @@ export const MODULO_FEED_CONFIG = {
     configKey: "redesSociais",
     collection: "webmonitoramento_redesSociais",
   },
+  monitoramentoWebMarketplace: {
+    configKey: "marketplace",
+    collection: "webmonitoramento_marketplace",
+  },
 };
 
 export const WEBMONITORAMENTO_MODULOS = Object.keys(MODULO_FEED_CONFIG);
@@ -32,7 +36,10 @@ export const FEED_SELECT_FIELDS = [
   "recebidoEm",
   "criadoEm",
   "data",
+  "firstSeen",
+  "lastSeen",
   "titulo",
+  "title",
   "resumo",
   "sentimento",
   "sentimentoEditado",
@@ -45,6 +52,7 @@ export const FEED_SELECT_FIELDS = [
   "cidade",
   "bairro",
   "endereco",
+  "location",
   "classificacao",
   "assunto",
   "marcasEncontradas",
@@ -60,6 +68,12 @@ export const FEED_SELECT_FIELDS = [
   "username",
   "usuario",
   "pesquisa",
+  "pesquisas",
+  "price",
+  "previousPrice",
+  "priceDropped",
+  "currency",
+  "imageUrl",
 ];
 
 export function getWebmonFirestore() {
@@ -186,6 +200,20 @@ function extractDomainFromUrl(urlStr) {
   }
 }
 
+const MARKETPLACE_FONTE_LABELS = {
+  facebook: "Facebook Marketplace",
+  olx: "OLX",
+  mercadolivre: "Mercado Livre",
+};
+
+export function formatFonteLabel(raw) {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const mapped = MARKETPLACE_FONTE_LABELS[trimmed.toLowerCase()];
+  return mapped || trimmed;
+}
+
 export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
   const data = docSnap.data() || {};
 
@@ -194,24 +222,31 @@ export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
     parseTimestampMs(data.timestampPublicacao) ??
     parseTimestampMs(data.data) ??
     parseTimestampMs(data.criadoEm) ??
-    parseTimestampMs(data.recebidoEm);
+    parseTimestampMs(data.recebidoEm) ??
+    parseTimestampMs(data.firstSeen) ??
+    parseTimestampMs(data.lastSeen);
 
-  const receivedMs = parseTimestampMs(data.recebidoEm) ?? publishedMs;
+  const receivedMs =
+    parseTimestampMs(data.recebidoEm) ??
+    parseTimestampMs(data.lastSeen) ??
+    publishedMs;
 
   const urlNoticia =
     (typeof data.urlNoticia === "string" && data.urlNoticia.trim()) ||
     (typeof data.url === "string" && data.url.trim()) ||
     "";
 
-  const fonte =
+  const rawFonte =
     (typeof data.fonte === "string" && data.fonte.trim()) ||
     (typeof data.plataforma === "string" && data.plataforma.trim()) ||
     (typeof data.redeSocial === "string" && data.redeSocial.trim()) ||
     extractDomainFromUrl(urlNoticia) ||
     "Fonte não informada";
+  const fonte = formatFonteLabel(rawFonte) || "Fonte não informada";
 
   const titulo =
     cleanHtmlEntities(data.titulo) ||
+    cleanHtmlEntities(data.title) ||
     cleanHtmlEntities(data.resumo) ||
     "Publicação sem título";
 
@@ -228,11 +263,20 @@ export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
   const cidade = typeof data.cidade === "string" ? data.cidade.trim() : "";
   const bairro = typeof data.bairro === "string" ? data.bairro.trim() : "";
   const cidadeUf = cidade && uf ? `${cidade} - ${uf}` : "";
+  const marketplaceLocation =
+    typeof data.location === "string" ? data.location.trim() : "";
+
+  const pesquisas = normalizeStringList(data.pesquisas);
+  const pesquisa =
+    (typeof data.pesquisa === "string" && data.pesquisa.trim()) ||
+    pesquisas[0] ||
+    "";
 
   const classificacao =
     (typeof data.classificacao === "string" && data.classificacao.trim()) ||
     (typeof data["classificação"] === "string" && data["classificação"].trim()) ||
     (typeof data.assunto === "string" && data.assunto.trim()) ||
+    pesquisa ||
     "Sem categoria";
 
   const marcas = normalizeStringList(
@@ -254,6 +298,24 @@ export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
     { stripPrefix: "@" }
   );
 
+  const price =
+    typeof data.price === "number" && Number.isFinite(data.price)
+      ? data.price
+      : null;
+  const previousPrice =
+    typeof data.previousPrice === "number" && Number.isFinite(data.previousPrice)
+      ? data.previousPrice
+      : null;
+  const priceDropped = Boolean(data.priceDropped);
+  const currency =
+    typeof data.currency === "string" && data.currency.trim()
+      ? data.currency.trim()
+      : "BRL";
+  const imageUrl =
+    typeof data.imageUrl === "string" && data.imageUrl.trim()
+      ? data.imageUrl.trim()
+      : null;
+
   const mapped = {
     id: docSnap.id,
     ts: publishedMs,
@@ -268,7 +330,15 @@ export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
     cidade,
     bairro,
     cidadeUf,
+    marketplaceLocation,
     classificacao,
+    pesquisa,
+    pesquisas,
+    price,
+    previousPrice,
+    priceDropped,
+    currency,
+    imageUrl,
     marcas,
     palavrasChave,
     hashtags,

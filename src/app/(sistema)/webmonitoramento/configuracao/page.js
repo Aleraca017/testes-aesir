@@ -29,7 +29,15 @@ import {
   X,
   FolderPlus,
   ListFilter,
+  ShoppingBag,
+  Store,
+  DollarSign,
+  Check,
+  Clock,
+  Power,
 } from "lucide-react";
+import { FaFacebook } from "react-icons/fa";
+import { SiMercadopago } from "react-icons/si";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,6 +94,16 @@ const MODULOS_METADATA = {
     icon: Globe,
     iconClass: "text-sky-600 dark:text-sky-400",
   },
+  monitoramentoWebMarketplace: {
+    id: "monitoramentoWebMarketplace",
+    configKey: "marketplace",
+    nome: "Marketplaces",
+    nomeCompleto: "Monitoramento Web — Marketplaces",
+    descricao:
+      "Monitoramento de anúncios por produto, cidade e faixa de preço no Facebook Marketplace e OLX.",
+    icon: ShoppingBag,
+    iconClass: "text-violet-600 dark:text-violet-400",
+  },
 };
 
 const EMPTY_SENTIMENTO_CARGAS = {
@@ -101,9 +119,18 @@ const EMPTY_REDES_SOCIAIS = {
   perfis: [],
 };
 
+const EMPTY_MARKETPLACE = {
+  facebook: [],
+  olx: [],
+  mercadolivre: [],
+};
+
 function getEmptyConfigForKey(configKey) {
   if (configKey === "redesSociais") {
     return { ...EMPTY_REDES_SOCIAIS };
+  }
+  if (configKey === "marketplace") {
+    return { ...EMPTY_MARKETPLACE };
   }
   return { ...EMPTY_SENTIMENTO_CARGAS };
 }
@@ -134,6 +161,13 @@ function countItemsInConfig(configKey, entry) {
       (entry.hashtags?.length || 0) +
       (entry.keywords?.length || 0) +
       (entry.perfis?.length || 0)
+    );
+  }
+  if (configKey === "marketplace") {
+    return (
+      (entry.facebook?.length || 0) +
+      (entry.olx?.length || 0) +
+      (entry.mercadolivre?.length || 0)
     );
   }
   return (
@@ -1460,6 +1494,887 @@ function RedesSociaisEditor({ data, disabled, onChange }) {
 }
 
 // ============================================================================
+// Editor completo para Marketplaces (Facebook Marketplace, OLX e Mercado Livre futuro)
+// ============================================================================
+const MARKETPLACE_PLATAFORMAS = [
+  {
+    id: "facebook",
+    nome: "Facebook Marketplace",
+    nomeCurto: "Facebook",
+    icon: FaFacebook,
+    descricao: "Busca de anúncios locais por cidade e faixa de preço.",
+    disponivel: true,
+    idleIconClass: "text-blue-600 dark:text-blue-400",
+    activeCardClass:
+      "border-blue-500/50 bg-blue-500/10 text-blue-950 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-100 shadow-2xs",
+    activeIconClass: "border-blue-500/30 bg-blue-600 text-white",
+    activeCheckClass: "border-blue-600 bg-blue-600 text-white",
+    activeTabClass: "bg-blue-600 text-white border-blue-600",
+    badgeClass:
+      "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25",
+  },
+  {
+    id: "olx",
+    nome: "OLX",
+    nomeCurto: "OLX",
+    icon: ShoppingBag,
+    descricao: "Varredura regional de classificados por UF/cidade e preço.",
+    disponivel: true,
+    idleIconClass: "text-purple-600 dark:text-purple-400",
+    activeCardClass:
+      "border-purple-500/50 bg-purple-500/10 text-purple-950 dark:border-purple-500/40 dark:bg-purple-500/15 dark:text-purple-100 shadow-2xs",
+    activeIconClass: "border-purple-500/30 bg-purple-600 text-white",
+    activeCheckClass: "border-purple-600 bg-purple-600 text-white",
+    activeTabClass: "bg-purple-600 text-white border-purple-600",
+    badgeClass:
+      "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/25",
+  },
+  {
+    id: "mercadolivre",
+    nome: "Mercado Livre",
+    nomeCurto: "Mercado Livre",
+    icon: SiMercadopago,
+    descricao: "Integração com buscas de anúncios prevista para breve.",
+    disponivel: false,
+    emBreve: true,
+    idleIconClass: "text-amber-600/80 dark:text-amber-400/80",
+    badgeClass:
+      "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
+  },
+];
+
+const PLATAFORMAS_DISPONIVEIS_IDS = MARKETPLACE_PLATAFORMAS.filter(
+  (p) => p.disponivel
+).map((p) => p.id);
+
+const brlCurrencyFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+
+function slugifyCidadeMarketplace(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 100);
+}
+
+function slugifyQueryPart(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+function parseOptionalPriceInput(raw) {
+  if (raw === null || raw === undefined) return { valid: true, value: null };
+  const trimmed = String(raw).trim();
+  if (!trimmed) return { valid: true, value: null };
+  const parsed = Number(trimmed.replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { valid: false, value: null };
+  }
+  return { valid: true, value: Math.round(parsed * 100) / 100 };
+}
+
+function formatPriceRangeLabel(minPrice, maxPrice) {
+  const hasMin = typeof minPrice === "number" && Number.isFinite(minPrice);
+  const hasMax = typeof maxPrice === "number" && Number.isFinite(maxPrice);
+
+  if (hasMin && hasMax) {
+    return `${brlCurrencyFormatter.format(minPrice)} até ${brlCurrencyFormatter.format(maxPrice)}`;
+  }
+  if (hasMin) {
+    return `A partir de ${brlCurrencyFormatter.format(minPrice)}`;
+  }
+  if (hasMax) {
+    return `Até ${brlCurrencyFormatter.format(maxPrice)}`;
+  }
+  return null;
+}
+
+function MarketplaceEditor({ data, disabled, onChange }) {
+  const facebookItems = useMemo(
+    () => (Array.isArray(data?.facebook) ? data.facebook : []),
+    [data]
+  );
+  const olxItems = useMemo(
+    () => (Array.isArray(data?.olx) ? data.olx : []),
+    [data]
+  );
+  const mercadolivreItems = useMemo(
+    () => (Array.isArray(data?.mercadolivre) ? data.mercadolivre : []),
+    [data]
+  );
+
+  const [selectedPlatforms, setSelectedPlatforms] = useState([]);
+  const [queryDraft, setQueryDraft] = useState("");
+  const [ufDraft, setUfDraft] = useState("");
+  const [cidadeDraft, setCidadeDraft] = useState("");
+  const [minPriceDraft, setMinPriceDraft] = useState("");
+  const [maxPriceDraft, setMaxPriceDraft] = useState("");
+
+  const [platformTab, setPlatformTab] = useState("todos");
+  const [searchFilter, setSearchFilter] = useState("");
+
+  const buildNextData = (overrides = {}) => ({
+    facebook: overrides.facebook ?? facebookItems,
+    olx: overrides.olx ?? olxItems,
+    mercadolivre: overrides.mercadolivre ?? mercadolivreItems,
+  });
+
+  const handleTogglePlatform = (platformId) => {
+    const meta = MARKETPLACE_PLATAFORMAS.find((p) => p.id === platformId);
+    if (!meta || !meta.disponivel) return;
+
+    setSelectedPlatforms((prev) =>
+      prev.includes(platformId)
+        ? prev.filter((id) => id !== platformId)
+        : [...prev, platformId]
+    );
+  };
+
+  const handleToggleSelectAllAvailable = () => {
+    setSelectedPlatforms((prev) =>
+      prev.length === PLATAFORMAS_DISPONIVEIS_IDS.length
+        ? []
+        : [...PLATAFORMAS_DISPONIVEIS_IDS]
+    );
+  };
+
+  const handleAddSearch = () => {
+    if (selectedPlatforms.length === 0) {
+      toast.warning("Selecione um monitoramento", {
+        description:
+          "Marque Facebook Marketplace e/ou OLX antes de cadastrar a busca.",
+      });
+      return;
+    }
+
+    const cleanedQuery = queryDraft.trim().replace(/\s+/g, " ");
+    if (!cleanedQuery) {
+      toast.warning("Informe o que buscar", {
+        description: "Digite o produto ou termo que deve ser monitorado.",
+      });
+      return;
+    }
+
+    if (!ufDraft || !cidadeDraft) {
+      toast.warning("Selecione estado e cidade", {
+        description: "Escolha a UF e a cidade onde a busca será realizada.",
+      });
+      return;
+    }
+
+    const minParsed = parseOptionalPriceInput(minPriceDraft);
+    const maxParsed = parseOptionalPriceInput(maxPriceDraft);
+
+    if (!minParsed.valid || !maxParsed.valid) {
+      toast.warning("Valor de preço inválido", {
+        description: "Informe apenas valores numéricos maiores ou iguais a zero.",
+      });
+      return;
+    }
+
+    if (
+      minParsed.value !== null &&
+      maxParsed.value !== null &&
+      minParsed.value > maxParsed.value
+    ) {
+      toast.warning("Faixa de preço inválida", {
+        description: "O preço mínimo não pode ser maior que o preço máximo.",
+      });
+      return;
+    }
+
+    const normalizedUf = ufDraft.trim().toUpperCase();
+    const normalizedCidade = cidadeDraft.trim();
+    const locationSlug = slugifyCidadeMarketplace(normalizedCidade);
+    const olxState = normalizedUf.toLowerCase();
+    const querySlug = slugifyQueryPart(cleanedQuery) || "busca";
+    const stamp = Date.now().toString(36);
+
+    const listsByPlatform = {
+      facebook: [...facebookItems],
+      olx: [...olxItems],
+      mercadolivre: [...mercadolivreItems],
+    };
+
+    const addedPlatforms = [];
+    const skippedPlatforms = [];
+
+    for (const platformId of selectedPlatforms) {
+      const currentList = listsByPlatform[platformId] || [];
+      const isDuplicate = currentList.some(
+        (item) =>
+          item.query.toLocaleLowerCase("pt-BR") ===
+            cleanedQuery.toLocaleLowerCase("pt-BR") &&
+          item.uf === normalizedUf &&
+          item.cidade.toLocaleLowerCase("pt-BR") ===
+            normalizedCidade.toLocaleLowerCase("pt-BR") &&
+          (item.minPrice ?? null) === minParsed.value &&
+          (item.maxPrice ?? null) === maxParsed.value
+      );
+
+      const platMeta = MARKETPLACE_PLATAFORMAS.find((p) => p.id === platformId);
+      const platLabel = platMeta?.nome || platformId;
+
+      if (isDuplicate) {
+        skippedPlatforms.push(platLabel);
+        continue;
+      }
+
+      currentList.push({
+        id: `${platformId}_${querySlug}_${locationSlug || "br"}-${olxState}_${stamp}`,
+        query: cleanedQuery,
+        cidade: normalizedCidade,
+        uf: normalizedUf,
+        location: locationSlug,
+        olxState,
+        minPrice: minParsed.value,
+        maxPrice: maxParsed.value,
+        enabled: true,
+      });
+
+      listsByPlatform[platformId] = currentList;
+      addedPlatforms.push(platLabel);
+    }
+
+    if (addedPlatforms.length === 0) {
+      toast.warning("Busca já cadastrada", {
+        description: `Essa busca já está configurada em ${skippedPlatforms.join(" e ")}.`,
+      });
+      return;
+    }
+
+    onChange(buildNextData(listsByPlatform));
+    setQueryDraft("");
+    setMinPriceDraft("");
+    setMaxPriceDraft("");
+
+    toast.success("Monitoramento adicionado", {
+      description:
+        skippedPlatforms.length > 0
+          ? `Adicionado em ${addedPlatforms.join(", ")} (já existia em ${skippedPlatforms.join(", ")}).`
+          : `"${cleanedQuery}" em ${normalizedCidade} - ${normalizedUf} incluído em ${addedPlatforms.join(" e ")}.`,
+    });
+  };
+
+  const handleToggleItemEnabled = (platformId, itemId) => {
+    const currentList = Array.isArray(data?.[platformId]) ? data[platformId] : [];
+    const updatedList = currentList.map((item) =>
+      item.id === itemId ? { ...item, enabled: !item.enabled } : item
+    );
+    onChange(buildNextData({ [platformId]: updatedList }));
+  };
+
+  const handleRemoveItem = (platformId, itemId) => {
+    const currentList = Array.isArray(data?.[platformId]) ? data[platformId] : [];
+    onChange(
+      buildNextData({
+        [platformId]: currentList.filter((item) => item.id !== itemId),
+      })
+    );
+  };
+
+  const combinedRows = useMemo(() => {
+    const rows = [];
+    const sources = [
+      { id: "facebook", items: facebookItems },
+      { id: "olx", items: olxItems },
+      { id: "mercadolivre", items: mercadolivreItems },
+    ];
+
+    for (const src of sources) {
+      if (platformTab !== "todos" && platformTab !== src.id) continue;
+      const meta = MARKETPLACE_PLATAFORMAS.find((p) => p.id === src.id);
+      for (const item of src.items) {
+        rows.push({
+          platformId: src.id,
+          platformMeta: meta,
+          item,
+        });
+      }
+    }
+
+    const q = searchFilter.trim().toLocaleLowerCase("pt-BR");
+    if (!q) return rows;
+
+    return rows.filter(
+      ({ platformMeta, item }) =>
+        item.query.toLocaleLowerCase("pt-BR").includes(q) ||
+        item.cidade.toLocaleLowerCase("pt-BR").includes(q) ||
+        item.uf.toLocaleLowerCase("pt-BR").includes(q) ||
+        (platformMeta?.nome || "").toLocaleLowerCase("pt-BR").includes(q)
+    );
+  }, [facebookItems, olxItems, mercadolivreItems, platformTab, searchFilter]);
+
+  const totalConfigurados =
+    facebookItems.length + olxItems.length + mercadolivreItems.length;
+
+  const allAvailableSelected =
+    selectedPlatforms.length === PLATAFORMAS_DISPONIVEIS_IDS.length;
+
+  return (
+    <div className="space-y-6">
+      {/* Card 1: Seleção de Plataformas + Formulário de Nova Busca */}
+      <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+        <CardHeader className="p-4 border-b border-zinc-100 dark:border-zinc-800/90 space-y-1">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center shrink-0">
+                <Store className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
+              </div>
+              <div className="min-w-0">
+                <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  Novo Monitoramento em Marketplaces
+                </CardTitle>
+                <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Selecione as plataformas disponíveis e defina o termo de busca, cidade e faixa de preço opcional.
+                </CardDescription>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              onClick={handleToggleSelectAllAvailable}
+              className="h-7 px-2.5 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            >
+              {allAvailableSelected
+                ? "Limpar seleção"
+                : "Selecionar disponíveis"}
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-4 md:p-5 space-y-5">
+          {/* Passo 1: Seleção de Plataformas */}
+          <div className="space-y-2.5">
+            <Label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              1. Escolha onde monitorar
+            </Label>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {MARKETPLACE_PLATAFORMAS.map((plat) => {
+                const PlatIcon = plat.icon || Store;
+                const isSelected = selectedPlatforms.includes(plat.id);
+                const countByPlat = Array.isArray(data?.[plat.id])
+                  ? data[plat.id].length
+                  : 0;
+
+                if (!plat.disponivel) {
+                  return (
+                    <div
+                      key={plat.id}
+                      aria-disabled="true"
+                      className="flex items-start gap-3 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/70 p-3.5 text-left dark:border-zinc-800 dark:bg-zinc-900/30 opacity-75 select-none"
+                    >
+                      <div
+                        className={cn(
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900",
+                          plat.idleIconClass || "text-zinc-400 dark:text-zinc-500"
+                        )}
+                      >
+                        <PlatIcon className="h-4 w-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold text-xs text-zinc-600 dark:text-zinc-400">
+                            {plat.nome}
+                          </p>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                            <Clock className="h-2.5 w-2.5" />
+                            Em breve
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-500 mt-1 leading-snug">
+                          {plat.descricao}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={plat.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isSelected}
+                    disabled={disabled}
+                    onClick={() => handleTogglePlatform(plat.id)}
+                    className={cn(
+                      "flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400",
+                      disabled && "opacity-60 cursor-not-allowed",
+                      isSelected
+                        ? plat.activeCardClass
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                        isSelected
+                          ? plat.activeIconClass
+                          : cn(
+                              "border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900",
+                              plat.idleIconClass ||
+                                "text-zinc-500 dark:text-zinc-400"
+                            )
+                      )}
+                    >
+                      <PlatIcon className="h-4 w-4" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold text-xs leading-snug">
+                          {plat.nome}
+                        </p>
+                        {countByPlat > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-900/10 text-zinc-700 dark:bg-zinc-100/15 dark:text-zinc-200">
+                            {countByPlat}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] opacity-80 mt-1 leading-snug">
+                        {plat.descricao}
+                      </p>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "h-4 w-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-colors",
+                        isSelected
+                          ? plat.activeCheckClass
+                          : "border-zinc-300 dark:border-zinc-700"
+                      )}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Passo 2: Campos da Busca (exibidos quando há plataforma selecionada) */}
+          <AnimatePresence initial={false} mode="wait">
+            {selectedPlatforms.length === 0 ? (
+              <motion.div
+                key="empty-selection"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.15 }}
+                className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/30 px-4 py-6 text-center"
+              >
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Selecione acima ao menos um monitoramento disponível (
+                  <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                    Facebook Marketplace
+                  </span>{" "}
+                  e/ou{" "}
+                  <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                    OLX
+                  </span>
+                  ) para configurar o que buscar, a cidade e a faixa de preço.
+                </p>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="active-form"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/30 p-4 space-y-4"
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* O que buscar */}
+                  <div className="lg:col-span-5 space-y-2">
+                    <Label
+                      htmlFor="marketplace-query-input"
+                      className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                    >
+                      2. O que buscar *
+                    </Label>
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                      <Input
+                        id="marketplace-query-input"
+                        value={queryDraft}
+                        disabled={disabled}
+                        onChange={(e) => setQueryDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSearch();
+                          }
+                        }}
+                        placeholder="Ex.: iPhone 13, cabo de cobre, bateria estacionária..."
+                        className="pl-9 h-10 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+                      />
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Informe o nome do produto, modelo ou termo exato do anúncio.
+                    </p>
+                  </div>
+
+                  {/* UF e Cidade */}
+                  <div className="lg:col-span-7">
+                    <UfCidadeSelect
+                      uf={ufDraft}
+                      cidade={cidadeDraft}
+                      onUfChange={setUfDraft}
+                      onCidadeChange={setCidadeDraft}
+                      disabled={disabled}
+                      required
+                      ufLabel="3. Estado (UF)"
+                      cidadeLabel="Cidade da busca"
+                    />
+                  </div>
+                </div>
+
+                {/* Faixa de Preço Opcional + Botão Adicionar */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                  <div className="md:col-span-4 space-y-1.5">
+                    <Label
+                      htmlFor="marketplace-min-price"
+                      className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center justify-between"
+                    >
+                      <span>Preço mínimo (R$)</span>
+                      <span className="text-[10px] font-normal text-zinc-400">
+                        Opcional
+                      </span>
+                    </Label>
+                    <div className="relative">
+                      <DollarSign className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                      <Input
+                        id="marketplace-min-price"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={minPriceDraft}
+                        disabled={disabled}
+                        onChange={(e) => setMinPriceDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSearch();
+                          }
+                        }}
+                        placeholder="Sem mínimo"
+                        className="pl-8 h-10 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-4 space-y-1.5">
+                    <Label
+                      htmlFor="marketplace-max-price"
+                      className="text-xs font-medium text-zinc-700 dark:text-zinc-300 flex items-center justify-between"
+                    >
+                      <span>Preço máximo (R$)</span>
+                      <span className="text-[10px] font-normal text-zinc-400">
+                        Opcional
+                      </span>
+                    </Label>
+                    <div className="relative">
+                      <DollarSign className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                      <Input
+                        id="marketplace-max-price"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={maxPriceDraft}
+                        disabled={disabled}
+                        onChange={(e) => setMaxPriceDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSearch();
+                          }
+                        }}
+                        placeholder="Sem máximo"
+                        className="pl-8 h-10 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-4">
+                    <Button
+                      type="button"
+                      disabled={
+                        disabled ||
+                        selectedPlatforms.length === 0 ||
+                        !queryDraft.trim() ||
+                        !ufDraft ||
+                        !cidadeDraft
+                      }
+                      onClick={handleAddSearch}
+                      className="w-full h-10 bg-zinc-900 hover:bg-zinc-800 text-zinc-50 dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-950"
+                    >
+                      <Plus className="h-4 w-4 mr-1.5" />
+                      Adicionar Monitoramento
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </CardContent>
+      </Card>
+
+      {/* Card 2: Lista de Buscas Configuradas por Plataforma */}
+      <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+        <CardHeader className="p-4 border-b border-zinc-100 dark:border-zinc-800/90 space-y-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center shrink-0">
+                <ShoppingBag className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    Buscas Configuradas por Plataforma
+                  </CardTitle>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950">
+                    {totalConfigurados}
+                  </span>
+                </div>
+                <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Salvo em <code className="font-mono text-[11px]">webmonitoramento.config.marketplace</code> separado por plataforma.
+                </CardDescription>
+              </div>
+            </div>
+
+            {/* Abas de filtro por plataforma */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPlatformTab("todos")}
+                className={cn(
+                  "px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
+                  platformTab === "todos"
+                    ? "bg-zinc-900 text-zinc-50 border-zinc-900 dark:bg-zinc-100 dark:text-zinc-950 dark:border-zinc-100"
+                    : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                )}
+              >
+                Todos ({totalConfigurados})
+              </button>
+
+              {MARKETPLACE_PLATAFORMAS.map((plat) => {
+                const TabIcon = plat.icon || Store;
+                const count = Array.isArray(data?.[plat.id])
+                  ? data[plat.id].length
+                  : 0;
+                const isTabActive = platformTab === plat.id;
+
+                if (!plat.disponivel) {
+                  return (
+                    <span
+                      key={plat.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-400 dark:text-zinc-500 select-none"
+                    >
+                      <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{plat.nome} (Em breve)</span>
+                    </span>
+                  );
+                }
+
+                return (
+                  <button
+                    key={plat.id}
+                    type="button"
+                    onClick={() => setPlatformTab(plat.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
+                      isTabActive
+                        ? plat.activeTabClass
+                        : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    )}
+                  >
+                    <TabIcon
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        !isTabActive && plat.idleIconClass
+                      )}
+                    />
+                    <span>
+                      {plat.nome} ({count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {totalConfigurados > 4 && (
+            <div className="relative max-w-sm">
+              <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
+                placeholder="Filtrar por produto, cidade, UF ou plataforma..."
+                className="h-8 pl-8 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+              />
+            </div>
+          )}
+        </CardHeader>
+
+        <CardContent className="p-0">
+          <div className="max-h-[440px] overflow-y-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/20">
+                  <TableHead className="w-12 text-xs">#</TableHead>
+                  <TableHead className="w-48 text-xs">Plataforma</TableHead>
+                  <TableHead className="text-xs">O que buscar</TableHead>
+                  <TableHead className="w-52 text-xs">Cidade / UF</TableHead>
+                  <TableHead className="w-52 text-xs">Faixa de Preço</TableHead>
+                  <TableHead className="w-28 text-center text-xs">
+                    Status
+                  </TableHead>
+                  <TableHead className="w-16 text-right text-xs">
+                    Ação
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {combinedRows.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={7}
+                      className="h-28 text-center text-xs text-zinc-500 dark:text-zinc-400"
+                    >
+                      {totalConfigurados === 0
+                        ? "Nenhuma busca de marketplace cadastrada ainda."
+                        : "Nenhum monitoramento corresponde ao filtro selecionado."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  combinedRows.map(({ platformId, platformMeta, item }, idx) => {
+                    const RowPlatformIcon = platformMeta?.icon || Store;
+                    const priceLabel = formatPriceRangeLabel(
+                      item.minPrice,
+                      item.maxPrice
+                    );
+                    const isEnabled = item.enabled !== false;
+
+                    return (
+                      <TableRow
+                        key={`${platformId}-${item.id}`}
+                        className={cn(
+                          "border-zinc-100 dark:border-zinc-800/80 hover:bg-zinc-50/80 dark:hover:bg-zinc-900/50 transition-colors",
+                          !isEnabled && "opacity-60"
+                        )}
+                      >
+                        <TableCell className="font-mono text-xs text-zinc-400">
+                          {String(idx + 1).padStart(2, "0")}
+                        </TableCell>
+
+                        <TableCell className="text-xs">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
+                              platformMeta?.badgeClass ||
+                                "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800"
+                            )}
+                          >
+                            <RowPlatformIcon className="h-3 w-3 shrink-0" />
+                            <span>{platformMeta?.nome || platformId}</span>
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 break-words">
+                          {item.query}
+                        </TableCell>
+
+                        <TableCell className="text-xs text-zinc-700 dark:text-zinc-300">
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                            <span>
+                              {item.cidade} - {item.uf}
+                            </span>
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-xs">
+                          {priceLabel ? (
+                            <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                              {priceLabel}
+                            </span>
+                          ) : (
+                            <span className="italic text-zinc-400 dark:text-zinc-500">
+                              Qualquer valor
+                            </span>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="text-center">
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() =>
+                              handleToggleItemEnabled(platformId, item.id)
+                            }
+                            title={
+                              isEnabled
+                                ? "Clique para pausar esta busca"
+                                : "Clique para reativar esta busca"
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer",
+                              isEnabled
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
+                                : "bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                            )}
+                          >
+                            <Power className="h-3 w-3" />
+                            {isEnabled ? "Ativo" : "Pausado"}
+                          </button>
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={disabled}
+                            onClick={() =>
+                              handleRemoveItem(platformId, item.id)
+                            }
+                            aria-label={`Remover busca ${item.query}`}
+                            className="h-7 w-7 text-zinc-400 hover:text-red-600 hover:bg-red-500/10 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ============================================================================
 // Página Principal
 // ============================================================================
 export default function WebmonitoramentoConfiguracaoPage() {
@@ -2008,6 +2923,8 @@ export default function WebmonitoramentoConfiguracaoPage() {
                 const resumo =
                   meta.configKey === "redesSociais"
                     ? `${entry.hashtags?.length || 0} hashtags • ${entry.keywords?.length || 0} keywords • ${entry.perfis?.length || 0} perfis`
+                    : meta.configKey === "marketplace"
+                    ? `${entry.facebook?.length || 0} Facebook • ${entry.olx?.length || 0} OLX`
                     : `${entry.cidadesInteresse?.length || 0} cidades • ${entry.keywords?.length || 0} keywords • ${entry.query?.length || 0} queries`;
 
                 return (
@@ -2109,7 +3026,8 @@ export default function WebmonitoramentoConfiguracaoPage() {
                       {clienteAtual.nome}
                     </span>{" "}
                     não possui nenhum dos módulos de webmonitoramento (Cargas,
-                    Sentimento ou Redes Sociais) contratado no momento.
+                    Sentimento, Redes Sociais ou Marketplaces) contratado no
+                    momento.
                   </p>
                 </div>
               </CardContent>
@@ -2148,6 +3066,12 @@ export default function WebmonitoramentoConfiguracaoPage() {
 
             {activeConfigKey === "redesSociais" ? (
               <RedesSociaisEditor
+                data={activeModuloData}
+                disabled={saving}
+                onChange={handleUpdateActiveModulo}
+              />
+            ) : activeConfigKey === "marketplace" ? (
+              <MarketplaceEditor
                 data={activeModuloData}
                 disabled={saving}
                 onChange={handleUpdateActiveModulo}

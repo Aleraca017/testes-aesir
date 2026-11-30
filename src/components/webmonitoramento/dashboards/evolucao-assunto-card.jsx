@@ -38,14 +38,17 @@ export function EvolucaoAssuntoCard({
 }) {
   const [mode, setMode] = useState("bar");
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const targetKeywords = useMemo(() => {
     const configured = isRedesSociais
       ? [...(moduloConfig?.keywords || []), ...(moduloConfig?.hashtags || [])]
+      : isMarketplace
+      ? moduloConfig?.buscas || []
       : moduloConfig?.keywords || [];
 
     return extractTopKeywordsFromItems(items, configured, 6);
-  }, [items, isRedesSociais, moduloConfig]);
+  }, [items, isRedesSociais, isMarketplace, moduloConfig]);
 
   const series = useMemo(
     () =>
@@ -129,11 +132,15 @@ export function EvolucaoAssuntoCard({
             <div className="flex items-center gap-2">
               <Tag className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
               <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Evolução Diária de Assunto
+                {isMarketplace
+                  ? "Evolução Diária por Produto / Busca"
+                  : "Evolução Diária de Assunto"}
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              {isRedesSociais
+              {isMarketplace
+                ? "Volume diário de anúncios para cada termo de busca configurado."
+                : isRedesSociais
                 ? "Retorno diário das keywords e hashtags monitoradas."
                 : "Retorno diário das keywords monitoradas no período."}
             </CardDescription>

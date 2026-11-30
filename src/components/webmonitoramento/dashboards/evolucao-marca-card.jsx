@@ -26,7 +26,13 @@ const MODE_OPTIONS = [
   { value: "bar", label: "Barras", icon: BarChart2 },
 ];
 
-function itemMatchesMarca(item, marca) {
+function itemMatchesMarca(item, marca, isMarketplace = false) {
+  if (isMarketplace) {
+    return (
+      (item.fonte || "").toLocaleLowerCase("pt-BR") ===
+      marca.toLocaleLowerCase("pt-BR")
+    );
+  }
   const clean = marca.replace(/^@+/, "");
   const matchedExplicit =
     (item.marcas || []).some(
@@ -47,8 +53,25 @@ export function EvolucaoMarcaCard({
 }) {
   const [mode, setMode] = useState("line");
   const isRedesSociais = moduloConfig?.tipo === "redesSociais";
+  const isMarketplace = moduloConfig?.tipo === "marketplace";
 
   const targetMarcas = useMemo(() => {
+    if (isMarketplace) {
+      const platCounts = new Map();
+      for (const item of items) {
+        const f = String(item.fonte || "").trim();
+        if (!f) continue;
+        platCounts.set(f, (platCounts.get(f) || 0) + 1);
+      }
+      for (const p of moduloConfig?.plataformas || []) {
+        if (!platCounts.has(p)) platCounts.set(p, 0);
+      }
+      return Array.from(platCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([name]) => name);
+    }
+
     const counts = new Map();
 
     for (const item of items) {
@@ -88,7 +111,7 @@ export function EvolucaoMarcaCard({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([name]) => name);
-  }, [items, isRedesSociais, moduloConfig]);
+  }, [items, isRedesSociais, isMarketplace, moduloConfig]);
 
   const series = useMemo(
     () =>
@@ -111,14 +134,14 @@ export function EvolucaoMarcaCard({
       if (!bucket) continue;
 
       for (const marca of targetMarcas) {
-        if (itemMatchesMarca(item, marca)) {
+        if (itemMatchesMarca(item, marca, isMarketplace)) {
           bucket.values[marca] = (bucket.values[marca] || 0) + 1;
         }
       }
     }
 
     return Array.from(byDay.values());
-  }, [startMs, endMs, items, targetMarcas]);
+  }, [startMs, endMs, items, targetMarcas, isMarketplace]);
 
   const totalExibido = useMemo(() => {
     let sum = 0;
@@ -134,21 +157,25 @@ export function EvolucaoMarcaCard({
     if (!onDrilldown) return;
     const matched = items.filter((it) => {
       if (!it.ts || toDateKeyLocal(it.ts) !== bucket.key) return false;
-      if (seriesKey) return itemMatchesMarca(it, seriesKey);
-      return targetMarcas.some((m) => itemMatchesMarca(it, m));
+      if (seriesKey) return itemMatchesMarca(it, seriesKey, isMarketplace);
+      return targetMarcas.some((m) => itemMatchesMarca(it, m, isMarketplace));
     });
 
     onDrilldown({
       title: seriesKey
         ? `${seriesKey} em ${bucket.fullLabel}`
+        : isMarketplace
+        ? `Anúncios em ${bucket.fullLabel}`
         : `Menções de marcas em ${bucket.fullLabel}`,
-      subtitle: isRedesSociais
+      subtitle: isMarketplace
+        ? "Evolução Diária por Plataforma"
+        : isRedesSociais
         ? "Evolução Diária por Perfil / Marca"
         : "Evolução Diária por Marca",
       items: matched,
       quickFilter: seriesKey
         ? {
-            field: "marca",
+            field: isMarketplace ? "fonte" : "marca",
             value: seriesKey,
             label: `Filtrar todas as dashboards por "${seriesKey}"`,
           }
@@ -164,18 +191,25 @@ export function EvolucaoMarcaCard({
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
               <CardTitle className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {isRedesSociais
+                {isMarketplace
+                  ? "Evolução Diária por Plataforma"
+                  : isRedesSociais
                   ? "Evolução Diária por Perfil / Marca"
                   : "Evolução Diária por Marca"}
               </CardTitle>
             </div>
             <CardDescription className="text-xs text-zinc-500 dark:text-zinc-400">
-              Volume diário de menções às principais marcas identificadas.
+              {isMarketplace
+                ? "Volume diário de anúncios coletados em cada marketplace."
+                : "Volume diário de menções às principais marcas identificadas."}
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <ChartTotalBadge total={totalExibido} suffix="menções" />
+            <ChartTotalBadge
+              total={totalExibido}
+              suffix={isMarketplace ? "anúncios" : "menções"}
+            />
             <ChartModeToggle
               value={mode}
               onChange={setMode}
@@ -191,7 +225,11 @@ export function EvolucaoMarcaCard({
           series={series}
           mode={mode}
           onSelectBucket={handleSelectBucket}
-          emptyMessage="Nenhuma marca identificada no intervalo selecionado."
+          emptyMessage={
+            isMarketplace
+              ? "Nenhum anúncio coletado no intervalo selecionado."
+              : "Nenhuma marca identificada no intervalo selecionado."
+          }
         />
       </CardContent>
     </Card>

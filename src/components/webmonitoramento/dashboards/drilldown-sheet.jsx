@@ -9,6 +9,7 @@ import {
   Clock,
   Layers,
   Filter,
+  TrendingDown,
 } from "lucide-react";
 import {
   Sheet,
@@ -35,6 +36,11 @@ const SENTIMENTO_LABEL = {
   NEUTRO: "Neutro",
   NEGATIVO: "Negativo",
 };
+
+const brlFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
 export function DrilldownSheet({
   drilldown,
@@ -149,15 +155,33 @@ export function DrilldownSheet({
                     <h4 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
                       {item.titulo}
                     </h4>
-                    <span
-                      className={cn(
-                        "px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0",
-                        SENTIMENTO_BADGE[item.sentimento] ||
-                          SENTIMENTO_BADGE.NEUTRO
-                      )}
-                    >
-                      {SENTIMENTO_LABEL[item.sentimento] || "Neutro"}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {typeof item.price === "number" &&
+                        Number.isFinite(item.price) && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30">
+                            {brlFormatter.format(item.price)}
+                          </span>
+                        )}
+                      {item.priceDropped &&
+                        typeof item.previousPrice === "number" &&
+                        Number.isFinite(item.previousPrice) && (
+                          <span
+                            title={`Antes: ${brlFormatter.format(item.previousPrice)}`}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                          >
+                            <TrendingDown className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-[10px] font-semibold border",
+                          SENTIMENTO_BADGE[item.sentimento] ||
+                            SENTIMENTO_BADGE.NEUTRO
+                        )}
+                      >
+                        {SENTIMENTO_LABEL[item.sentimento] || "Neutro"}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400">
