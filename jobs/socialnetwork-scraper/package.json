@@ -1,0 +1,20 @@
+{
+  "name": "aesir-socialnetwork-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud Run Job: varredura de perfis do Instagram -> Firestore (webmonitoramento)",
+  "scripts": {
+    "login": "node scripts/save-session.js",
+    "check-dups": "node --env-file=../../.env.local scripts/check-duplicates.js",
+    "start": "node src/index.js",
+    "dev": "node --env-file=../../.env.local src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0",
+    "playwright": "^1.49.0"
+  }
+}
