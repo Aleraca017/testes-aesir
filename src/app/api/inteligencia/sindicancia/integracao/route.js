@@ -276,6 +276,7 @@ export async function POST(request) {
       );
     }
 
+    const uploadTimestamp = Timestamp.now();
     const normalizedItems = [];
     for (const raw of items) {
       const numeroSindicancia = toSafeInt(raw?.numeroSindicancia);
@@ -313,10 +314,18 @@ export async function POST(request) {
         placa: toSafeString(raw?.placa).toUpperCase(),
         cidade: toSafeString(raw?.cidade),
         estado: decodeEstadoToUf(toSafeString(raw?.estado)),
-        status: toSafeString(raw?.status ?? raw?.nomeEstadoSindicancia),
+        status: "pendente",
+        atualizadoEm: uploadTimestamp,
         statusParecer: toSafeString(raw?.statusParecer ?? raw?.nomeParecer),
         statusCampo: toSafeString(raw?.statusCampo ?? raw?.nomeProgressoCampo),
         nomeModalidade: toSafeString(raw?.nomeModalidade),
+        historico: [
+          {
+            alteradoPor: "SCi2",
+            data: uploadTimestamp,
+            status: "Pendente",
+          },
+        ],
       });
     }
 

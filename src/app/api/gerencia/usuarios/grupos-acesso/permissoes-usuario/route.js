@@ -3,6 +3,7 @@ import { adminDb, Timestamp } from "@/lib/firebase";
 import { getSession } from "@/lib/session";
 import { authorize } from "@/lib/authorize";
 import { invalidateAccessCache } from "@/lib/access";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 function sanitizePermissoesMap(input) {
@@ -35,7 +36,7 @@ export async function PATCH(request) {
 
     // Alterar permissões exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -80,10 +81,9 @@ export async function PATCH(request) {
       );
     }
 
-    const userDocRef = adminDb.collection("usuarios").doc(uid);
-    const snap = await userDocRef.get();
+    const snap = await getUsuarioDocSnapshot(uid);
 
-    if (!snap.exists) {
+    if (!snap || !snap.exists) {
       return NextResponse.json(
         { code: "NOT_FOUND", error: "Usuário não encontrado no Firestore." },
         { status: 404 }
@@ -93,7 +93,9 @@ export async function PATCH(request) {
     // Só aceita ids existentes no catálogo (permissoes_sistema) ou IDs padrão do sistema
     const catalogSnap = await adminDb.collection("permissoes_sistema").get();
     const IDS_PADRAO = new Set([
-    
+      "alterar_status_sind",
+      "editar_dados_sind",
+      "gerenciar_metas_sind",
     ]);
     const idsValidos = new Set([
       ...catalogSnap.docs.map((d) => d.id),
@@ -105,7 +107,7 @@ export async function PATCH(request) {
     }
 
     // update() substitui o mapa inteiro (set+merge manteria chaves antigas)
-    await userDocRef.update({
+    await snap.ref.update({
       permissoes: sanitizedPermissoes,
       atualizadoEm: Timestamp.now(),
     });

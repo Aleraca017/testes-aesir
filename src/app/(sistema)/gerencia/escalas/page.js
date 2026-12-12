@@ -378,6 +378,28 @@ export default function GerenciaEscalasPage() {
   // Alternar Usuário na Escala
   const handleToggleUsuario = (uid) => {
     if (!podeGerenciarEscalas) return;
+
+    const jaSelecionado = usuariosSelecionados.includes(uid);
+    if (!jaSelecionado) {
+      const outra = escalas.find(
+        (esc) =>
+          (!selectedEscala?.id || esc.id !== selectedEscala.id) &&
+          Array.isArray(esc.usuarios) &&
+          esc.usuarios.includes(uid)
+      );
+      if (outra) {
+        const uObj = usuariosDisponiveis.find((usr) => usr.uid === uid);
+        toast.warning("Colaborador já vinculado a outra escala", {
+          description: `${
+            uObj?.nome || "Este usuário"
+          } já está ativo na escala "${outra.nome}" (${
+            outra.tipo
+          }). Remova-o da escala anterior antes de vincular aqui.`,
+        });
+        return;
+      }
+    }
+
     const hojeStr = getHojeStr();
 
     setUsuariosSelecionados((prev) => {
@@ -1306,25 +1328,43 @@ export default function GerenciaEscalasPage() {
                   ) : (
                     usuariosFormFiltrados.map((u) => {
                       const isSelected = usuariosSelecionados.includes(u.uid);
+                      const outraEscala =
+                        escalasPorUsuarioMap.get(u.uid)?.[0] || null;
+                      const bloqueadoPorOutraEscala = Boolean(
+                        outraEscala && !isSelected
+                      );
 
                       return (
                         <div
                           key={u.uid}
                           onClick={() => handleToggleUsuario(u.uid)}
+                          title={
+                            bloqueadoPorOutraEscala
+                              ? `Já vinculado à escala "${outraEscala.nome}" (${outraEscala.tipo})`
+                              : undefined
+                          }
                           className={cn(
-                            "flex items-center justify-between gap-3 rounded-lg border p-2.5 text-xs transition-all cursor-pointer select-none",
-                            isSelected
-                              ? "border-zinc-900 bg-zinc-900/5 dark:border-zinc-200 dark:bg-zinc-100/10"
-                              : "border-zinc-200 bg-white hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
+                            "flex items-center justify-between gap-3 rounded-lg border p-2.5 text-xs transition-all select-none",
+                            bloqueadoPorOutraEscala
+                              ? "border-zinc-200/80 bg-zinc-100/70 opacity-65 cursor-not-allowed dark:border-zinc-800/80 dark:bg-zinc-900/60"
+                              : isSelected
+                              ? "border-zinc-900 bg-zinc-900/5 cursor-pointer dark:border-zinc-200 dark:bg-zinc-100/10"
+                              : "border-zinc-200 bg-white hover:bg-zinc-100 cursor-pointer dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
                           )}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <input
                               type="checkbox"
                               checked={isSelected}
+                              disabled={bloqueadoPorOutraEscala}
                               onChange={() => handleToggleUsuario(u.uid)}
                               onClick={(e) => e.stopPropagation()}
-                              className="h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100 cursor-pointer shrink-0"
+                              className={cn(
+                                "h-4 w-4 rounded accent-zinc-900 dark:accent-zinc-100 shrink-0",
+                                bloqueadoPorOutraEscala
+                                  ? "cursor-not-allowed"
+                                  : "cursor-pointer"
+                              )}
                             />
                             <div className="min-w-0">
                               <p className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
@@ -1336,12 +1376,16 @@ export default function GerenciaEscalasPage() {
                             </div>
                           </div>
 
-                          {isSelected && (
+                          {isSelected ? (
                             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                               <Check className="h-3 w-3" />
                               Selecionado
                             </span>
-                          )}
+                          ) : bloqueadoPorOutraEscala ? (
+                            <span className="inline-flex max-w-[180px] items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300 shrink-0 truncate">
+                              Em: {outraEscala.nome}
+                            </span>
+                          ) : null}
                         </div>
                       );
                     })

@@ -32,6 +32,52 @@ export function toDateKey(year, monthIndex, day) {
   return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
 }
 
+export function getTodayDateKeySaoPaulo(now = new Date()) {
+  try {
+    const formatted = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
+      return formatted;
+    }
+  } catch {
+    // Fallback para data local
+  }
+  return toDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+export function isDataAnterior(dateKey, referenceDateKey) {
+  if (!parseDateParts(dateKey) || !parseDateParts(referenceDateKey)) {
+    return false;
+  }
+  return dateKey < referenceDateKey;
+}
+
+export function isMesmoMes(dateKeyA, dateKeyB) {
+  const a = parseDateParts(dateKeyA);
+  const b = parseDateParts(dateKeyB);
+  if (!a || !b) return false;
+  return a.year === b.year && a.monthIndex === b.monthIndex;
+}
+
+function getWeekStartUtc(dateKey) {
+  const parts = parseDateParts(dateKey);
+  if (!parts) return null;
+  const utc = Date.UTC(parts.year, parts.monthIndex, parts.day);
+  const weekDay = new Date(utc).getUTCDay(); // 0 = Dom ... 6 = Sáb
+  return utc - weekDay * 86400000;
+}
+
+export function isMesmaSemana(dateKeyA, dateKeyB) {
+  const startA = getWeekStartUtc(dateKeyA);
+  const startB = getWeekStartUtc(dateKeyB);
+  if (startA === null || startB === null) return false;
+  return startA === startB;
+}
+
 export function parseDateParts(dateStr) {
   if (!dateStr || typeof dateStr !== "string") return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
@@ -127,7 +173,121 @@ export function getMatchingVinculo(escala, dateKey) {
   );
 }
 
-export function avaliarDiaNaEscala(escala, year, monthIndex, day) {
+export function buildFeriadosMap(feriados) {
+  const map = new Map();
+  if (!Array.isArray(feriados)) return map;
+
+  for (const item of feriados) {
+    if (!item || typeof item !== "object") continue;
+    const dateKey =
+      typeof item.date === "string" ? item.date.trim().slice(0, 10) : "";
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !name) continue;
+
+    const existing = map.get(dateKey);
+    if (existing) {
+      if (!existing.items.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
+        existing.items.push(item);
+        existing.name = existing.items.map((f) => f.name).join(" / ");
+      }
+    } else {
+      map.set(dateKey, {
+        date: dateKey,
+        name,
+        type: item.type || "national",
+        state: item.state || "",
+        items: [item],
+      });
+    }
+  }
+
+  return map;
+}
+
+function getFeriadoFromMap(feriadosMap, dateKey) {
+  if (!feriadosMap) return null;
+  if (feriadosMap instanceof Map) {
+    return feriadosMap.get(dateKey) || null;
+  }
+  if (typeof feriadosMap === "object") {
+    return feriadosMap[dateKey] || null;
+  }
+  return null;
+}
+
+/**
+ * Calcula a previsão de pagamento do mês (5º dia útil).
+ * Pela regra trabalhista (CLT), sábado conta como dia útil (domingos e feriados não).
+ * Caso o 5º dia útil caia em sábado ou domingo, antecipa o pagamento para a sexta-feira
+ * (ou dia útil bancário anterior caso a sexta-feira também seja feriado).
+ */
+export function calcularPrevisaoPagamento(year, monthIndex, feriadosMap = null) {
+  const totalDays = new Date(year, monthIndex + 1, 0).getDate();
+  let diasUteis = 0;
+  let quintoDiaUtilDay = null;
+  let quintoDiaUtilWeekDay = null;
+
+  for (let day = 1; day <= totalDays; day++) {
+    const weekDay = new Date(year, monthIndex, day, 12, 0, 0).getDay();
+    const dateKey = toDateKey(year, monthIndex, day);
+    const isSunday = weekDay === 0;
+    const isHoliday = Boolean(getFeriadoFromMap(feriadosMap, dateKey));
+
+    if (!isSunday && !isHoliday) {
+      diasUteis++;
+      if (diasUteis === 5) {
+        quintoDiaUtilDay = day;
+        quintoDiaUtilWeekDay = weekDay;
+        break;
+      }
+    }
+  }
+
+  if (quintoDiaUtilDay === null) return null;
+
+  const quintoDiaUtilDateKey = toDateKey(year, monthIndex, quintoDiaUtilDay);
+  let pagamentoDay = quintoDiaUtilDay;
+  let pagamentoWeekDay = quintoDiaUtilWeekDay;
+
+  if (pagamentoWeekDay === 6 || pagamentoWeekDay === 0) {
+    // Adianta para sexta-feira (e recua se a sexta também for feriado)
+    let candidate = pagamentoDay - 1;
+    while (candidate >= 1) {
+      const candidateWeekDay = new Date(year, monthIndex, candidate, 12, 0, 0).getDay();
+      const candidateKey = toDateKey(year, monthIndex, candidate);
+      const isWeekend = candidateWeekDay === 0 || candidateWeekDay === 6;
+      const isHoliday = Boolean(getFeriadoFromMap(feriadosMap, candidateKey));
+      if (!isWeekend && !isHoliday) {
+        pagamentoDay = candidate;
+        pagamentoWeekDay = candidateWeekDay;
+        break;
+      }
+      candidate--;
+    }
+  }
+
+  const pagamentoDateKey = toDateKey(year, monthIndex, pagamentoDay);
+
+  return {
+    dateKey: pagamentoDateKey,
+    day: pagamentoDay,
+    year,
+    monthIndex,
+    weekDay: pagamentoWeekDay,
+    quintoDiaUtilDateKey,
+    quintoDiaUtilDay,
+    quintoDiaUtilWeekDay,
+    adiantado: pagamentoDateKey !== quintoDiaUtilDateKey,
+  };
+}
+
+export function avaliarDiaNaEscala(
+  escala,
+  year,
+  monthIndex,
+  day,
+  feriadosMap = null
+) {
   const dateObj = new Date(year, monthIndex, day, 12, 0, 0);
   const weekDayIndex = dateObj.getDay();
   const dayCode = DIA_WEEK_TO_CODE[weekDayIndex];
@@ -193,6 +353,20 @@ export function avaliarDiaNaEscala(escala, year, monthIndex, day) {
     };
   }
 
+  // Na escala 5x2, feriados não são exibidos como dia trabalhado
+  const dateKey = toDateKey(year, monthIndex, day);
+  const feriado = getFeriadoFromMap(feriadosMap, dateKey);
+  if (feriado) {
+    return {
+      status: "feriado",
+      label: `Feriado — ${feriado.name}`,
+      shortLabel: "Feriado",
+      horario: "",
+      escala,
+      feriado,
+    };
+  }
+
   // Padrão 5x2: Segunda a Sexta são dias úteis; Sábado e Domingo são folga
   if (weekDayIndex === 0 || weekDayIndex === 6) {
     return {
@@ -226,7 +400,7 @@ export function avaliarDiaNaEscala(escala, year, monthIndex, day) {
   };
 }
 
-export function resolverEscalaParaData(escalas, dateStr) {
+export function resolverEscalaParaData(escalas, dateStr, feriadosMap = null) {
   const parts = parseDateParts(dateStr);
   if (!parts || !Array.isArray(escalas)) return null;
   const dateKey = toDateKey(parts.year, parts.monthIndex, parts.day);
@@ -237,7 +411,13 @@ export function resolverEscalaParaData(escalas, dateStr) {
       return {
         dateKey,
         vinculo,
-        ...avaliarDiaNaEscala(escala, parts.year, parts.monthIndex, parts.day),
+        ...avaliarDiaNaEscala(
+          escala,
+          parts.year,
+          parts.monthIndex,
+          parts.day,
+          feriadosMap
+        ),
       };
     }
   }

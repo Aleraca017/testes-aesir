@@ -5,6 +5,7 @@ import {
   Search,
   Activity,
   ShieldCog,
+  ShieldCheck,
   Users,
   Network,
   ClipboardList,
@@ -18,8 +19,10 @@ import {
   UserSearch,
   UserCheck,
   ClipboardCheck,
+  Briefcase,
   Ticket,
   FilePlus2,
+  History,
   BrainCircuit,
   RadioTower,
   ClipboardList as ClipboardListIcon,
@@ -40,37 +43,19 @@ import {
   FileSearchCorner,
   BoxesLinked,
   Gauge,
-  Newspaper
+  Newspaper,
+  UserGroup,
+  CalendarArrowRight,
+  CalendarClock,
+  Target,
+  ShieldUser,
+  IdCardLanyard,
+  Binoculars,
+  DoorClosedCog,
+  SquareKanban
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
-  {
-    id: "tickets",
-    label: "Tickets",
-    href: "/tickets",
-    icon: Ticket,
-    color: "zinc",
-    activeClass:
-      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
-    hoverClass:
-      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
-    iconColorClass: "text-zinc-600 dark:text-zinc-400",
-    dotClass: "bg-zinc-500",
-    children: [
-      {
-        id: "tickets-cliente-nova",
-        label: "Nova Solicitação",
-        href: "/tickets/cliente/nova",
-        icon: FilePlus2,
-      },
-      {
-        id: "tickets-interno-tratativas",
-        label: "Tratativas",
-        href: "/tickets/interno/tratativas",
-        icon: ClipboardListIcon,
-      },
-    ],
-  },
   {
     id: "gerencia",
     label: "Gerência",
@@ -89,6 +74,33 @@ export const SIDEBAR_MENU = [
         label: "Usuários",
         href: "/gerencia/usuarios",
         icon: Users,
+        children: [
+          {
+            id: "gerencia-usuarios-internos",
+            label: "Usuários Internos",
+            href: "/gerencia/usuarios/internos",
+            icon: ShieldUser,
+          },
+          {
+            id: "gerencia-usuarios-clientes",
+            label: "Usuários de Clientes",
+            href: "/gerencia/usuarios/clientes",
+            icon: IdCardLanyard,
+          },
+          {
+            id: "gerencia-usuarios-prestadores",
+            label: "Usuários de Prestadores",
+            href: "/gerencia/usuarios/prestadores",
+            icon: Binoculars,
+            badge: "Em breve",
+          },
+          {
+            id: "gerencia-usuarios-grupos-acesso",
+            label: "Grupos de Acesso",
+            href: "/gerencia/usuarios/grupos-acesso",
+            icon: DoorClosedCog,
+          },
+        ],
       },
       {
         id: "gerencia-equipes",
@@ -125,33 +137,6 @@ export const SIDEBAR_MENU = [
         label: "DOP",
         href: "/gerencia/dop",
         icon: Radio,
-      },
-    ],
-  },
-  {
-    id: "escalas",
-    label: "Escalas",
-    href: "/escalas",
-    icon: CalendarRange,
-    color: "zinc",
-    activeClass:
-      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
-    hoverClass:
-      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
-    iconColorClass: "text-zinc-600 dark:text-zinc-400",
-    dotClass: "bg-zinc-500",
-    children: [
-      {
-        id: "escalas-minha-escala",
-        label: "Minha Escala",
-        href: "/escalas/minha-escala",
-        icon: CalendarDays,
-      },
-      {
-        id: "escalas-aprovar-trocas",
-        label: "Aprovar Trocas",
-        href: "/escalas/aprovar-trocas",
-        icon: ArrowLeftRight,
       },
     ],
   },
@@ -295,6 +280,12 @@ export const SIDEBAR_MENU = [
             icon: FileSearchCorner
           },
           {
+            id: "inteligencia-sindicancia-metas",
+            label: "Metas",
+            href: "/inteligencia/sindicancia/metas",
+            icon: Target,
+          },
+          {
             id: "inteligencia-sindicancia-integracao",
             label: "Integração (SCi2)",
             href: "/inteligencia/sindicancia/integracao",
@@ -310,6 +301,35 @@ export const SIDEBAR_MENU = [
       },
     ],
   },
+  
+  {
+    id: "escalas",
+    label: "Escalas",
+    href: "/escalas",
+    icon: CalendarRange,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "escalas-minha-escala",
+        label: "Minha Escala",
+        href: "/escalas/minha-escala",
+        icon: CalendarDays,
+      },
+      {
+        id: "escalas-aprovar-trocas",
+        label: "Aprovar Trocas",
+        href: "/escalas/aprovar-trocas",
+        icon: ArrowLeftRight,
+      },
+    ],
+  },
+  
   {
     id: "recrutamento",
     label: "Recrutamento",
@@ -335,6 +355,67 @@ export const SIDEBAR_MENU = [
         href: "/recrutamento/recrutamento-agentes",
         icon: ClipboardCheck,
       },
+    ],
+  },
+  {
+    id: "tickets",
+    label: "Tickets",
+    href: "/tickets",
+    icon: Ticket,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "tickets-cliente-nova",
+        label: "Nova Solicitação",
+        href: "/tickets/cliente/nova",
+        icon: FilePlus2,
+      },
+      {
+        id: "tickets-cliente-historico",
+        label: "Histórico",
+        href: "/tickets/cliente/historico",
+        icon: History,
+      },
+      {
+        id: "tickets-interno-tratativas",
+        label: "Tratativas",
+        href: "/tickets/interno/tratativas",
+        icon: ClipboardListIcon,
+      },
+    ],
+  },
+  {
+    id: "rh",
+    label: "RH",
+    href: "/rh",
+    icon: UserGroup,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "rh-schedule",
+        label: "Escala da Operação",
+        href: "/rh/schedule",
+        icon: CalendarArrowRight,
+      },
+      {
+        id: "tickets-cliente-historico",
+        label: "Histórico",
+        href: "/rh/historico-trocas",
+        icon: CalendarClock,
+      },
+      
     ],
   },
   {
@@ -372,6 +453,19 @@ export const SIDEBAR_MENU = [
 
       
     ]
+  },
+  {
+    id: "planner",
+    label: "Planner",
+    href: "/planner",
+    icon: SquareKanban,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
   },
   {
     id: "desenvolvedor",

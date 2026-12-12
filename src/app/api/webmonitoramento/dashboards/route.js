@@ -4,6 +4,7 @@ import { Filter, getFirestore } from "firebase-admin/firestore";
 import { app, adminDb, webmonitoramentoDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getRequiredRoutePermission, hasPermission } from "@/lib/access";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 
 const PERMISSAO_VISUALIZAR_INTERNO = "visualizar_webmonitoramento";
 
@@ -232,8 +233,8 @@ function getDefaultDateRangeMs() {
 
 async function resolveUserContext(access) {
   const uid = access.uid;
-  const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-  const userData = userSnap.exists ? userSnap.data() || {} : {};
+  const userSnap = await getUsuarioDocSnapshot(uid, { role: access.role });
+  const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
   const userClienteId =
     typeof userData.clienteId === "string" && userData.clienteId.trim()

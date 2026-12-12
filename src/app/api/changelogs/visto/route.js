@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp, FieldValue } from "@/lib/firebase";
 import { requireApiSession } from "@/lib/authorize";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { isSameOrigin } from "@/lib/security";
 
 // POST /api/changelogs/visto -> Registra que o usuário visualizou o changelog
@@ -37,7 +38,7 @@ export async function POST(request) {
     const docRef = adminDb.collection("changelogs").doc(changelogId.trim());
     const [changelogSnap, userSnap] = await Promise.all([
       docRef.get(),
-      adminDb.collection("usuarios").doc(session.uid).get(),
+      getUsuarioDocSnapshot(session.uid, { role: session.role }),
     ]);
 
     if (!changelogSnap.exists) {
@@ -56,7 +57,7 @@ export async function POST(request) {
     );
 
     if (!jaRegistrado) {
-      const userData = userSnap.exists ? userSnap.data() : {};
+      const userData = userSnap?.exists ? userSnap.data() : {};
       const nome = userData.nome || session.name || "Colaborador";
       const agora = Timestamp.now();
 

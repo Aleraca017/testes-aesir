@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase";
 import { getUserProfile } from "@/lib/user-profile";
+import { USUARIOS_CLIENTES_COLLECTION } from "@/lib/usuarios-collections";
 import {
   SESSION_COOKIE_NAME,
   SESSION_DURATION_SECONDS,
@@ -160,8 +161,39 @@ export async function POST(request) {
       );
     }
 
-    // Valida o idToken (assinatura/emissor) e cria o session cookie assinado pelo Firebase
+    // Valida o idToken (assinatura/emissor) e bloqueia contas de cliente na plataforma interna
     const decoded = await adminAuth.verifyIdToken(authData.idToken, true);
+
+    // Atalho sem consulta ao Firestore quando o claim já identifica conta de cliente
+    let profile = null;
+    let isClientAccount = decoded.role === "cliente";
+
+    if (!isClientAccount) {
+      profile = await getUserProfile(decoded.uid, { role: decoded.role });
+      isClientAccount =
+        decoded.role !== "adm" &&
+        (profile?.collection === USUARIOS_CLIENTES_COLLECTION ||
+          profile?.extra?.tipoUsuario === "cliente" ||
+          (typeof profile?.extra?.clienteId === "string" &&
+            profile.extra.clienteId.trim() !== ""));
+    }
+
+    if (isClientAccount) {
+      await auditLog("login_cliente_bloqueado_interno", {
+        ip,
+        uid: decoded.uid,
+        email: maskEmail(decoded.email),
+      });
+      const deniedResponse = fail(
+        403,
+        "INTERNAL_ACCESS_DENIED",
+        "Acesso restrito a colaboradores internos",
+        "Contas de cliente não têm acesso à plataforma interna do AESIR. Utilize o Portal do Cliente."
+      );
+      deniedResponse.headers.set("Cache-Control", "no-store");
+      return deniedResponse;
+    }
+
     const sessionCookie = await adminAuth.createSessionCookie(authData.idToken, {
       expiresIn: SESSION_DURATION_SECONDS * 1000,
     });
@@ -172,8 +204,6 @@ export async function POST(request) {
       uid: decoded.uid,
       email: maskEmail(decoded.email),
     });
-
-    const profile = await getUserProfile(decoded.uid);
 
     const response = NextResponse.json({
       success: true,

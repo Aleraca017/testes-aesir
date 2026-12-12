@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, FieldValue } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getRequiredRoutePermission, hasPermission } from "@/lib/access";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 const PERMISSAO_CONFIGURAR = "configurar_webmonitoramento";
@@ -302,8 +303,8 @@ function normalizeConfigForModulos(rawConfig = {}, modulosAtivos = []) {
 
 async function resolveUserContext(access) {
   const uid = access.uid;
-  const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-  const userData = userSnap.exists ? userSnap.data() || {} : {};
+  const userSnap = await getUsuarioDocSnapshot(uid, { role: access.role });
+  const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
   const userClienteId =
     typeof userData.clienteId === "string" && userData.clienteId.trim()

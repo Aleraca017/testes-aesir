@@ -47,6 +47,51 @@ function sanitizeUsuarios(usuarios) {
   return Array.from(new Set(valid));
 }
 
+async function encontrarConflitosEscalaAtiva(uids, ignoreEscalaId = null) {
+  if (!Array.isArray(uids) || uids.length === 0) return [];
+
+  const conflitosMap = new Map();
+  const chunkSize = 30;
+
+  for (let i = 0; i < uids.length; i += chunkSize) {
+    const chunk = uids.slice(i, i + chunkSize);
+    const snap = await adminDb
+      .collection("escalas")
+      .where("usuarios", "array-contains-any", chunk)
+      .get();
+
+    snap.forEach((doc) => {
+      if (ignoreEscalaId && doc.id === ignoreEscalaId) return;
+      const data = doc.data() || {};
+      const escalaNome = data.nome || "Outra escala";
+      const escalaUsuarios = Array.isArray(data.usuarios) ? data.usuarios : [];
+
+      for (const uid of chunk) {
+        if (escalaUsuarios.includes(uid) && !conflitosMap.has(uid)) {
+          conflitosMap.set(uid, escalaNome);
+        }
+      }
+    });
+  }
+
+  if (conflitosMap.size === 0) return [];
+
+  const conflictUids = Array.from(conflitosMap.keys());
+  const userSnaps = await Promise.all(
+    conflictUids.map((uid) => adminDb.collection("usuarios").doc(uid).get())
+  );
+
+  return conflictUids.map((uid, idx) => {
+    const uSnap = userSnaps[idx];
+    const nome = uSnap?.exists ? uSnap.data()?.nome || uid : uid;
+    return {
+      uid,
+      nome,
+      escalaNome: conflitosMap.get(uid),
+    };
+  });
+}
+
 function usuarioPertenceDiretoria(userData, diretoriaId, diretoriaNome) {
   if (!userData) return false;
   if (diretoriaId && userData.diretoriaId === diretoriaId) return true;
@@ -367,6 +412,22 @@ export async function POST(request) {
     // 12x36 não contempla Home Office; forçado a []
     const sanitizedDiasHO = sanitizeDiasHomeOffice(diasHomeOffice, normalizedTipo);
     const sanitizedUsuarios = sanitizeUsuarios(usuarios);
+
+    const conflitos = await encontrarConflitosEscalaAtiva(sanitizedUsuarios);
+    if (conflitos.length > 0) {
+      const detalhes = conflitos
+        .map((c) => `${c.nome} (${c.escalaNome})`)
+        .join(", ");
+      return NextResponse.json(
+        {
+          code: "CONFLICT",
+          title: "Colaborador já vinculado a outra escala",
+          error: `Cada usuário pode estar ativo em apenas uma escala. Remova da escala anterior antes de vincular: ${detalhes}.`,
+        },
+        { status: 409 }
+      );
+    }
+
     const agora = Timestamp.now();
 
     // Mapeia configurações de vínculos enviadas pelo cliente (início e término futuro/opcional)
@@ -552,6 +613,25 @@ export async function PATCH(request) {
 
     if (Array.isArray(usuarios)) {
       novosUsuarios = sanitizeUsuarios(usuarios);
+
+      const conflitos = await encontrarConflitosEscalaAtiva(
+        novosUsuarios,
+        id.trim()
+      );
+      if (conflitos.length > 0) {
+        const detalhes = conflitos
+          .map((c) => `${c.nome} (${c.escalaNome})`)
+          .join(", ");
+        return NextResponse.json(
+          {
+            code: "CONFLICT",
+            title: "Colaborador já vinculado a outra escala",
+            error: `Cada usuário pode estar ativo em apenas uma escala. Remova da escala anterior antes de vincular: ${detalhes}.`,
+          },
+          { status: 409 }
+        );
+      }
+
       const prevUsuariosSet = new Set(existingData.usuarios || []);
       const novosUsuariosSet = new Set(novosUsuarios);
 

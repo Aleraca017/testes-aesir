@@ -19,7 +19,10 @@ function normalizePermissaoId(input) {
 // GET /api/gerencia/usuarios/grupos-acesso/catalogo-permissoes
 export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-usuarios", request });
+    const auth = await authorize({
+      rota: "gerencia-usuarios-grupos-acesso",
+      request,
+    });
     if (!auth.ok) return auth.response;
 
     const session = await getSession();
@@ -124,7 +127,7 @@ export async function POST(request) {
 
     // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -282,7 +285,7 @@ export async function DELETE(request) {
 
     // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -362,7 +365,7 @@ export async function PATCH(request) {
 
     // Alterar o catálogo exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });

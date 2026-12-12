@@ -1,0 +1,18 @@
+{
+  "name": "aesir-feeling-scraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud Run Job: notícias do Google News (RSS) por queries de sentimento -> Firestore (webmonitoramento)",
+  "scripts": {
+    "check-dups": "node --env-file=../../.env.local scripts/check-duplicates.js",
+    "start": "node src/index.js",
+    "dev": "node --env-file=../../.env.local src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0"
+  }
+}

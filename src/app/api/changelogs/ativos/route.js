@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase";
 import { requireApiSession } from "@/lib/authorize";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 
 // GET /api/changelogs/ativos -> Retorna os changelogs aplicáveis ao usuário logado
 export async function GET(request) {
@@ -16,11 +17,10 @@ export async function GET(request) {
       );
     }
 
-    const userSnap = await adminDb
-      .collection("usuarios")
-      .doc(session.uid)
-      .get();
-    const userData = userSnap.exists ? userSnap.data() : {};
+    const userSnap = await getUsuarioDocSnapshot(session.uid, {
+      role: session.role,
+    });
+    const userData = userSnap?.exists ? userSnap.data() : {};
     const grupoAcessoId = userData.grupoAcessoId || "";
     const role = session.role || "operador";
 

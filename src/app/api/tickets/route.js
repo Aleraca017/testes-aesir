@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 async function notificarPowerAutomateTicket(ticket) {
@@ -160,8 +161,8 @@ export async function GET(request) {
     const queryClienteId = searchParams.get("clienteId")?.trim() || "";
 
     const uid = auth.access.uid;
-    const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const userSnap = await getUsuarioDocSnapshot(uid, { role: auth.access.role });
+    const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
     const userClienteId =
       typeof userData.clienteId === "string" && userData.clienteId.trim()
@@ -449,8 +450,8 @@ export async function POST(request) {
     }
 
     const uid = auth.access.uid;
-    const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const userSnap = await getUsuarioDocSnapshot(uid, { role: auth.access.role });
+    const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
     const userClienteId =
       typeof userData.clienteId === "string" && userData.clienteId.trim()

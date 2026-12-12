@@ -577,7 +577,10 @@ export default function GerenciaClientesPage() {
     if (!podeGerenciarClientes) return;
     setModulosContratados((prev) => ({
       ...prev,
-      [chave]: { ativo: !prev[chave]?.ativo },
+      [chave]: {
+        ...(prev[chave] || {}),
+        ativo: !prev[chave]?.ativo,
+      },
     }));
   };
 

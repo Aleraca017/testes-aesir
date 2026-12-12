@@ -1,17 +1,250 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb, Timestamp } from "@/lib/firebase";
+import { adminAuth, adminDb, FieldValue, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { invalidateAccessCache } from "@/lib/access";
+import { canAccessRoute, invalidateAccessCache } from "@/lib/access";
+import {
+  USUARIOS_INTERNOS_COLLECTION,
+  USUARIOS_CLIENTES_COLLECTION,
+  getUsuarioDocSnapshot,
+} from "@/lib/usuarios-collections";
+import { sanitizeClientGroupPermissoes } from "@/lib/client-access-routes";
 import { auditLog, getClientIp, isSameOrigin, maskEmail } from "@/lib/security";
 
-const ALLOWED_ROLES = ["adm", "operador", "cliente"];
+const INTERNAL_ROLES = ["adm", "operador"];
+const ALLOWED_TIPOS = ["interno", "cliente"];
 
 function getDefaultPassword() {
   return `Odeen@${new Date().getFullYear()}`;
 }
 
-// GET /api/gerencia/usuarios -> Lista usuários do Auth mesclados com o Firestore (db 'interno')
-// Se ?scope=auxiliares, busca apenas clientes, uens e diretorias sob demanda (ao abrir a Sheet de criação/edição)
+function getRouteIdForTipo(tipo) {
+  if (tipo === "cliente") return "gerencia-usuarios-clientes";
+  if (tipo === "prestador") return "gerencia-usuarios-prestadores";
+  return "gerencia-usuarios-internos";
+}
+
+function resolveTipoUsuario(authUser, fsData = {}) {
+  const claimRole = authUser?.customClaims?.role;
+  if (fsData?.tipoUsuario === "prestador" || claimRole === "prestador") {
+    return "prestador";
+  }
+  if (
+    Boolean(fsData?.clienteId) ||
+    claimRole === "cliente" ||
+    fsData?.tipoUsuario === "cliente"
+  ) {
+    return "cliente";
+  }
+  return "interno";
+}
+
+async function listAllAuthUsers() {
+  const users = [];
+  let pageToken;
+  let pages = 0;
+
+  do {
+    const result = await adminAuth.listUsers(1000, pageToken);
+    users.push(...result.users);
+    pageToken = result.pageToken;
+    pages += 1;
+  } while (pageToken && pages < 10);
+
+  return users;
+}
+
+async function resolveClienteData(clienteId) {
+  if (typeof clienteId !== "string" || !clienteId.trim()) return null;
+  const cliSnap = await adminDb.collection("clientes").doc(clienteId.trim()).get();
+  if (!cliSnap.exists) return null;
+  const cliData = cliSnap.data() || {};
+  return {
+    clienteId: cliSnap.id,
+    clienteNome: cliData.nome || null,
+    clienteCor: cliData.corSistema || "#3b82f6",
+  };
+}
+
+async function resolveUenData(uenId) {
+  const empty = {
+    uenId: null,
+    uenNome: null,
+    diretoriaId: null,
+    diretoriaNome: null,
+  };
+  if (typeof uenId !== "string" || !uenId.trim()) return empty;
+
+  const uenSnap = await adminDb.collection("uens").doc(uenId.trim()).get();
+  if (!uenSnap.exists) return empty;
+
+  const uenData = uenSnap.data() || {};
+  const resolvedUenId = uenSnap.id;
+  const resolvedUenNome = uenData.nome || null;
+  let resolvedDiretoriaId = null;
+  let resolvedDiretoriaNome = null;
+
+  const rawDirId = uenData.diretoriaId || uenData.diretoriaID || "";
+  if (rawDirId) {
+    resolvedDiretoriaId = rawDirId;
+    const dirSnap = await adminDb.collection("diretorias").doc(rawDirId).get();
+    if (dirSnap.exists) {
+      resolvedDiretoriaNome = dirSnap.data()?.nome || null;
+    }
+  }
+
+  return {
+    uenId: resolvedUenId,
+    uenNome: resolvedUenNome,
+    diretoriaId: resolvedDiretoriaId,
+    diretoriaNome: resolvedDiretoriaNome,
+  };
+}
+
+async function resolveGrupoAcessoCliente(grupoAcessoId) {
+  if (typeof grupoAcessoId !== "string" || !grupoAcessoId.trim()) {
+    return { valid: true, grupo: null };
+  }
+  const cleanId = grupoAcessoId.trim();
+  const snap = await adminDb.collection("grupos_acesso").doc(cleanId).get();
+  if (!snap.exists) {
+    return {
+      valid: false,
+      status: 404,
+      title: "Grupo de acesso não encontrado",
+      error: "O grupo de acesso selecionado não foi encontrado no sistema.",
+    };
+  }
+  const data = snap.data() || {};
+  if (data.tipo !== "cliente") {
+    return {
+      valid: false,
+      status: 400,
+      title: "Grupo incompatível",
+      error:
+        "Usuários de clientes só podem ser vinculados a grupos de acesso do tipo Cliente.",
+    };
+  }
+  return {
+    valid: true,
+    grupo: {
+      id: snap.id,
+      nome: data.nome || "Grupo sem nome",
+      permissoes: sanitizeClientGroupPermissoes(data.permissoes || []),
+    },
+  };
+}
+
+async function syncUsuarioGrupoAcessoMembership({
+  uid,
+  previousGrupoId = null,
+  nextGrupoId = null,
+}) {
+  const prevId =
+    typeof previousGrupoId === "string" && previousGrupoId.trim()
+      ? previousGrupoId.trim()
+      : null;
+  const nextId =
+    typeof nextGrupoId === "string" && nextGrupoId.trim()
+      ? nextGrupoId.trim()
+      : null;
+
+  if (prevId === nextId && !nextId) return;
+
+  const ops = [];
+  if (prevId && prevId !== nextId) {
+    ops.push(
+      adminDb
+        .collection("grupos_acesso")
+        .doc(prevId)
+        .update({
+          membros: FieldValue.arrayRemove(uid),
+          atualizadoEm: Timestamp.now(),
+        })
+        .catch(() => {})
+    );
+  }
+  if (nextId) {
+    ops.push(
+      adminDb
+        .collection("grupos_acesso")
+        .doc(nextId)
+        .update({
+          membros: FieldValue.arrayUnion(uid),
+          atualizadoEm: Timestamp.now(),
+        })
+        .catch(() => {})
+    );
+  }
+  if (ops.length > 0) {
+    await Promise.all(ops);
+  }
+}
+
+function serializeUsuario(authUser, fsData = {}, clientGroupsMap = null) {
+  const criadoEmDate = fsData.criadoEm?.toDate
+    ? fsData.criadoEm.toDate().toISOString()
+    : authUser.metadata?.creationTime || null;
+
+  const tipoUsuario = resolveTipoUsuario(authUser, fsData);
+  const clienteId = fsData.clienteId || null;
+  const role =
+    tipoUsuario === "cliente"
+      ? "cliente"
+      : authUser.customClaims?.role === "adm"
+      ? "adm"
+      : "operador";
+
+  let grupoAcessoId =
+    typeof fsData.grupoAcessoId === "string" && fsData.grupoAcessoId.trim()
+      ? fsData.grupoAcessoId.trim()
+      : null;
+  let grupoAcessoNome = null;
+  let grupoPermissoes = [];
+
+  if (tipoUsuario === "cliente" && clientGroupsMap && grupoAcessoId) {
+    const grp = clientGroupsMap.get(grupoAcessoId);
+    if (grp && grp.membros.includes(authUser.uid)) {
+      grupoAcessoNome = grp.nome;
+      grupoPermissoes = grp.permissoes;
+    } else {
+      // Vínculo inconsistente ou grupo removido
+      grupoAcessoId = null;
+    }
+  }
+
+  return {
+    uid: authUser.uid,
+    tipoUsuario,
+    nome: fsData.nome || authUser.displayName || "",
+    email: fsData.email || authUser.email || "",
+    cargo: fsData.cargo || "",
+    role,
+    clienteId,
+    clienteNome: fsData.clienteNome || null,
+    clienteCor: fsData.clienteCor || null,
+    timeCliente:
+      clienteId &&
+      typeof fsData.timeCliente === "string" &&
+      fsData.timeCliente.trim()
+        ? fsData.timeCliente.trim()
+        : null,
+    grupoAcessoId,
+    grupoAcessoNome,
+    grupoPermissoes,
+    uenId: fsData.uenId || null,
+    uenNome: fsData.uenNome || null,
+    diretoriaId: fsData.diretoriaId || null,
+    diretoriaNome: fsData.diretoriaNome || null,
+    avatarUrl: fsData.avatarUrl || authUser.photoURL || "",
+    disabled: Boolean(authUser.disabled),
+    criadoEm: criadoEmDate,
+    sincronizadoFirestore: Boolean(fsData && Object.keys(fsData).length > 0),
+  };
+}
+
+// GET /api/gerencia/usuarios -> Lista usuários filtrados por tipo ('interno' | 'cliente')
+// ?scope=clientes -> lista clientes sob demanda (exclusivo para rota de usuários clientes)
+// ?scope=uens -> lista UENs e diretorias sob demanda (exclusivo para rota de usuários internos)
 export async function GET(request) {
   try {
     const auth = await authorize({ rota: "gerencia-usuarios", request });
@@ -30,8 +263,15 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get("scope");
 
-    // Busca sob demanda exclusiva de Clientes (ao clicar no select de Cliente Vinculado)
+    // Busca sob demanda exclusiva de Clientes (rota de usuários Clientes)
     if (scope === "clientes") {
+      if (!canAccessRoute(auth.access, "gerencia-usuarios-clientes")) {
+        return NextResponse.json(
+          { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+          { status: 403 }
+        );
+      }
+
       const clientesSnap = await adminDb.collection("clientes").get();
       const clientes = [];
       clientesSnap.forEach((doc) => {
@@ -47,8 +287,42 @@ export async function GET(request) {
       return NextResponse.json({ clientes });
     }
 
-    // Busca sob demanda exclusiva de UENs e Diretorias (ao clicar no select de UEN)
+    // Busca sob demanda exclusiva de Grupos de Acesso do tipo Cliente (rota de usuários Clientes)
+    if (scope === "grupos_cliente") {
+      if (!canAccessRoute(auth.access, "gerencia-usuarios-clientes")) {
+        return NextResponse.json(
+          { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+          { status: 403 }
+        );
+      }
+
+      const gruposSnap = await adminDb
+        .collection("grupos_acesso")
+        .where("tipo", "==", "cliente")
+        .get();
+      const gruposCliente = [];
+      gruposSnap.forEach((doc) => {
+        const data = doc.data() || {};
+        gruposCliente.push({
+          id: doc.id,
+          nome: data.nome || "Grupo sem nome",
+          descricao: data.descricao || "",
+          permissoes: sanitizeClientGroupPermissoes(data.permissoes || []),
+        });
+      });
+      gruposCliente.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      return NextResponse.json({ gruposCliente });
+    }
+
+    // Busca sob demanda exclusiva de UENs e Diretorias (rota de usuários Internos)
     if (scope === "uens") {
+      if (!canAccessRoute(auth.access, "gerencia-usuarios-internos")) {
+        return NextResponse.json(
+          { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+          { status: 403 }
+        );
+      }
+
       const [uensSnap, diretoriasSnap] = await Promise.all([
         adminDb.collection("uens").get(),
         adminDb.collection("diretorias").get(),
@@ -84,52 +358,98 @@ export async function GET(request) {
       return NextResponse.json({ uens, diretorias });
     }
 
-    // Listagem padrão da página: consulta apenas Auth e a coleção 'usuarios' (evita leituras desnecessárias de clientes, uens e diretorias)
-    const [listUsersResult, firestoreSnap] = await Promise.all([
-      adminAuth.listUsers(200),
-      adminDb.collection("usuarios").get(),
-    ]);
+    const rawTipo = (searchParams.get("tipo") || "interno").trim().toLowerCase();
+    if (!ALLOWED_TIPOS.includes(rawTipo)) {
+      return NextResponse.json(
+        { code: "INVALID_INPUT", error: "Tipo de usuário inválido." },
+        { status: 400 }
+      );
+    }
 
+    if (!canAccessRoute(auth.access, getRouteIdForTipo(rawTipo))) {
+      return NextResponse.json(
+        { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+        { status: 403 }
+      );
+    }
+
+    let authUsers;
     const firestoreMap = new Map();
-    firestoreSnap.forEach((doc) => {
-      firestoreMap.set(doc.id, doc.data());
-    });
+    let clientGroupsMap = null;
 
-    const usuarios = listUsersResult.users.map((authUser) => {
-      const fsData = firestoreMap.get(authUser.uid) || {};
-      const criadoEmDate = fsData.criadoEm?.toDate
-        ? fsData.criadoEm.toDate().toISOString()
-        : authUser.metadata?.creationTime || null;
+    if (rawTipo === "cliente") {
+      const [
+        usersResult,
+        clientUsersSnap,
+        legacyClientSnap,
+        clientGroupsSnap,
+      ] = await Promise.all([
+        listAllAuthUsers(),
+        adminDb.collection(USUARIOS_CLIENTES_COLLECTION).get(),
+        adminDb
+          .collection(USUARIOS_INTERNOS_COLLECTION)
+          .where("clienteId", "!=", null)
+          .get(),
+        adminDb
+          .collection("grupos_acesso")
+          .where("tipo", "==", "cliente")
+          .get(),
+      ]);
+      authUsers = usersResult;
 
-      const clienteId = fsData.clienteId || null;
-      const uenId = fsData.uenId || null;
-      const diretoriaId = fsData.diretoriaId || null;
+      clientGroupsMap = new Map();
+      clientGroupsSnap.forEach((doc) => {
+        const gData = doc.data() || {};
+        clientGroupsMap.set(doc.id, {
+          id: doc.id,
+          nome: gData.nome || "Grupo sem nome",
+          permissoes: sanitizeClientGroupPermissoes(gData.permissoes || []),
+          membros: Array.isArray(gData.membros) ? gData.membros : [],
+        });
+      });
 
-      return {
-        uid: authUser.uid,
-        nome: fsData.nome || authUser.displayName || "",
-        email: fsData.email || authUser.email || "",
-        cargo: fsData.cargo || "",
-        role: authUser.customClaims?.role || "operador",
-        clienteId,
-        clienteNome: fsData.clienteNome || null,
-        clienteCor: fsData.clienteCor || null,
-        timeCliente:
-          clienteId &&
-          typeof fsData.timeCliente === "string" &&
-          fsData.timeCliente.trim()
-            ? fsData.timeCliente.trim()
-            : null,
-        uenId,
-        uenNome: fsData.uenNome || null,
-        diretoriaId,
-        diretoriaNome: fsData.diretoriaNome || null,
-        avatarUrl: fsData.avatarUrl || authUser.photoURL || "",
-        disabled: Boolean(authUser.disabled),
-        criadoEm: criadoEmDate,
-        sincronizadoFirestore: firestoreMap.has(authUser.uid),
-      };
-    });
+      legacyClientSnap.forEach((doc) => {
+        firestoreMap.set(doc.id, doc.data());
+      });
+      clientUsersSnap.forEach((doc) => {
+        firestoreMap.set(doc.id, doc.data());
+      });
+
+      const missingClientRefs = authUsers
+        .filter(
+          (u) =>
+            u.customClaims?.role === "cliente" && !firestoreMap.has(u.uid)
+        )
+        .map((u) =>
+          adminDb.collection(USUARIOS_INTERNOS_COLLECTION).doc(u.uid)
+        );
+
+      if (missingClientRefs.length > 0) {
+        const legacySnaps = await adminDb.getAll(...missingClientRefs);
+        legacySnaps.forEach((snap) => {
+          if (snap.exists) {
+            firestoreMap.set(snap.id, snap.data());
+          }
+        });
+      }
+    } else {
+      const [usersResult, firestoreSnap] = await Promise.all([
+        listAllAuthUsers(),
+        adminDb.collection(USUARIOS_INTERNOS_COLLECTION).get(),
+      ]);
+      authUsers = usersResult;
+
+      firestoreSnap.forEach((doc) => {
+        firestoreMap.set(doc.id, doc.data());
+      });
+    }
+
+    const usuarios = authUsers
+      .map((authUser) => {
+        const fsData = firestoreMap.get(authUser.uid) || {};
+        return serializeUsuario(authUser, fsData, clientGroupsMap);
+      })
+      .filter((u) => u.tipoUsuario === rawTipo);
 
     usuarios.sort((a, b) => {
       const dateA = a.criadoEm ? new Date(a.criadoEm).getTime() : 0;
@@ -153,7 +473,7 @@ export async function GET(request) {
   }
 }
 
-// POST /api/gerencia/usuarios -> Cria novo usuário no Firebase Auth (senha padrão 'Odeen@' + anoAtual + claim role) e Firestore (db 'interno')
+// POST /api/gerencia/usuarios -> Cria novo usuário interno ou usuário de cliente
 export async function POST(request) {
   const ip = getClientIp(request);
 
@@ -165,7 +485,6 @@ export async function POST(request) {
       );
     }
 
-    // Exige estritamente a permissão 'criar_usuario = true' (inclusive para administradores)
     const auth = await authorize({
       rota: "gerencia-usuarios",
       acao: "criar_usuario",
@@ -185,130 +504,193 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { nome, email, cargo, role, clienteId, timeCliente, uenId } = body ?? {};
+    const {
+      tipo,
+      nome,
+      email,
+      cargo,
+      role,
+      clienteId,
+      timeCliente,
+      grupoAcessoId,
+      uenId,
+    } = body ?? {};
+
+    const targetTipo =
+      typeof tipo === "string" ? tipo.trim().toLowerCase() : "interno";
+
+    if (!ALLOWED_TIPOS.includes(targetTipo)) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          title: "Tipo de usuário inválido",
+          error: "Selecione um tipo de usuário válido para cadastro.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!canAccessRoute(auth.access, getRouteIdForTipo(targetTipo))) {
+      return NextResponse.json(
+        { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+        { status: 403 }
+      );
+    }
 
     if (
       typeof nome !== "string" ||
       !nome.trim() ||
       typeof email !== "string" ||
-      !email.trim() ||
-      typeof cargo !== "string" ||
-      !cargo.trim()
+      !email.trim()
     ) {
       return NextResponse.json(
         {
           code: "INVALID_INPUT",
           title: "Dados incompletos",
-          error: "Preencha nome, e-mail e cargo para cadastrar o usuário.",
+          error: "Preencha nome e e-mail para cadastrar o usuário.",
         },
         { status: 400 }
       );
     }
 
     const defaultPassword = getDefaultPassword();
-    const normalizedRole = ALLOWED_ROLES.includes(role) ? role : "operador";
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedNome = nome.trim();
-    const normalizedCargo = cargo.trim();
-    const normalizedClienteId =
-      typeof clienteId === "string" && clienteId.trim()
-        ? clienteId.trim()
-        : null;
-    const normalizedTimeCliente =
-      normalizedClienteId &&
-      typeof timeCliente === "string" &&
-      timeCliente.trim()
-        ? timeCliente.trim()
-        : null;
+    const normalizedCargo = typeof cargo === "string" ? cargo.trim() : "";
 
-    let resolvedClienteId = null;
-    let resolvedClienteNome = null;
-    let resolvedClienteCor = null;
+    let normalizedRole = "operador";
+    let clienteFields = {
+      clienteId: null,
+      clienteNome: null,
+      clienteCor: null,
+      timeCliente: null,
+      grupoAcessoId: null,
+    };
+    let resolvedGrupoCliente = null;
+    let uenFields = {
+      uenId: null,
+      uenNome: null,
+      diretoriaId: null,
+      diretoriaNome: null,
+    };
 
-    if (normalizedClienteId) {
-      const cliSnap = await adminDb
-        .collection("clientes")
-        .doc(normalizedClienteId)
-        .get();
-      if (cliSnap.exists) {
-        const cliData = cliSnap.data() || {};
-        resolvedClienteId = cliSnap.id;
-        resolvedClienteNome = cliData.nome || null;
-        resolvedClienteCor = cliData.corSistema || "#3b82f6";
+    if (targetTipo === "interno") {
+      if (!normalizedCargo) {
+        return NextResponse.json(
+          {
+            code: "INVALID_INPUT",
+            title: "Dados incompletos",
+            error: "Preencha nome, e-mail e cargo para cadastrar o usuário.",
+          },
+          { status: 400 }
+        );
       }
+
+      normalizedRole = INTERNAL_ROLES.includes(role) ? role : "operador";
+      uenFields = await resolveUenData(uenId);
+    } else {
+      // Cadastro de usuário de cliente
+      const normalizedClienteId =
+        typeof clienteId === "string" && clienteId.trim()
+          ? clienteId.trim()
+          : null;
+
+      if (!normalizedClienteId) {
+        return NextResponse.json(
+          {
+            code: "INVALID_INPUT",
+            title: "Cliente obrigatório",
+            error: "Selecione o cliente vinculado para cadastrar este usuário.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const resolvedCliente = await resolveClienteData(normalizedClienteId);
+      if (!resolvedCliente) {
+        return NextResponse.json(
+          {
+            code: "NOT_FOUND",
+            title: "Cliente não encontrado",
+            error: "O cliente selecionado não foi encontrado no sistema.",
+          },
+          { status: 404 }
+        );
+      }
+
+      const grupoCheck = await resolveGrupoAcessoCliente(grupoAcessoId);
+      if (!grupoCheck.valid) {
+        return NextResponse.json(
+          {
+            code: grupoCheck.status === 404 ? "NOT_FOUND" : "INVALID_INPUT",
+            title: grupoCheck.title,
+            error: grupoCheck.error,
+          },
+          { status: grupoCheck.status }
+        );
+      }
+      resolvedGrupoCliente = grupoCheck.grupo;
+
+      normalizedRole = "cliente";
+      clienteFields = {
+        ...resolvedCliente,
+        timeCliente:
+          typeof timeCliente === "string" && timeCliente.trim()
+            ? timeCliente.trim()
+            : null,
+        grupoAcessoId: resolvedGrupoCliente ? resolvedGrupoCliente.id : null,
+      };
     }
 
-    let resolvedUenId = null;
-    let resolvedUenNome = null;
-    let resolvedDiretoriaId = null;
-    let resolvedDiretoriaNome = null;
-
-    if (typeof uenId === "string" && uenId.trim()) {
-      const uenSnap = await adminDb.collection("uens").doc(uenId.trim()).get();
-      if (uenSnap.exists) {
-        const uenData = uenSnap.data() || {};
-        resolvedUenId = uenSnap.id;
-        resolvedUenNome = uenData.nome || null;
-
-        const rawDirId = uenData.diretoriaId || uenData.diretoriaID || "";
-        if (rawDirId) {
-          resolvedDiretoriaId = rawDirId;
-          const dirSnap = await adminDb
-            .collection("diretorias")
-            .doc(rawDirId)
-            .get();
-          if (dirSnap.exists) {
-            resolvedDiretoriaNome = dirSnap.data()?.nome || null;
-          }
-        }
-      }
-    }
-
-    // 1. Cria o usuário no Firebase Authentication com a senha padrão 'Odeen@' + anoAtual
     const userRecord = await adminAuth.createUser({
       email: normalizedEmail,
       password: defaultPassword,
       displayName: normalizedNome,
     });
 
-    // 2. Configura exclusivamente a custom claim 'role' (adm | operador | cliente)
     await adminAuth.setCustomUserClaims(userRecord.uid, {
       role: normalizedRole,
     });
 
-    // 3. Registra no Firestore dentro do db 'interno', coleção 'usuarios', doc = uid
+    const targetCollection =
+      targetTipo === "cliente"
+        ? USUARIOS_CLIENTES_COLLECTION
+        : USUARIOS_INTERNOS_COLLECTION;
+
     const criadoEmTimestamp = Timestamp.now();
     const firestoreDoc = {
+      tipoUsuario: targetTipo,
       nome: normalizedNome,
       email: normalizedEmail,
       cargo: normalizedCargo,
-      clienteId: resolvedClienteId,
-      clienteNome: resolvedClienteNome,
-      clienteCor: resolvedClienteCor,
-      timeCliente: resolvedClienteId ? normalizedTimeCliente : null,
-      uenId: resolvedUenId,
-      uenNome: resolvedUenNome,
-      diretoriaId: resolvedDiretoriaId,
-      diretoriaNome: resolvedDiretoriaNome,
+      ...clienteFields,
+      ...uenFields,
       criadoEm: criadoEmTimestamp,
     };
 
-    await adminDb.collection("usuarios").doc(userRecord.uid).set(firestoreDoc);
+    await adminDb
+      .collection(targetCollection)
+      .doc(userRecord.uid)
+      .set(firestoreDoc);
+
+    if (targetTipo === "cliente" && resolvedGrupoCliente) {
+      await syncUsuarioGrupoAcessoMembership({
+        uid: userRecord.uid,
+        previousGrupoId: null,
+        nextGrupoId: resolvedGrupoCliente.id,
+      });
+    }
 
     await auditLog("usuario_criado", {
       ip,
       criadoPorUid: auth.access.uid,
       novoUid: userRecord.uid,
+      tipoUsuario: targetTipo,
       email: maskEmail(normalizedEmail),
       role: normalizedRole,
       cargo: normalizedCargo,
-      clienteId: resolvedClienteId,
-      clienteNome: resolvedClienteNome,
-      timeCliente: resolvedClienteId ? normalizedTimeCliente : null,
-      uenId: resolvedUenId,
-      uenNome: resolvedUenNome,
-      diretoriaId: resolvedDiretoriaId,
-      diretoriaNome: resolvedDiretoriaNome,
+      ...clienteFields,
+      ...uenFields,
     });
 
     return NextResponse.json(
@@ -317,18 +699,15 @@ export async function POST(request) {
         defaultPassword,
         usuario: {
           uid: userRecord.uid,
+          tipoUsuario: targetTipo,
           nome: normalizedNome,
           email: normalizedEmail,
           cargo: normalizedCargo,
           role: normalizedRole,
-          clienteId: resolvedClienteId,
-          clienteNome: resolvedClienteNome,
-          clienteCor: resolvedClienteCor,
-          timeCliente: resolvedClienteId ? normalizedTimeCliente : null,
-          uenId: resolvedUenId,
-          uenNome: resolvedUenNome,
-          diretoriaId: resolvedDiretoriaId,
-          diretoriaNome: resolvedDiretoriaNome,
+          ...clienteFields,
+          grupoAcessoNome: resolvedGrupoCliente?.nome || null,
+          grupoPermissoes: resolvedGrupoCliente?.permissoes || [],
+          ...uenFields,
           disabled: false,
           criadoEm: criadoEmTimestamp.toDate().toISOString(),
           sincronizadoFirestore: true,
@@ -372,7 +751,7 @@ export async function POST(request) {
   }
 }
 
-// PATCH /api/gerencia/usuarios -> Edita usuário, bloqueia/desbloqueia no Auth ou reseta senha para 'Odeen@' + anoAtual
+// PATCH /api/gerencia/usuarios -> Edita usuário, bloqueia/desbloqueia no Auth ou reseta senha
 export async function PATCH(request) {
   const ip = getClientIp(request);
 
@@ -400,12 +779,14 @@ export async function PATCH(request) {
     const body = await request.json();
     const {
       uid,
+      tipo,
       nome,
       email,
       cargo,
       role,
       clienteId,
       timeCliente,
+      grupoAcessoId,
       uenId,
       disabled,
       resetPassword,
@@ -426,6 +807,7 @@ export async function PATCH(request) {
       typeof role === "string" ||
       clienteId !== undefined ||
       timeCliente !== undefined ||
+      grupoAcessoId !== undefined ||
       uenId !== undefined ||
       resetPassword === true;
 
@@ -436,7 +818,6 @@ export async function PATCH(request) {
       );
     }
 
-    // Exige estritamente a permissão 'bloquear_usuarios = true' se for bloquear/desbloquear
     if (isTogglingBlock) {
       const blockAuth = await authorize({
         rota: "gerencia-usuarios",
@@ -447,7 +828,6 @@ export async function PATCH(request) {
       if (!blockAuth.ok) return blockAuth.response;
     }
 
-    // Exige estritamente a permissão 'editar_usuario = true' se for editar dados ou redefinir senha
     if (isEditingUser) {
       const editAuth = await authorize({
         rota: "gerencia-usuarios",
@@ -458,13 +838,49 @@ export async function PATCH(request) {
       if (!editAuth.ok) return editAuth.response;
     }
 
+    const existingAuthUser = await adminAuth.getUser(uid);
+    const existingSnap = await getUsuarioDocSnapshot(uid, {
+      role: existingAuthUser.customClaims?.role,
+    });
+    const existingFsData = existingSnap?.exists ? existingSnap.data() || {} : {};
+    const targetTipo = resolveTipoUsuario(existingAuthUser, existingFsData);
+
+    if (typeof tipo === "string" && tipo.trim().toLowerCase() !== targetTipo) {
+      return NextResponse.json(
+        {
+          code: "FORBIDDEN",
+          error: "Tipo de usuário incompatível com o módulo solicitado.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!canAccessRoute(baseAuth.access, getRouteIdForTipo(targetTipo))) {
+      return NextResponse.json(
+        { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
+        { status: 403 }
+      );
+    }
+
     const defaultPassword = getDefaultPassword();
     const authUpdate = {};
 
-    if (typeof email === "string" && email.trim()) {
+    if (typeof email === "string") {
+      if (!email.trim()) {
+        return NextResponse.json(
+          { code: "INVALID_INPUT", error: "E-mail é obrigatório." },
+          { status: 400 }
+        );
+      }
       authUpdate.email = email.trim().toLowerCase();
     }
-    if (typeof nome === "string" && nome.trim()) {
+    if (typeof nome === "string") {
+      if (!nome.trim()) {
+        return NextResponse.json(
+          { code: "INVALID_INPUT", error: "Nome é obrigatório." },
+          { status: 400 }
+        );
+      }
       authUpdate.displayName = nome.trim();
     }
     if (resetPassword === true) {
@@ -474,135 +890,166 @@ export async function PATCH(request) {
       authUpdate.disabled = disabled;
     }
 
-    if (Object.keys(authUpdate).length > 0) {
-      await adminAuth.updateUser(uid, authUpdate);
-    }
-
-    // Se o usuário foi bloqueado ou teve a senha resetada, revoga tokens ativos por segurança
-    if (disabled === true || resetPassword === true) {
-      await adminAuth.revokeRefreshTokens(uid);
-    }
-
-    // Atualiza a custom claim 'role'
-    if (role && ALLOWED_ROLES.includes(role)) {
-      await adminAuth.setCustomUserClaims(uid, { role });
-    }
-
+    let nextRole;
     let clienteFieldsUpdate = {};
-    if (clienteId !== undefined) {
-      if (typeof clienteId === "string" && clienteId.trim()) {
-        const cliSnap = await adminDb
-          .collection("clientes")
-          .doc(clienteId.trim())
-          .get();
-        if (cliSnap.exists) {
-          const cliData = cliSnap.data() || {};
-          clienteFieldsUpdate = {
-            clienteId: cliSnap.id,
-            clienteNome: cliData.nome || null,
-            clienteCor: cliData.corSistema || "#3b82f6",
-          };
-        } else {
-          clienteFieldsUpdate = {
-            clienteId: null,
-            clienteNome: null,
-            clienteCor: null,
-            timeCliente: null,
-          };
+    let uenFieldsUpdate = {};
+    let cargoUpdate = {};
+
+    if (targetTipo === "interno") {
+      if (typeof cargo === "string") {
+        if (!cargo.trim()) {
+          return NextResponse.json(
+            { code: "INVALID_INPUT", error: "Cargo é obrigatório." },
+            { status: 400 }
+          );
         }
-      } else {
+        cargoUpdate = { cargo: cargo.trim() };
+      }
+
+      if (typeof role === "string" && INTERNAL_ROLES.includes(role)) {
+        nextRole = role;
+      }
+
+      if (uenId !== undefined) {
+        uenFieldsUpdate = await resolveUenData(uenId);
+      }
+
+      // Garante que usuário interno não mantenha vínculo de cliente
+      if (isEditingUser && !resetPassword) {
         clienteFieldsUpdate = {
+          tipoUsuario: "interno",
           clienteId: null,
           clienteNome: null,
           clienteCor: null,
           timeCliente: null,
         };
       }
-    }
+    } else if (targetTipo === "cliente") {
+      if (typeof cargo === "string") {
+        cargoUpdate = { cargo: cargo.trim() };
+      }
 
-    let uenFieldsUpdate = {};
-    if (uenId !== undefined) {
-      if (typeof uenId === "string" && uenId.trim()) {
-        const uenSnap = await adminDb
-          .collection("uens")
-          .doc(uenId.trim())
-          .get();
-        if (uenSnap.exists) {
-          const uenData = uenSnap.data() || {};
-          const resolvedUenId = uenSnap.id;
-          const resolvedUenNome = uenData.nome || null;
-          let resolvedDiretoriaId = null;
-          let resolvedDiretoriaNome = null;
-
-          const rawDirId = uenData.diretoriaId || uenData.diretoriaID || "";
-          if (rawDirId) {
-            resolvedDiretoriaId = rawDirId;
-            const dirSnap = await adminDb
-              .collection("diretorias")
-              .doc(rawDirId)
-              .get();
-            if (dirSnap.exists) {
-              resolvedDiretoriaNome = dirSnap.data()?.nome || null;
-            }
-          }
-
-          uenFieldsUpdate = {
-            uenId: resolvedUenId,
-            uenNome: resolvedUenNome,
-            diretoriaId: resolvedDiretoriaId,
-            diretoriaNome: resolvedDiretoriaNome,
-          };
-        } else {
-          uenFieldsUpdate = {
-            uenId: null,
-            uenNome: null,
-            diretoriaId: null,
-            diretoriaNome: null,
-          };
+      if (clienteId !== undefined) {
+        if (typeof clienteId !== "string" || !clienteId.trim()) {
+          return NextResponse.json(
+            {
+              code: "INVALID_INPUT",
+              title: "Cliente obrigatório",
+              error: "Usuário de cliente precisa estar vinculado a um cliente.",
+            },
+            { status: 400 }
+          );
         }
-      } else {
+        const resolvedCliente = await resolveClienteData(clienteId);
+        if (!resolvedCliente) {
+          return NextResponse.json(
+            {
+              code: "NOT_FOUND",
+              title: "Cliente não encontrado",
+              error: "O cliente selecionado não foi encontrado no sistema.",
+            },
+            { status: 404 }
+          );
+        }
+        clienteFieldsUpdate = {
+          tipoUsuario: "cliente",
+          ...resolvedCliente,
+        };
+      }
+
+      if (timeCliente !== undefined) {
+        clienteFieldsUpdate.timeCliente =
+          typeof timeCliente === "string" && timeCliente.trim()
+            ? timeCliente.trim()
+            : null;
+      }
+
+      if (grupoAcessoId !== undefined) {
+        const grupoCheck = await resolveGrupoAcessoCliente(grupoAcessoId);
+        if (!grupoCheck.valid) {
+          return NextResponse.json(
+            {
+              code: grupoCheck.status === 404 ? "NOT_FOUND" : "INVALID_INPUT",
+              title: grupoCheck.title,
+              error: grupoCheck.error,
+            },
+            { status: grupoCheck.status }
+          );
+        }
+        clienteFieldsUpdate.grupoAcessoId = grupoCheck.grupo
+          ? grupoCheck.grupo.id
+          : null;
+      }
+
+      if (isEditingUser && !resetPassword) {
         uenFieldsUpdate = {
           uenId: null,
           uenNome: null,
           diretoriaId: null,
           diretoriaNome: null,
         };
+        if (existingAuthUser.customClaims?.role !== "cliente") {
+          nextRole = "cliente";
+        }
       }
     }
 
-    // Atualiza ou cria o documento correspondente no Firestore (db 'interno')
-    const docRef = adminDb.collection("usuarios").doc(uid);
+    if (Object.keys(authUpdate).length > 0) {
+      await adminAuth.updateUser(uid, authUpdate);
+    }
+
+    if (disabled === true || resetPassword === true) {
+      await adminAuth.revokeRefreshTokens(uid);
+    }
+
+    if (nextRole) {
+      await adminAuth.setCustomUserClaims(uid, { role: nextRole });
+    }
+
     const firestorePayload = {
-      ...(typeof nome === "string" && nome.trim() ? { nome: nome.trim() } : {}),
-      ...(typeof email === "string" && email.trim()
-        ? { email: email.trim().toLowerCase() }
-        : {}),
-      ...(typeof cargo === "string" && cargo.trim()
-        ? { cargo: cargo.trim() }
-        : {}),
+      ...(typeof nome === "string" ? { nome: nome.trim() } : {}),
+      ...(typeof email === "string" ? { email: email.trim().toLowerCase() } : {}),
+      ...cargoUpdate,
       ...clienteFieldsUpdate,
-      ...(timeCliente !== undefined && clienteFieldsUpdate.clienteId !== null
-        ? {
-            timeCliente:
-              typeof timeCliente === "string" && timeCliente.trim()
-                ? timeCliente.trim()
-                : null,
-          }
-        : {}),
       ...uenFieldsUpdate,
     };
 
+    const targetCollection =
+      targetTipo === "cliente"
+        ? USUARIOS_CLIENTES_COLLECTION
+        : USUARIOS_INTERNOS_COLLECTION;
+    const targetDocRef = adminDb.collection(targetCollection).doc(uid);
+
     if (Object.keys(firestorePayload).length > 0) {
-      const snap = await docRef.get();
-      if (!snap.exists) {
+      const existingInOtherCollection =
+        existingSnap?.exists &&
+        existingSnap.ref.parent.id !== targetCollection;
+
+      if (existingInOtherCollection) {
+        const mergedPayload = {
+          ...existingFsData,
+          ...firestorePayload,
+          criadoEm: existingFsData.criadoEm || Timestamp.now(),
+        };
+        await targetDocRef.set(mergedPayload, { merge: true });
+        await existingSnap.ref.delete();
+      } else if (!existingSnap?.exists) {
         firestorePayload.criadoEm = Timestamp.now();
-        await docRef.set(firestorePayload);
+        await targetDocRef.set(firestorePayload);
       } else {
-        await docRef.update(firestorePayload);
+        await targetDocRef.update(firestorePayload);
       }
     }
 
-    if (disabled !== undefined) {
+    if (targetTipo === "cliente" && grupoAcessoId !== undefined) {
+      await syncUsuarioGrupoAcessoMembership({
+        uid,
+        previousGrupoId: existingFsData.grupoAcessoId || null,
+        nextGrupoId: clienteFieldsUpdate.grupoAcessoId ?? null,
+      });
+    }
+
+    if (disabled !== undefined || nextRole || grupoAcessoId !== undefined) {
       invalidateAccessCache(uid);
     }
 
@@ -610,12 +1057,12 @@ export async function PATCH(request) {
       ip,
       atualizadoPorUid: baseAuth.access.uid,
       alvoUid: uid,
+      tipoUsuario: targetTipo,
       resetPassword: Boolean(resetPassword),
       disabled: typeof disabled === "boolean" ? disabled : undefined,
-      role: role || undefined,
-      clienteId: clienteId !== undefined ? clienteId : undefined,
-      timeCliente: timeCliente !== undefined ? timeCliente : undefined,
-      ...(uenId !== undefined ? uenFieldsUpdate : {}),
+      role: nextRole || undefined,
+      ...clienteFieldsUpdate,
+      ...uenFieldsUpdate,
     });
 
     return NextResponse.json({
@@ -624,6 +1071,40 @@ export async function PATCH(request) {
     });
   } catch (error) {
     console.error("[GERENCIA_USUARIOS_PATCH]", error?.code || error?.message);
+
+    if (error?.code === "auth/user-not-found") {
+      return NextResponse.json(
+        {
+          code: "NOT_FOUND",
+          title: "Usuário não encontrado",
+          error: "O usuário informado não existe no sistema de autenticação.",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (error?.code === "auth/email-already-exists") {
+      return NextResponse.json(
+        {
+          code: "EMAIL_ALREADY_EXISTS",
+          title: "E-mail já cadastrado",
+          error: "Já existe outro usuário utilizando este endereço de e-mail.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (error?.code === "auth/invalid-email") {
+      return NextResponse.json(
+        {
+          code: "INVALID_EMAIL",
+          title: "E-mail inválido",
+          error: "O endereço de e-mail informado não é válido.",
+        },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
       {
         code: "SERVER_ERROR",

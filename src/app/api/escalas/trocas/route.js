@@ -6,6 +6,10 @@ import { getSession } from "@/lib/session";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 import {
   extractTrocaComUids,
+  getTodayDateKeySaoPaulo,
+  isDataAnterior,
+  isMesmaSemana,
+  isMesmoMes,
   isoToLocalDateKey,
   parseDateParts,
   resolverEscalaParaData,
@@ -76,6 +80,18 @@ export async function POST(request) {
         {
           code: "VALIDATION_ERROR",
           error: "Informe uma data válida para a solicitação de troca.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const todayKey = getTodayDateKeySaoPaulo();
+    if (isDataAnterior(dataFolgaSolicitante, todayKey)) {
+      return NextResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          error:
+            "Não é permitido solicitar trocas em datas anteriores à data atual.",
         },
         { status: 400 }
       );
@@ -171,11 +187,33 @@ export async function POST(request) {
         );
       }
 
+      if (isDataAnterior(dataFolgaColega, todayKey)) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Não é permitido solicitar trocas em datas anteriores à data atual.",
+          },
+          { status: 400 }
+        );
+      }
+
       if (dataFolgaColega === dataFolgaSolicitante) {
         return NextResponse.json(
           {
             code: "VALIDATION_ERROR",
             error: "O novo dia de Home Office deve ser diferente do original.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!isMesmaSemana(dataFolgaSolicitante, dataFolgaColega)) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Na escala 5x2, a troca de Home Office deve ser realizada dentro da mesma semana.",
           },
           { status: 400 }
         );
@@ -211,13 +249,27 @@ export async function POST(request) {
         tipo: "5x2",
       };
     } else {
-      // Caso 12x36
-      if (avaliacaoOrigem.status !== "folga") {
+      // Caso 12x36: o solicitante seleciona um dia de plantão (trabalhado) em que deseja folgar
+      if (!isMesmoMes(dataFolgaSolicitante, todayKey)) {
         return NextResponse.json(
           {
             code: "VALIDATION_ERROR",
             error:
-              "Na escala 12x36, selecione um dia de Folga válido da sua escala.",
+              "Na escala 12x36, as trocas devem ser realizadas dentro do mês atual (não são permitidos meses posteriores).",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        avaliacaoOrigem.status !== "trabalho_12x36_dia" &&
+        avaliacaoOrigem.status !== "trabalho_12x36_noite"
+      ) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Na escala 12x36, selecione um dia trabalhado (plantão) em que deseja solicitar folga.",
           },
           { status: 400 }
         );
@@ -401,6 +453,29 @@ export async function PATCH(request) {
         );
       }
 
+      const todayKey = getTodayDateKeySaoPaulo();
+      if (isDataAnterior(dataFolgaColega, todayKey)) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Não é permitido selecionar datas anteriores à data atual para a troca.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!isMesmoMes(dataFolgaColega, todayKey)) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Na escala 12x36, as trocas devem ser realizadas dentro do mês atual.",
+          },
+          { status: 400 }
+        );
+      }
+
       const dataSolicitanteKey = isoToLocalDateKey(
         serializeTimestamp(docData.dataFolgaSolicitante)
       );
@@ -415,7 +490,21 @@ export async function PATCH(request) {
         );
       }
 
-      // Valida se a data escolhida pelo colega é de fato folga na sua escala 12x36 (quando houver vínculo)
+      if (
+        dataSolicitanteKey &&
+        !isMesmoMes(dataFolgaColega, dataSolicitanteKey)
+      ) {
+        return NextResponse.json(
+          {
+            code: "VALIDATION_ERROR",
+            error:
+              "Na escala 12x36, a folga escolhida deve estar dentro do mesmo mês da troca.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Valida se a data escolhida pelo colega é de fato um dia trabalhado (plantão) na sua escala 12x36
       const escalasColega = await carregarEscalasDoUsuario(uid);
       if (escalasColega.length > 0) {
         const avaliacaoColega = resolverEscalaParaData(
@@ -425,13 +514,14 @@ export async function PATCH(request) {
         if (
           avaliacaoColega &&
           avaliacaoColega.escala?.tipo === "12x36" &&
-          avaliacaoColega.status !== "folga"
+          avaliacaoColega.status !== "trabalho_12x36_dia" &&
+          avaliacaoColega.status !== "trabalho_12x36_noite"
         ) {
           return NextResponse.json(
             {
               code: "VALIDATION_ERROR",
               error:
-                "Selecione um dia em que você esteja de Folga na sua escala 12x36.",
+                "Selecione um dia trabalhado (plantão) na sua escala 12x36 para trocar por folga.",
             },
             { status: 400 }
           );

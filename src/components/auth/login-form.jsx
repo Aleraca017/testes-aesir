@@ -43,6 +43,11 @@ const AUTH_ERROR_MESSAGES = {
     title: "Conta desativada",
     description: "Seu acesso ao sistema AESIR está suspenso. Contate o administrador da Odeen company.",
   },
+  INTERNAL_ACCESS_DENIED: {
+    title: "Acesso restrito a colaboradores internos",
+    description:
+      "Contas de cliente não têm acesso à plataforma interna do AESIR. Utilize o Portal do Cliente.",
+  },
   INVALID_EMAIL: {
     title: "E-mail inválido",
     description: "Verifique o formato do endereço de e-mail digitado.",

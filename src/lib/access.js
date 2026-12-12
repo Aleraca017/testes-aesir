@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import { adminAuth, adminDb } from "@/lib/firebase";
+import {
+  USUARIOS_CLIENTES_COLLECTION,
+  getUsuarioDocSnapshot,
+} from "@/lib/usuarios-collections";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
 
 const CACHE_TTL_MS = 30_000;
@@ -49,15 +53,23 @@ export function getAllowedRouteIds(access) {
 }
 
 async function loadAccess(uid) {
-  const [authUser, userSnap] = await Promise.all([
-    adminAuth.getUser(uid),
-    adminDb.collection("usuarios").doc(uid).get(),
-  ]);
-
+  const authUser = await adminAuth.getUser(uid);
   if (authUser.disabled) return null;
 
   const role = authUser.customClaims?.role || "operador";
-  const userData = userSnap.exists ? userSnap.data() : {};
+  // Bloqueia contas de cliente na plataforma interna (devem usar exclusivamente o portal clientes-aesir)
+  if (role === "cliente") return null;
+
+  const userSnap = await getUsuarioDocSnapshot(uid, { role });
+  const userData = userSnap?.exists ? userSnap.data() : {};
+  const isClientAccount =
+    role !== "adm" &&
+    (userSnap?.ref?.parent?.id === USUARIOS_CLIENTES_COLLECTION ||
+      userData.tipoUsuario === "cliente" ||
+      (typeof userData.clienteId === "string" &&
+        userData.clienteId.trim() !== ""));
+
+  if (isClientAccount) return null;
 
   const rotas = new Set();
   if (role !== "adm" && typeof userData.grupoAcessoId === "string" && userData.grupoAcessoId) {
@@ -69,7 +81,7 @@ async function loadAccess(uid) {
     if (groupSnap.exists) {
       const group = groupSnap.data();
       const isMember = Array.isArray(group.membros) && group.membros.includes(uid);
-      if (isMember && Array.isArray(group.permissoes)) {
+      if (isMember && group.tipo !== "cliente" && Array.isArray(group.permissoes)) {
         for (const id of group.permissoes) {
           if (typeof id === "string" && id) rotas.add(id);
         }

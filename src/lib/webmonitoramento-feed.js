@@ -3,6 +3,7 @@ import { getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { app, adminDb, webmonitoramentoDb } from "@/lib/firebase";
 import { getRequiredRoutePermission, hasPermission } from "@/lib/access";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 
 const PERMISSAO_VISUALIZAR_INTERNO = "visualizar_webmonitoramento";
 const PERMISSAO_EDITAR_SENTIMENTO = "editar_sentimento_webmonitoramento";
@@ -364,8 +365,8 @@ export function mapFeedDoc(docSnap, { includeFullText = false } = {}) {
 
 export async function resolveFeedUserContext(access) {
   const uid = access.uid;
-  const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-  const userData = userSnap.exists ? userSnap.data() || {} : {};
+  const userSnap = await getUsuarioDocSnapshot(uid, { role: access.role });
+  const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
   const userClienteId =
     typeof userData.clienteId === "string" && userData.clienteId.trim()

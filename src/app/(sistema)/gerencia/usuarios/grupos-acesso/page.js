@@ -24,6 +24,7 @@ import {
   KeyRound,
   Sparkles,
   Tag,
+  DoorClosedCog
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,10 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
+import {
+  filterMenuForClientGroup,
+  sanitizeClientGroupPermissoes,
+} from "@/lib/client-access-routes";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
@@ -242,8 +247,20 @@ export default function GruposAcessoPage() {
     };
   }, [apiFetch]);
 
-  // Lista de todos os IDs de permissões possíveis (rotas e subrotas em todos os níveis)
-  const todasPermissoesIds = useMemo(() => collectAllMenuIds(SIDEBAR_MENU), []);
+  // Menu de rotas visível conforme o tipo de grupo (clientes só enxergam rotas liberadas ao Portal do Cliente)
+  const menuVisivelParaTipo = useMemo(
+    () =>
+      tipo === "cliente"
+        ? filterMenuForClientGroup(SIDEBAR_MENU)
+        : SIDEBAR_MENU,
+    [tipo]
+  );
+
+  // Lista de todos os IDs de permissões possíveis para o tipo selecionado
+  const todasPermissoesIds = useMemo(
+    () => collectAllMenuIds(menuVisivelParaTipo),
+    [menuVisivelParaTipo]
+  );
 
   // Opções de diretorias formatadas para o SearchableSelect
   const opcoesDiretorias = useMemo(() => {
@@ -636,17 +653,25 @@ export default function GruposAcessoPage() {
     setDiretoria(grupo.diretoria || "");
     setTipo(grupo.tipo || "interno");
     setTipoInterno(grupo.tipoInterno || "operador");
-    setPermissoes(Array.isArray(grupo.permissoes) ? grupo.permissoes : []);
+    const initialPerms = Array.isArray(grupo.permissoes) ? grupo.permissoes : [];
+    setPermissoes(
+      grupo.tipo === "cliente"
+        ? sanitizeClientGroupPermissoes(initialPerms)
+        : initialPerms
+    );
     setMembros(Array.isArray(grupo.membros) ? grupo.membros : []);
     setMembrosSearch("");
     setSheetOpen(true);
   };
 
-  // Quando o tipo muda (interno <-> cliente), limpa os membros que não pertencem ao novo tipo
+  // Quando o tipo muda (interno <-> cliente), limpa os membros e rotas incompatíveis com o novo tipo
   const handleChangeTipo = (novoTipo) => {
     setTipo(novoTipo);
     if (novoTipo === "interno" && !tipoInterno) {
       setTipoInterno("operador");
+    }
+    if (novoTipo === "cliente") {
+      setPermissoes((prev) => sanitizeClientGroupPermissoes(prev));
     }
     // Mantém apenas membros que sejam compatíveis com o novo tipo selecionado
     setMembros((prevMembros) => {
@@ -885,7 +910,7 @@ export default function GruposAcessoPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
             <Link
-              href="/gerencia/usuarios"
+              href="/gerencia/usuarios/internos"
               className="hover:underline flex items-center gap-1 text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -896,7 +921,7 @@ export default function GruposAcessoPage() {
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 flex items-center gap-3">
-            <ShieldCheck className="h-7 w-7 text-zinc-700 dark:text-zinc-300" />
+            <DoorClosedCog className="h-7 w-7 text-zinc-700 dark:text-zinc-300" />
             Grupos de Acesso
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -1763,14 +1788,18 @@ export default function GruposAcessoPage() {
                     <div className="flex items-center gap-2">
                       <KeyRound className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
                       <Label className="text-sm font-semibold">
-                        Permissões de Rotas do Sistema
+                        {tipo === "cliente"
+                          ? "Permissões do Portal do Cliente"
+                          : "Permissões de Rotas do Sistema"}
                       </Label>
                       <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                         {permissoes.length} selecionada(s)
                       </span>
                     </div>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Estrutura vertical com cascata: marque a rota principal para selecionar as subrotas automaticamente, ou ajuste-as individualmente.
+                      {tipo === "cliente"
+                        ? "Exibindo exclusivamente os módulos permitidos para contas de cliente (Portal de Tickets e Webmonitoramento). Rotas internas administrativas ficam bloqueadas automaticamente."
+                        : "Estrutura vertical com cascata: marque a rota principal para selecionar as subrotas automaticamente, ou ajuste-as individualmente."}
                     </p>
                   </div>
 
@@ -1789,7 +1818,7 @@ export default function GruposAcessoPage() {
 
                 {/* Lista Vertical de Módulos / Rotas */}
                 <div className="space-y-4 pt-1">
-                  {SIDEBAR_MENU.map((grupo) => {
+                  {menuVisivelParaTipo.map((grupo) => {
                     const children = grupo.children || [];
                     const hasChildren = children.length > 0;
                     const descendantIds = collectDescendantIds(grupo);

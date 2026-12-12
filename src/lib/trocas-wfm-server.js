@@ -165,6 +165,7 @@ export async function enriquecerTrocasWfm(docs) {
         nome: u.nome || "Colaborador",
         email: u.email || "",
         cargo: u.cargo || "",
+        diretoria: u.diretoriaNome || u.diretoria || "",
       });
     }
   });
@@ -211,10 +212,15 @@ export async function enriquecerTrocasWfm(docs) {
       solicitanteNome: solicitanteInfo?.nome || "Colaborador",
       solicitanteEmail: solicitanteInfo?.email || "",
       solicitanteCargo: solicitanteInfo?.cargo || "",
+      solicitanteDiretoria:
+        solicitanteInfo?.diretoria || data.diretoriaNome || "",
       solicitadoId: data.solicitadoId || "",
       solicitadoNome: solicitadoInfo?.nome || (data.solicitadoId ? "Colega" : ""),
       solicitadoEmail: solicitadoInfo?.email || "",
       solicitadoCargo: solicitadoInfo?.cargo || "",
+      solicitadoDiretoria:
+        solicitadoInfo?.diretoria ||
+        (data.solicitadoId ? data.diretoriaNome || "" : ""),
       status: data.status || "aguardando solicitado",
       tipo: data.tipo || "12x36",
     };

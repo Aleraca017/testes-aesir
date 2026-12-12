@@ -460,17 +460,22 @@ export default function IntegracaoSindicanciaPage() {
 
     setSavingImport(true);
     try {
+      const payloadSindicancias = selectedItems.map((item) => ({
+        ...item,
+        status: "pendente",
+      }));
+
       const response = await apiFetch(API_ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sindicancias: selectedItems }),
+        body: JSON.stringify({ sindicancias: payloadSindicancias }),
       });
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         toast.error("Erro ao salvar sindicâncias", {
           description:
-            data?.error || "Não foi possível gravar os dados no banco interno.",
+            data?.error || "Não foi possível gravar os dados.",
         });
         return;
       }
@@ -523,11 +528,7 @@ export default function IntegracaoSindicanciaPage() {
               Integração de Sindicâncias (SCI2)
             </h1>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Consulte casos do SCI2 por período, revise os dados mapeados e confirme antes de gravar na coleção{" "}
-              <code className="text-xs px-1.5 py-0.5 rounded bg-red-500/10 text-red-600 dark:text-red-400 font-mono">
-                sindicancias
-              </code>
-              .
+              Consulte casos do SCI2 por período, revise os dados mapeados e confirme antes de gravar.
             </p>
           </div>
         </div>
@@ -950,11 +951,7 @@ export default function IntegracaoSindicanciaPage() {
               Confirmar Importação para o Banco
             </SheetTitle>
             <SheetDescription>
-              Revise os {selectedItems.length} registro(s) selecionado(s) antes de gravar na coleção{" "}
-              <strong className="text-red-600 dark:text-red-400">
-                sindicancias
-              </strong>
-              .
+              Revise os {selectedItems.length} registro(s) selecionado(s) antes de gravar.
             </SheetDescription>
           </SheetHeader>
 
@@ -973,6 +970,12 @@ export default function IntegracaoSindicanciaPage() {
               <p className="text-zinc-600 dark:text-zinc-300">
                 Total selecionado para gravação:{" "}
                 <strong>{selectedItems.length} sindicância(s)</strong>
+              </p>
+              <p className="text-zinc-600 dark:text-zinc-300">
+                Status inicial{" "}
+                <strong className="text-red-600 dark:text-red-400">
+                  pendente
+                </strong>
               </p>
             </div>
 

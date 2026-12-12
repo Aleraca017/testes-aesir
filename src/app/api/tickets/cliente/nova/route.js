@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
+import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 const MAX_FILES_PER_TICKET = 10;
@@ -233,8 +234,8 @@ export async function GET(request) {
     const querySolicitacaoId = searchParams.get("solicitacaoId")?.trim() || "";
 
     const uid = auth.access.uid;
-    const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const userSnap = await getUsuarioDocSnapshot(uid, { role: auth.access.role });
+    const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
     const userClienteId =
       typeof userData.clienteId === "string" && userData.clienteId.trim()
@@ -599,8 +600,8 @@ export async function POST(request) {
     }
 
     const uid = auth.access.uid;
-    const userSnap = await adminDb.collection("usuarios").doc(uid).get();
-    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const userSnap = await getUsuarioDocSnapshot(uid, { role: auth.access.role });
+    const userData = userSnap?.exists ? userSnap.data() || {} : {};
 
     const userClienteId =
       typeof userData.clienteId === "string" && userData.clienteId.trim()

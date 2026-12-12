@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   CalendarDays,
@@ -14,7 +15,6 @@ import {
   RefreshCw,
   Info,
   CalendarCheck2,
-  Layers,
   Sun,
   Moon,
   ArrowLeftRight,
@@ -23,12 +23,14 @@ import {
   Users,
   Send,
   Loader2,
-  ShieldAlert,
+  Banknote,
+  Flag,
+  Eye,
+  EyeOff,
+  ArrowRight,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -36,35 +38,24 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   STATUS_TROCA_LABELS,
   avaliarDiaNaEscala,
+  buildFeriadosMap,
+  calcularPrevisaoPagamento,
   formatDateBr,
   formatHorario,
   getMatchingVinculo,
   getTrocaStatusBadgeClass,
+  isDataAnterior,
+  isMesmaSemana,
+  isMesmoMes,
   isTurnoNoturno12x36,
   isoToLocalDateKey,
   pad2,
   parseDateParts,
-  resolverEscalaParaData,
   toDateKey,
 } from "@/lib/escalas-utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
@@ -138,6 +129,14 @@ function getStatusStyles(status) {
         dot: "bg-purple-500",
         Icon: Moon,
       };
+    case "feriado":
+      return {
+        cell: "border-rose-500/35 bg-rose-500/[0.06] hover:bg-rose-500/[0.12] dark:border-rose-500/30 dark:bg-rose-500/[0.09] dark:hover:bg-rose-500/[0.15]",
+        badge:
+          "bg-rose-500/15 text-rose-700 border-rose-500/35 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/35",
+        dot: "bg-rose-500",
+        Icon: Flag,
+      };
     case "folga":
       return {
         cell: "border-zinc-200/80 bg-zinc-50/70 hover:bg-zinc-100/80 dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:hover:bg-zinc-900/80",
@@ -158,71 +157,45 @@ function getStatusStyles(status) {
 }
 
 function resolverDiaCalendario(
-  escalas,
-  selectedEscalaId,
+  escalaAtual,
   year,
   monthIndex,
   day,
   trocas,
-  userUid
+  userUid,
+  feriadosMap
 ) {
   const dateKey = toDateKey(year, monthIndex, day);
 
   let baseInfo = null;
 
-  if (selectedEscalaId !== "auto") {
-    const escala = escalas.find((e) => e.id === selectedEscalaId);
-    if (!escala) {
-      baseInfo = {
-        dateKey,
-        status: "sem_escala",
-        label: "Sem escala",
-        shortLabel: "—",
-        horario: "",
-        escala: null,
-        vinculo: null,
-      };
-    } else {
-      const vinculo = getMatchingVinculo(escala, dateKey);
-      baseInfo = vinculo
-        ? {
-            dateKey,
-            ...avaliarDiaNaEscala(escala, year, monthIndex, day),
-            vinculo,
-          }
-        : {
-            dateKey,
-            status: "fora_vinculo",
-            label: "Fora do período de vínculo",
-            shortLabel: "Sem vínculo",
-            horario: "",
-            escala,
-            vinculo: null,
-          };
-    }
+  if (!escalaAtual) {
+    baseInfo = {
+      dateKey,
+      status: "sem_escala",
+      label: "Sem escala",
+      shortLabel: "—",
+      horario: "",
+      escala: null,
+      vinculo: null,
+    };
   } else {
-    for (const escala of escalas) {
-      const vinculo = getMatchingVinculo(escala, dateKey);
-      if (vinculo) {
-        baseInfo = {
+    const vinculo = getMatchingVinculo(escalaAtual, dateKey);
+    baseInfo = vinculo
+      ? {
           dateKey,
-          ...avaliarDiaNaEscala(escala, year, monthIndex, day),
+          ...avaliarDiaNaEscala(escalaAtual, year, monthIndex, day, feriadosMap),
           vinculo,
+        }
+      : {
+          dateKey,
+          status: "fora_vinculo",
+          label: "Fora do período de vínculo",
+          shortLabel: "Sem vínculo",
+          horario: "",
+          escala: escalaAtual,
+          vinculo: null,
         };
-        break;
-      }
-    }
-    if (!baseInfo) {
-      baseInfo = {
-        dateKey,
-        status: "fora_vinculo",
-        label: "Sem vínculo ativo nesta data",
-        shortLabel: "Sem vínculo",
-        horario: "",
-        escala: null,
-        vinculo: null,
-      };
-    }
   }
 
   // Verifica trocas aprovadas ou em andamento que afetam este dia
@@ -247,8 +220,12 @@ function resolverDiaCalendario(
       continue;
     }
 
-    // Troca aprovada reflete no status do dia
-    if (t.tipo === "5x2" && t.solicitanteId === userUid) {
+    // Troca aprovada reflete no status do dia (na 5x2 respeita feriado)
+    if (
+      t.tipo === "5x2" &&
+      t.solicitanteId === userUid &&
+      resolved.status !== "feriado"
+    ) {
       const horario =
         resolved.horario ||
         formatHorario(resolved.escala?.entrada, resolved.escala?.saida);
@@ -289,19 +266,19 @@ function resolverDiaCalendario(
         if (dateKey === solKey) {
           resolved = {
             ...resolved,
-            status: trabalhoStatus,
-            label: trabalhoLabel,
-            shortLabel: trabalhoShort,
-            horario,
+            status: "folga",
+            label: "Folga (Troca aprovada)",
+            shortLabel: "Folga",
+            horario: "",
             swapBadge: "Troca",
           };
         } else if (dateKey === colKey) {
           resolved = {
             ...resolved,
-            status: "folga",
-            label: "Folga (Troca aprovada)",
-            shortLabel: "Folga",
-            horario: "",
+            status: trabalhoStatus,
+            label: trabalhoLabel,
+            shortLabel: trabalhoShort,
+            horario,
             swapBadge: "Troca",
           };
         }
@@ -309,19 +286,19 @@ function resolverDiaCalendario(
         if (dateKey === colKey) {
           resolved = {
             ...resolved,
-            status: trabalhoStatus,
-            label: trabalhoLabel,
-            shortLabel: trabalhoShort,
-            horario,
+            status: "folga",
+            label: "Folga (Troca aprovada)",
+            shortLabel: "Folga",
+            horario: "",
             swapBadge: "Troca",
           };
         } else if (dateKey === solKey) {
           resolved = {
             ...resolved,
-            status: "folga",
-            label: "Folga (Troca aprovada)",
-            shortLabel: "Folga",
-            horario: "",
+            status: trabalhoStatus,
+            label: trabalhoLabel,
+            shortLabel: trabalhoShort,
+            horario,
             swapBadge: "Troca",
           };
         }
@@ -330,6 +307,245 @@ function resolverDiaCalendario(
   }
 
   return resolved;
+}
+
+function isStatusTrabalho12x36(status) {
+  return status === "trabalho_12x36_dia" || status === "trabalho_12x36_noite";
+}
+
+function getAcaoTrocaDoDia(info, hojeKey) {
+  if (!info?.escala || !info?.dateKey) return null;
+
+  // Não permite trocas em datas anteriores à data atual
+  if (isDataAnterior(info.dateKey, hojeKey)) {
+    return null;
+  }
+
+  if (info.escala.tipo === "12x36") {
+    // Na 12x36, trocas só podem ser feitas dentro do mês atual (sem meses posteriores)
+    if (!isMesmoMes(info.dateKey, hojeKey)) {
+      return null;
+    }
+
+    if (isStatusTrabalho12x36(info.status)) {
+      return {
+        modo: "trabalho_12x36",
+        titulo: "Solicitar troca",
+        subtitulo: "Solicitar folga neste plantão (12x36)",
+      };
+    }
+    return null;
+  }
+
+  if (info.escala.tipo === "5x2") {
+    const temDiasHomeOffice =
+      Array.isArray(info.escala.diasHomeOffice) &&
+      info.escala.diasHomeOffice.length > 0;
+
+    if (info.status === "presencial" && temDiasHomeOffice) {
+      return {
+        modo: "presencial_5x2",
+        titulo: "Solicitar troca",
+        subtitulo: "Fazer Home Office neste dia",
+      };
+    }
+
+    if (info.status === "home_office") {
+      return {
+        modo: "home_office_5x2",
+        titulo: "Solicitar troca",
+        subtitulo: "Trocar este dia de Home Office",
+      };
+    }
+  }
+
+  return null;
+}
+
+function avaliarCelulaNoModoTroca(cell, modoTroca, hojeKey) {
+  if (!modoTroca || !cell?.info) {
+    return {
+      ativo: false,
+      selectable: true,
+      dimmed: false,
+      role: null,
+    };
+  }
+
+  const { info, dateKey } = cell;
+  const dataPassada = isDataAnterior(dateKey, hojeKey);
+
+  if (modoTroca.kind === "nova_5x2") {
+    const mesmaEscala = info.escala?.id === modoTroca.escalaId;
+    const isOrigem = modoTroca.dataOrigem === dateKey;
+    const isDestino = modoTroca.dataDestino === dateKey;
+
+    if (modoTroca.anchor === "destino") {
+      const selectable =
+        !dataPassada &&
+        mesmaEscala &&
+        info.status === "home_office" &&
+        dateKey !== modoTroca.dataDestino &&
+        isMesmaSemana(dateKey, modoTroca.dataDestino);
+      return {
+        ativo: true,
+        selectable,
+        dimmed: !isDestino && !isOrigem && !selectable,
+        role: isDestino
+          ? "destino_5x2"
+          : isOrigem
+          ? "origem_5x2"
+          : selectable
+          ? "candidato_5x2"
+          : null,
+      };
+    }
+
+    const selectable =
+      !dataPassada &&
+      mesmaEscala &&
+      info.status === "presencial" &&
+      dateKey !== modoTroca.dataOrigem &&
+      isMesmaSemana(dateKey, modoTroca.dataOrigem);
+    return {
+      ativo: true,
+      selectable,
+      dimmed: !isOrigem && !isDestino && !selectable,
+      role: isOrigem
+        ? "origem_5x2"
+        : isDestino
+        ? "destino_5x2"
+        : selectable
+        ? "candidato_5x2"
+        : null,
+    };
+  }
+
+  if (modoTroca.kind === "nova_12x36") {
+    const mesmaEscala = info.escala?.id === modoTroca.escalaId;
+    const isOrigem = modoTroca.dataOrigem === dateKey;
+    const selectable =
+      !dataPassada &&
+      mesmaEscala &&
+      isStatusTrabalho12x36(info.status) &&
+      isMesmoMes(dateKey, hojeKey);
+    return {
+      ativo: true,
+      selectable,
+      dimmed: !isOrigem && !selectable,
+      role: isOrigem ? "origem_12x36" : selectable ? "candidato_12x36" : null,
+    };
+  }
+
+  if (modoTroca.kind === "responder_12x36") {
+    const isSolicitante = modoTroca.dataSolicitante === dateKey;
+    const isColega = modoTroca.dataColega === dateKey;
+    const selectable =
+      !dataPassada &&
+      info.escala?.tipo === "12x36" &&
+      isStatusTrabalho12x36(info.status) &&
+      isMesmoMes(dateKey, hojeKey) &&
+      (!modoTroca.dataSolicitante ||
+        isMesmoMes(dateKey, modoTroca.dataSolicitante)) &&
+      dateKey !== modoTroca.dataSolicitante;
+    return {
+      ativo: true,
+      selectable,
+      dimmed: !isSolicitante && !isColega && !selectable,
+      role: isSolicitante
+        ? "solicitante_12x36"
+        : isColega
+        ? "colega_12x36"
+        : selectable
+        ? "candidato_responder"
+        : null,
+    };
+  }
+
+  return { ativo: false, selectable: true, dimmed: false, role: null };
+}
+
+function aplicarPreviewNoDia(info, dateKey, modoTroca) {
+  if (!info || !modoTroca) return info;
+
+  if (
+    modoTroca.kind === "nova_5x2" &&
+    modoTroca.dataOrigem &&
+    modoTroca.dataDestino
+  ) {
+    const horario =
+      info.horario || formatHorario(info.escala?.entrada, info.escala?.saida);
+    if (dateKey === modoTroca.dataOrigem) {
+      return {
+        ...info,
+        status: "presencial",
+        label: "Presencial (Prévia da troca)",
+        shortLabel: "Presencial",
+        horario,
+        previewAnterior: info.shortLabel,
+        isPreviewChanged: true,
+      };
+    }
+    if (dateKey === modoTroca.dataDestino) {
+      return {
+        ...info,
+        status: "home_office",
+        label: "Home Office (Prévia da troca)",
+        shortLabel: "Home Office",
+        horario,
+        previewAnterior: info.shortLabel,
+        isPreviewChanged: true,
+      };
+    }
+  }
+
+  if (modoTroca.kind === "nova_12x36" && modoTroca.dataOrigem) {
+    if (dateKey === modoTroca.dataOrigem) {
+      return {
+        ...info,
+        status: "folga",
+        label: "Folga (Prévia da troca)",
+        shortLabel: "Folga",
+        horario: "",
+        previewAnterior: info.shortLabel,
+        isPreviewChanged: true,
+      };
+    }
+  }
+
+  if (modoTroca.kind === "responder_12x36" && modoTroca.dataColega) {
+    if (dateKey === modoTroca.dataColega) {
+      return {
+        ...info,
+        status: "folga",
+        label: "Folga (Prévia da troca)",
+        shortLabel: "Folga",
+        horario: "",
+        previewAnterior: info.shortLabel,
+        isPreviewChanged: true,
+      };
+    }
+    if (dateKey === modoTroca.dataSolicitante) {
+      const horario =
+        info.horario ||
+        modoTroca.troca?.escalaHorario ||
+        formatHorario(info.escala?.entrada, info.escala?.saida);
+      const noturno = isTurnoNoturno12x36(info.escala?.entrada);
+      return {
+        ...info,
+        status: noturno ? "trabalho_12x36_noite" : "trabalho_12x36_dia",
+        label: noturno
+          ? "Plantão Noturno (Prévia da troca)"
+          : "Plantão Diurno (Prévia da troca)",
+        shortLabel: noturno ? "Noturno" : "Diurno",
+        horario,
+        previewAnterior: info.shortLabel,
+        isPreviewChanged: true,
+      };
+    }
+  }
+
+  return info;
 }
 
 async function fetchMinhaEscala(apiFetch) {
@@ -341,6 +557,19 @@ async function fetchMinhaEscala(apiFetch) {
     throw new Error(data?.error || "Não foi possível carregar sua escala.");
   }
   return data;
+}
+
+async function fetchFeriadosAno(apiFetch, ano) {
+  const res = await apiFetch(`/api/localizacao/feriados?ano=${ano}&uf=sp`, {
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(
+      data?.error || "Não foi possível carregar os feriados do ano."
+    );
+  }
+  return Array.isArray(data?.feriados) ? data.feriados : [];
 }
 
 export default function MinhaEscalaPage() {
@@ -358,22 +587,24 @@ export default function MinhaEscalaPage() {
   const [colegasTrocaCom, setColegasTrocaCom] = useState([]);
   const [trocas, setTrocas] = useState([]);
   const [podeSolicitarTrocas, setPodeSolicitarTrocas] = useState(false);
-  const [selectedEscalaId, setSelectedEscalaId] = useState("auto");
 
   const [currentYear, setCurrentYear] = useState(() => hoje.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(() => hoje.getMonth());
   const [selectedDayKey, setSelectedDayKey] = useState(() => hojeKey);
 
-  // Estados da Sheet de Nova Solicitação de Troca
-  const [sheetTrocaOpen, setSheetTrocaOpen] = useState(false);
-  const [novaDataOrigem, setNovaDataOrigem] = useState("");
-  const [novaDataDestino, setNovaDataDestino] = useState("");
-  const [novoColegaId, setNovoColegaId] = useState("");
-  const [submittingTroca, setSubmittingTroca] = useState(false);
+  // Cache de feriados por ano (SP)
+  const [feriadosPorAno, setFeriadosPorAno] = useState({});
+  const feriadosFetchedYearsRef = useRef(new Set());
 
-  // Estados da Sheet de Resposta do Colega Solicitado (12x36)
-  const [trocaParaResponder, setTrocaParaResponder] = useState(null);
-  const [respostaDataColega, setRespostaDataColega] = useState("");
+  // Menu de contexto (botão direito) no calendário
+  const [contextMenuDia, setContextMenuDia] = useState(null);
+  const contextMenuRef = useRef(null);
+  const calendarioCardRef = useRef(null);
+
+  // Modo de troca integrado ao próprio calendário
+  const [modoTroca, setModoTroca] = useState(null);
+  const [previewTrocaAtivo, setPreviewTrocaAtivo] = useState(false);
+  const [submittingTroca, setSubmittingTroca] = useState(false);
   const [processingTrocaId, setProcessingTrocaId] = useState(null);
 
   const aplicarDados = useCallback((data) => {
@@ -385,23 +616,66 @@ export default function MinhaEscalaPage() {
     );
     setTrocas(Array.isArray(data.trocas) ? data.trocas : []);
     setPodeSolicitarTrocas(Boolean(data.podeSolicitarTrocas));
-    setSelectedEscalaId((prev) => {
-      if (prev === "auto") return "auto";
-      return list.some((e) => e.id === prev) ? prev : "auto";
-    });
   }, []);
 
   const carregarMinhaEscala = useCallback(async () => {
     setRefreshing(true);
     try {
-      const data = await fetchMinhaEscala(apiFetch);
-      aplicarDados(data);
+      const [escalaResult, feriadosResult] = await Promise.allSettled([
+        fetchMinhaEscala(apiFetch),
+        fetchFeriadosAno(apiFetch, currentYear),
+      ]);
+      if (feriadosResult.status === "fulfilled") {
+        feriadosFetchedYearsRef.current.add(currentYear);
+        setFeriadosPorAno((prev) => ({
+          ...prev,
+          [currentYear]: feriadosResult.value,
+        }));
+      }
+      if (escalaResult.status === "fulfilled") {
+        aplicarDados(escalaResult.value);
+      } else {
+        throw escalaResult.reason;
+      }
     } catch (err) {
       toast.error(err?.message || "Erro de comunicação ao buscar sua escala.");
     } finally {
       setRefreshing(false);
     }
-  }, [aplicarDados, apiFetch]);
+  }, [aplicarDados, apiFetch, currentYear]);
+
+  useEffect(() => {
+    const fetchedYears = feriadosFetchedYearsRef.current;
+    if (!Number.isInteger(currentYear) || fetchedYears.has(currentYear)) return;
+
+    let cancelado = false;
+    let pendente = true;
+
+    fetchedYears.add(currentYear);
+    fetchFeriadosAno(apiFetch, currentYear)
+      .then((lista) => {
+        pendente = false;
+        if (!cancelado) {
+          setFeriadosPorAno((prev) => ({ ...prev, [currentYear]: lista }));
+        }
+      })
+      .catch((err) => {
+        pendente = false;
+        fetchedYears.delete(currentYear);
+        if (!cancelado) {
+          toast.error(
+            err?.message || `Erro ao buscar os feriados do ano ${currentYear}.`
+          );
+        }
+      });
+
+    return () => {
+      cancelado = true;
+      if (pendente) {
+        fetchedYears.delete(currentYear);
+      }
+    };
+  }, [apiFetch, currentYear]);
 
   useEffect(() => {
     let cancelado = false;
@@ -425,13 +699,20 @@ export default function MinhaEscalaPage() {
     };
   }, [aplicarDados, apiFetch]);
 
-  const escalaPrincipal = useMemo(() => {
-    if (escalas.length === 0) return null;
-    if (selectedEscalaId !== "auto") {
-      return escalas.find((e) => e.id === selectedEscalaId) || escalas[0];
-    }
-    return escalas.find((e) => e.ativoNaEscala) || escalas[0];
-  }, [escalas, selectedEscalaId]);
+  const escalaPrincipal = useMemo(
+    () => escalas.find((e) => e.ativoNaEscala) || null,
+    [escalas]
+  );
+
+  const feriadosMapAno = useMemo(
+    () => buildFeriadosMap(feriadosPorAno[currentYear] || []),
+    [feriadosPorAno, currentYear]
+  );
+
+  const previsaoPagamento = useMemo(
+    () => calcularPrevisaoPagamento(currentYear, currentMonth, feriadosMapAno),
+    [currentYear, currentMonth, feriadosMapAno]
+  );
 
   const calendarioMes = useMemo(() => {
     const firstWeekDay = new Date(currentYear, currentMonth, 1).getDay();
@@ -463,13 +744,13 @@ export default function MinhaEscalaPage() {
 
     for (let day = 1; day <= totalDaysInMonth; day++) {
       const info = resolverDiaCalendario(
-        escalas,
-        selectedEscalaId,
+        escalaPrincipal,
         currentYear,
         currentMonth,
         day,
         trocas,
-        usuario?.uid
+        usuario?.uid,
+        feriadosMapAno
       );
       cells.push({
         isCurrentMonth: true,
@@ -503,12 +784,12 @@ export default function MinhaEscalaPage() {
 
     return cells;
   }, [
-    escalas,
-    selectedEscalaId,
+    escalaPrincipal,
     currentYear,
     currentMonth,
     trocas,
     usuario?.uid,
+    feriadosMapAno,
   ]);
 
   const resumoMensal = useMemo(() => {
@@ -517,7 +798,9 @@ export default function MinhaEscalaPage() {
     let trabalho12x36Dia = 0;
     let trabalho12x36Noite = 0;
     let folga = 0;
+    let feriados = 0;
     let foraVinculo = 0;
+    const feriadosLista = [];
 
     for (const cell of calendarioMes) {
       if (!cell.isCurrentMonth || !cell.info) continue;
@@ -533,6 +816,16 @@ export default function MinhaEscalaPage() {
           break;
         case "trabalho_12x36_noite":
           trabalho12x36Noite++;
+          break;
+        case "feriado":
+          feriados++;
+          if (cell.info.feriado) {
+            feriadosLista.push({
+              dateKey: cell.dateKey,
+              day: cell.day,
+              name: cell.info.feriado.name,
+            });
+          }
           break;
         case "folga":
           folga++;
@@ -552,6 +845,8 @@ export default function MinhaEscalaPage() {
       trabalho12x36Noite,
       trabalho12x36,
       folga,
+      feriados,
+      feriadosLista,
       foraVinculo,
       totalTrabalho: presencial + homeOffice + trabalho12x36,
     };
@@ -566,6 +861,7 @@ export default function MinhaEscalaPage() {
   }, [calendarioMes, selectedDayKey]);
 
   const navegarMes = (delta) => {
+    setContextMenuDia(null);
     const next = new Date(currentYear, currentMonth + delta, 1);
     const nextYear = next.getFullYear();
     const nextMonth = next.getMonth();
@@ -583,10 +879,59 @@ export default function MinhaEscalaPage() {
   };
 
   const irParaHoje = () => {
+    setContextMenuDia(null);
     setCurrentYear(hoje.getFullYear());
     setCurrentMonth(hoje.getMonth());
     setSelectedDayKey(hojeKey);
   };
+
+  useEffect(() => {
+    if (!contextMenuDia) return;
+
+    function handlePointerDown(e) {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target)) {
+        setContextMenuDia(null);
+      }
+    }
+
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setContextMenuDia(null);
+      }
+    }
+
+    function handleClose() {
+      setContextMenuDia(null);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleClose, true);
+    window.addEventListener("resize", handleClose);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleClose, true);
+      window.removeEventListener("resize", handleClose);
+    };
+  }, [contextMenuDia]);
+
+  useEffect(() => {
+    if (!modoTroca) return;
+
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setModoTroca(null);
+        setPreviewTrocaAtivo(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modoTroca]);
 
   const temEscala12x36Visivel = useMemo(
     () =>
@@ -607,69 +952,11 @@ export default function MinhaEscalaPage() {
           c.isCurrentMonth &&
           (c.info?.escala?.tipo === "5x2" ||
             c.info?.status === "presencial" ||
-            c.info?.status === "home_office")
+            c.info?.status === "home_office" ||
+            c.info?.status === "feriado")
       ),
     [calendarioMes]
   );
-
-  // Avalia a data selecionada no formulário de nova troca
-  const avaliacaoNovaOrigem = useMemo(() => {
-    if (!parseDateParts(novaDataOrigem)) return null;
-    const lista =
-      selectedEscalaId !== "auto"
-        ? escalas.filter((e) => e.id === selectedEscalaId)
-        : escalas;
-    return resolverEscalaParaData(lista.length > 0 ? lista : escalas, novaDataOrigem);
-  }, [novaDataOrigem, escalas, selectedEscalaId]);
-
-  // Sugestões rápidas do mês visível para facilitar seleção no formulário
-  const sugestoesOrigemMes = useMemo(() => {
-    return calendarioMes
-      .filter((c) => {
-        if (!c.isCurrentMonth || !c.info?.escala) return false;
-        if (c.info.escala.tipo === "12x36") return c.info.status === "folga";
-        if (c.info.escala.tipo === "5x2") return c.info.status === "home_office";
-        return false;
-      })
-      .map((c) => ({
-        dateKey: c.dateKey,
-        label: `${pad2(c.day)}/${pad2(c.monthIndex + 1)}`,
-        tipo: c.info.escala.tipo,
-      }));
-  }, [calendarioMes]);
-
-  const sugestoesDestino5x2Mes = useMemo(() => {
-    return calendarioMes
-      .filter(
-        (c) =>
-          c.isCurrentMonth &&
-          c.info?.escala?.tipo === "5x2" &&
-          c.info.status === "presencial" &&
-          c.dateKey !== novaDataOrigem
-      )
-      .map((c) => ({
-        dateKey: c.dateKey,
-        label: `${pad2(c.day)}/${pad2(c.monthIndex + 1)}`,
-      }));
-  }, [calendarioMes, novaDataOrigem]);
-
-  // Sugestões de folga 12x36 para o colega responder solicitação recebida
-  const sugestoesFolgaColegaMes = useMemo(() => {
-    if (!trocaParaResponder) return [];
-    const solKey = isoToLocalDateKey(trocaParaResponder.dataFolgaSolicitante);
-    return calendarioMes
-      .filter(
-        (c) =>
-          c.isCurrentMonth &&
-          c.info?.escala?.tipo === "12x36" &&
-          c.info.status === "folga" &&
-          c.dateKey !== solKey
-      )
-      .map((c) => ({
-        dateKey: c.dateKey,
-        label: `${pad2(c.day)}/${pad2(c.monthIndex + 1)}`,
-      }));
-  }, [calendarioMes, trocaParaResponder]);
 
   const opcoesColegasTroca = useMemo(
     () =>
@@ -692,7 +979,10 @@ export default function MinhaEscalaPage() {
     );
   }, [trocas, usuario]);
 
-  const abrirSheetNovaTroca = (dataPreSelecionada = "") => {
+  const iniciarModoTrocaPeloDia = (cell, acao) => {
+    setContextMenuDia(null);
+    if (!cell?.info?.escala || !acao) return;
+
     if (!podeSolicitarTrocas) {
       toast.error("Ação bloqueada", {
         description:
@@ -700,46 +990,202 @@ export default function MinhaEscalaPage() {
       });
       return;
     }
-    setNovaDataOrigem(dataPreSelecionada || sugestoesOrigemMes[0]?.dateKey || "");
-    setNovaDataDestino("");
-    setNovoColegaId("");
-    setSheetTrocaOpen(true);
+
+    setPreviewTrocaAtivo(false);
+    const { escala } = cell.info;
+
+    if (acao.modo === "presencial_5x2") {
+      setModoTroca({
+        kind: "nova_5x2",
+        escalaId: escala.id,
+        escalaNome: escala.nome,
+        anchor: "destino",
+        dataOrigem: "",
+        dataDestino: cell.dateKey,
+      });
+      return;
+    }
+
+    if (acao.modo === "home_office_5x2") {
+      setModoTroca({
+        kind: "nova_5x2",
+        escalaId: escala.id,
+        escalaNome: escala.nome,
+        anchor: "origem",
+        dataOrigem: cell.dateKey,
+        dataDestino: "",
+      });
+      return;
+    }
+
+    if (acao.modo === "trabalho_12x36") {
+      setModoTroca({
+        kind: "nova_12x36",
+        escalaId: escala.id,
+        escalaNome: escala.nome,
+        dataOrigem: cell.dateKey,
+        colegaId: "",
+      });
+    }
   };
 
-  const handleCriarTroca = async (e) => {
-    e.preventDefault();
-    if (!podeSolicitarTrocas) return;
+  const iniciarModoResponderColega = (troca) => {
+    setContextMenuDia(null);
+    setPreviewTrocaAtivo(false);
+    const dataSolKey = isoToLocalDateKey(troca.dataFolgaSolicitante) || "";
+    const parts = parseDateParts(dataSolKey);
+    if (parts) {
+      setCurrentYear(parts.year);
+      setCurrentMonth(parts.monthIndex);
+    }
+    setModoTroca({
+      kind: "responder_12x36",
+      troca,
+      dataSolicitante: dataSolKey,
+      dataColega: "",
+    });
+    setTimeout(() => {
+      calendarioCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 60);
+  };
 
-    if (!novaDataOrigem) {
-      toast.warning("Selecione a data para a solicitação.");
+  const handleCliqueDiaNoModoTroca = (cell, estadoTroca) => {
+    if (!modoTroca || !estadoTroca.selectable) return;
+
+    if (modoTroca.kind === "nova_5x2") {
+      if (modoTroca.anchor === "destino") {
+        setModoTroca((prev) =>
+          prev
+            ? {
+                ...prev,
+                dataOrigem:
+                  prev.dataOrigem === cell.dateKey ? "" : cell.dateKey,
+              }
+            : null
+        );
+      } else {
+        setModoTroca((prev) =>
+          prev
+            ? {
+                ...prev,
+                dataDestino:
+                  prev.dataDestino === cell.dateKey ? "" : cell.dateKey,
+              }
+            : null
+        );
+      }
       return;
     }
 
-    const tipoEscala = avaliacaoNovaOrigem?.escala?.tipo;
-    if (!avaliacaoNovaOrigem?.escala) {
-      toast.error("Nenhuma escala ativa encontrada para esta data.");
+    if (modoTroca.kind === "nova_12x36") {
+      setModoTroca((prev) =>
+        prev ? { ...prev, dataOrigem: cell.dateKey } : null
+      );
       return;
     }
 
-    if (tipoEscala === "12x36") {
-      if (avaliacaoNovaOrigem.status !== "folga") {
-        toast.warning("Na escala 12x36, selecione um dia de Folga.");
+    if (modoTroca.kind === "responder_12x36") {
+      setModoTroca((prev) =>
+        prev
+          ? {
+              ...prev,
+              dataColega:
+                prev.dataColega === cell.dateKey ? "" : cell.dateKey,
+            }
+          : null
+      );
+    }
+  };
+
+  const handleConfirmarModoTroca = async () => {
+    if (!modoTroca) return;
+
+    if (modoTroca.kind === "responder_12x36") {
+      if (!modoTroca.dataColega) {
+        toast.warning("Clique em um de seus dias de plantão no calendário.");
         return;
       }
-      if (!novoColegaId) {
+      if (isDataAnterior(modoTroca.dataColega, hojeKey)) {
+        toast.warning("Não é permitido selecionar datas anteriores a hoje.");
+        return;
+      }
+      if (
+        !isMesmoMes(modoTroca.dataColega, hojeKey) ||
+        (modoTroca.dataSolicitante &&
+          !isMesmoMes(modoTroca.dataColega, modoTroca.dataSolicitante))
+      ) {
+        toast.warning("Na escala 12x36, a troca deve ocorrer dentro do mesmo mês.");
+        return;
+      }
+
+      const ok = await executarAcaoTroca(
+        modoTroca.troca.id,
+        "responder_solicitado",
+        { dataFolgaColega: modoTroca.dataColega }
+      );
+
+      if (ok) {
+        toast.success("Proposta enviada ao solicitante", {
+          description:
+            "Agora o colega solicitante irá confirmar se concorda com as datas.",
+        });
+        setModoTroca(null);
+        setPreviewTrocaAtivo(false);
+      }
+      return;
+    }
+
+    if (!podeSolicitarTrocas) return;
+
+    if (modoTroca.kind === "nova_5x2") {
+      if (!modoTroca.dataOrigem) {
+        toast.warning("Selecione no calendário o dia de Home Office atual.");
+        return;
+      }
+      if (!modoTroca.dataDestino) {
+        toast.warning("Selecione no calendário o novo dia de Home Office.");
+        return;
+      }
+      if (
+        isDataAnterior(modoTroca.dataOrigem, hojeKey) ||
+        isDataAnterior(modoTroca.dataDestino, hojeKey)
+      ) {
+        toast.warning("Não é permitido solicitar trocas em datas anteriores.");
+        return;
+      }
+      if (!isMesmaSemana(modoTroca.dataOrigem, modoTroca.dataDestino)) {
+        toast.warning(
+          "Na escala 5x2, a troca de Home Office deve ser feita dentro da mesma semana."
+        );
+        return;
+      }
+    } else if (modoTroca.kind === "nova_12x36") {
+      if (!modoTroca.dataOrigem) {
+        toast.warning(
+          "Selecione no calendário o plantão em que deseja solicitar folga."
+        );
+        return;
+      }
+      if (isDataAnterior(modoTroca.dataOrigem, hojeKey)) {
+        toast.warning("Não é permitido solicitar trocas em datas anteriores.");
+        return;
+      }
+      if (!isMesmoMes(modoTroca.dataOrigem, hojeKey)) {
+        toast.warning(
+          "Na escala 12x36, as trocas devem ser realizadas dentro do mês atual."
+        );
+        return;
+      }
+      if (!modoTroca.colegaId) {
         toast.warning("Selecione o funcionário para realizar a troca.");
         return;
       }
-    } else if (tipoEscala === "5x2") {
-      if (avaliacaoNovaOrigem.status !== "home_office") {
-        toast.warning("Na escala 5x2, selecione um dia de Home Office.");
-        return;
-      }
-      if (!novaDataDestino) {
-        toast.warning("Selecione o novo dia desejado para Home Office.");
-        return;
-      }
     }
+
+    const is5x2 = modoTroca.kind === "nova_5x2";
 
     setSubmittingTroca(true);
     try {
@@ -747,10 +1193,10 @@ export default function MinhaEscalaPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          dataFolgaSolicitante: novaDataOrigem,
-          dataFolgaColega: tipoEscala === "5x2" ? novaDataDestino : "",
-          solicitadoId: tipoEscala === "12x36" ? novoColegaId : "",
-          escalaId: avaliacaoNovaOrigem.escala.id,
+          dataFolgaSolicitante: modoTroca.dataOrigem,
+          dataFolgaColega: is5x2 ? modoTroca.dataDestino : "",
+          solicitadoId: is5x2 ? "" : modoTroca.colegaId,
+          escalaId: modoTroca.escalaId,
         }),
       });
       const data = await res.json();
@@ -767,17 +1213,17 @@ export default function MinhaEscalaPage() {
       }
 
       toast.success(
-        tipoEscala === "5x2"
+        is5x2
           ? "Solicitação enviada para o supervisor"
           : "Solicitação enviada para o colega",
         {
-          description:
-            tipoEscala === "5x2"
-              ? "Sua solicitação de troca de Home Office aguarda aprovação."
-              : "Aguarde o colega escolher a folga dele na troca.",
+          description: is5x2
+            ? "Sua solicitação de troca de Home Office aguarda aprovação."
+            : "Aguarde o colega escolher a folga dele na troca.",
         }
       );
-      setSheetTrocaOpen(false);
+      setModoTroca(null);
+      setPreviewTrocaAtivo(false);
     } catch {
       toast.error("Erro de comunicação ao enviar solicitação.");
     } finally {
@@ -812,30 +1258,6 @@ export default function MinhaEscalaPage() {
     }
   };
 
-  const handleEnviarRespostaColega = async (e) => {
-    e.preventDefault();
-    if (!trocaParaResponder) return;
-    if (!respostaDataColega) {
-      toast.warning("Selecione o seu dia de folga para a troca.");
-      return;
-    }
-
-    const ok = await executarAcaoTroca(
-      trocaParaResponder.id,
-      "responder_solicitado",
-      { dataFolgaColega: respostaDataColega }
-    );
-
-    if (ok) {
-      toast.success("Proposta enviada ao solicitante", {
-        description:
-          "Agora o colega solicitante irá confirmar se concorda com as datas.",
-      });
-      setTrocaParaResponder(null);
-      setRespostaDataColega("");
-    }
-  };
-
   const handleConfirmarSolicitante = async (troca) => {
     const ok = await executarAcaoTroca(troca.id, "confirmar_solicitante");
     if (ok) {
@@ -849,19 +1271,104 @@ export default function MinhaEscalaPage() {
     const ok = await executarAcaoTroca(troca.id, "cancelar");
     if (ok) {
       toast.info("Solicitação cancelada.");
-      if (trocaParaResponder?.id === troca.id) {
-        setTrocaParaResponder(null);
+      if (
+        modoTroca?.kind === "responder_12x36" &&
+        modoTroca.troca?.id === troca.id
+      ) {
+        setModoTroca(null);
       }
     }
   };
 
-  const diaSelecionadoPermiteTroca = useMemo(() => {
-    const info = diaSelecionadoInfo?.info;
-    if (!info?.escala || !podeSolicitarTrocas) return false;
-    if (info.escala.tipo === "12x36") return info.status === "folga";
-    if (info.escala.tipo === "5x2") return info.status === "home_office";
-    return false;
-  }, [diaSelecionadoInfo, podeSolicitarTrocas]);
+  const modoTrocaPodePrevisualizar = Boolean(
+    modoTroca &&
+      ((modoTroca.kind === "nova_5x2" &&
+        modoTroca.dataOrigem &&
+        modoTroca.dataDestino) ||
+        (modoTroca.kind === "nova_12x36" && modoTroca.dataOrigem) ||
+        (modoTroca.kind === "responder_12x36" && modoTroca.dataColega))
+  );
+
+  const isPreviewAtivo = Boolean(
+    modoTroca && previewTrocaAtivo && modoTrocaPodePrevisualizar
+  );
+
+  const alteracoesPreview = useMemo(() => {
+    if (!modoTroca || !modoTrocaPodePrevisualizar) return [];
+
+    if (modoTroca.kind === "nova_5x2") {
+      return [
+        {
+          dateKey: modoTroca.dataOrigem,
+          antes: "Home Office",
+          depois: "Presencial",
+          depoisStatus: "presencial",
+        },
+        {
+          dateKey: modoTroca.dataDestino,
+          antes: "Presencial",
+          depois: "Home Office",
+          depoisStatus: "home_office",
+        },
+      ];
+    }
+
+    if (modoTroca.kind === "nova_12x36") {
+      const esc = escalas.find((e) => e.id === modoTroca.escalaId);
+      const noturno = isTurnoNoturno12x36(esc?.entrada);
+      return [
+        {
+          dateKey: modoTroca.dataOrigem,
+          antes: noturno ? "Plantão Noturno" : "Plantão Diurno",
+          depois: "Folga",
+          depoisStatus: "folga",
+        },
+      ];
+    }
+
+    if (modoTroca.kind === "responder_12x36") {
+      const esc12 =
+        escalas.find((e) => e.tipo === "12x36" && e.ativoNaEscala) ||
+        escalas.find((e) => e.tipo === "12x36");
+      const noturno = isTurnoNoturno12x36(esc12?.entrada);
+      const list = [];
+      if (modoTroca.dataSolicitante) {
+        list.push({
+          dateKey: modoTroca.dataSolicitante,
+          antes: "Folga",
+          depois: noturno ? "Plantão Noturno" : "Plantão Diurno",
+          depoisStatus: noturno
+            ? "trabalho_12x36_noite"
+            : "trabalho_12x36_dia",
+        });
+      }
+      list.push({
+        dateKey: modoTroca.dataColega,
+        antes: noturno ? "Plantão Noturno" : "Plantão Diurno",
+        depois: "Folga",
+        depoisStatus: "folga",
+      });
+      return list;
+    }
+
+    return [];
+  }, [modoTroca, modoTrocaPodePrevisualizar, escalas]);
+
+  const modoTrocaProntoParaEnviar = Boolean(
+    modoTroca &&
+      ((modoTroca.kind === "nova_5x2" &&
+        modoTroca.dataOrigem &&
+        modoTroca.dataDestino) ||
+        (modoTroca.kind === "nova_12x36" &&
+          modoTroca.dataOrigem &&
+          modoTroca.colegaId) ||
+        (modoTroca.kind === "responder_12x36" && modoTroca.dataColega))
+  );
+
+  const enviandoModoTroca =
+    submittingTroca ||
+    (modoTroca?.kind === "responder_12x36" &&
+      processingTrocaId === modoTroca.troca?.id);
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
@@ -909,27 +1416,6 @@ export default function MinhaEscalaPage() {
             />
             Atualizar
           </Button>
-
-          {!loading && escalas.length > 0 && (
-            <Button
-              type="button"
-              onClick={() => abrirSheetNovaTroca("")}
-              disabled={!podeSolicitarTrocas}
-              title={
-                !podeSolicitarTrocas
-                  ? "Necessária permissão 'solicitar_trocas_wfm'"
-                  : "Solicitar troca de folga ou home office"
-              }
-              className={
-                !podeSolicitarTrocas
-                  ? "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
-                  : ""
-              }
-            >
-              <ArrowLeftRight className="h-4 w-4" />
-              Solicitar Troca
-            </Button>
-          )}
         </div>
       </motion.div>
 
@@ -991,23 +1477,23 @@ export default function MinhaEscalaPage() {
                             <span className="font-semibold">
                               {t.solicitanteNome}
                             </span>{" "}
-                            solicitou trocar a folga do dia{" "}
+                            solicitou folgar no dia{" "}
                             <span className="font-semibold">
                               {formatDateBr(t.dataFolgaSolicitante)}
                             </span>{" "}
-                            com você. Escolha qual dia de folga seu deseja
-                            trocar.
+                            trocando o plantão com você. Escolha qual dia
+                            trabalhado seu deseja trocar por folga.
                           </p>
                         ) : (
                           <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                             <span className="font-semibold">
                               {t.solicitadoNome}
                             </span>{" "}
-                            selecionou a folga do dia{" "}
+                            escolheu folgar no dia{" "}
                             <span className="font-semibold">
                               {formatDateBr(t.dataFolgaColega)}
                             </span>{" "}
-                            em troca da sua folga de{" "}
+                            em troca da sua folga em{" "}
                             <span className="font-semibold">
                               {formatDateBr(t.dataFolgaSolicitante)}
                             </span>
@@ -1022,10 +1508,7 @@ export default function MinhaEscalaPage() {
                             type="button"
                             size="sm"
                             disabled={isBusy}
-                            onClick={() => {
-                              setTrocaParaResponder(t);
-                              setRespostaDataColega("");
-                            }}
+                            onClick={() => iniciarModoResponderColega(t)}
                           >
                             <CalendarCheck2 className="h-4 w-4" />
                             Escolher minha folga
@@ -1064,7 +1547,7 @@ export default function MinhaEscalaPage() {
             </motion.div>
           )}
 
-          {escalas.length === 0 ? (
+          {!escalaPrincipal ? (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -1078,59 +1561,15 @@ export default function MinhaEscalaPage() {
                     Nenhuma escala vinculada
                   </h2>
                   <p className="mt-1.5 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
-                    Seu usuário ainda não está registrado em nenhuma escala de
-                    trabalho. Caso acredite que isso seja um engano, entre em
-                    contato com a gerência da sua diretoria.
+                    Seu usuário não está vinculado ativamente a nenhuma escala
+                    de trabalho no momento. Caso acredite que isso seja um
+                    engano, entre em contato com a gerência da sua diretoria.
                   </p>
                 </CardContent>
               </Card>
             </motion.div>
           ) : (
             <>
-              {/* Seletor quando houver mais de uma escala vinculada */}
-              {escalas.length > 1 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                    <Layers className="h-3.5 w-3.5" />
-                    Escalas vinculadas:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedEscalaId("auto")}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      selectedEscalaId === "auto"
-                        ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                    }`}
-                  >
-                    Visão automática (por vínculo)
-                  </button>
-                  {escalas.map((esc) => (
-                    <button
-                      key={esc.id}
-                      type="button"
-                      onClick={() => setSelectedEscalaId(esc.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        selectedEscalaId === esc.id
-                          ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                          : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                      }`}
-                    >
-                      <span>{esc.nome}</span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          esc.ativoNaEscala
-                            ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                            : "bg-zinc-500/20 text-zinc-500 dark:text-zinc-400"
-                        }`}
-                      >
-                        {esc.tipo}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {/* Resumo da escala e indicadores do mês */}
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
@@ -1143,9 +1582,7 @@ export default function MinhaEscalaPage() {
                     <CardHeader className="pb-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <CardDescription className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          {selectedEscalaId === "auto" && escalas.length > 1
-                            ? "Escala principal"
-                            : "Escala selecionada"}
+                          Escala atual
                         </CardDescription>
                         <div className="flex items-center gap-1.5">
                           <span className="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
@@ -1380,44 +1817,187 @@ export default function MinhaEscalaPage() {
                       </div>
                     </CardContent>
                   </Card>
+
+                  {temEscala5x2Visivel && (
+                    <Card className="border-rose-500/25 bg-white shadow-sm dark:border-rose-500/20 dark:bg-zinc-950">
+                      <CardContent className="flex h-full flex-col justify-between p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            Feriados no mês
+                          </span>
+                          <Flag className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                        </div>
+                        <div className="mt-3">
+                          <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                            {feriadosPorAno[currentYear] === undefined
+                              ? "—"
+                              : resumoMensal.feriados}
+                          </p>
+                          <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                            {resumoMensal.feriados === 0
+                              ? "Nenhum (SP)"
+                              : resumoMensal.feriados === 1
+                              ? resumoMensal.feriadosLista[0]?.name || "1 feriado"
+                              : `${resumoMensal.feriados} feriados (SP)`}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {previsaoPagamento && (
+                    <Tooltip
+                      content="Clique para destacar o dia previsto de pagamento no calendário"
+                      className={
+                        temEscala5x2Visivel && !temEscala12x36Visivel
+                          ? "col-span-2 sm:col-span-2"
+                          : "col-span-2 sm:col-span-1"
+                      }
+                    >
+                      <Card
+                        role="button"
+                        tabIndex={0}
+                        onClick={() =>
+                          setSelectedDayKey(previsaoPagamento.dateKey)
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedDayKey(previsaoPagamento.dateKey);
+                          }
+                        }}
+                        className="h-full cursor-pointer border-teal-500/30 bg-white shadow-sm transition-colors hover:border-teal-500/60 dark:border-teal-500/25 dark:bg-zinc-950 dark:hover:border-teal-400/50"
+                      >
+                        <CardContent className="flex h-full flex-col justify-between p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                              Previsão de pagamento
+                            </span>
+                            <Banknote className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                          </div>
+                          <div className="mt-3 space-y-1">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
+                                {pad2(previsaoPagamento.day)}/
+                                {pad2(previsaoPagamento.monthIndex + 1)}
+                              </p>
+                              <span className="rounded-md border border-teal-500/30 bg-teal-500/10 px-1.5 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-300">
+                                {
+                                  DIAS_SEMANA_CABECALHO[
+                                    previsaoPagamento.weekDay
+                                  ]?.full
+                                }
+                              </span>
+                            </div>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                              {previsaoPagamento.adiantado
+                                ? `Adiantado (5º dia útil em ${DIAS_SEMANA_CABECALHO[
+                                    previsaoPagamento.quintoDiaUtilWeekDay
+                                  ]?.label.toLowerCase()}. ${pad2(
+                                    previsaoPagamento.quintoDiaUtilDay
+                                  )}/${pad2(
+                                    previsaoPagamento.monthIndex + 1
+                                  )})`
+                                : "5º dia útil do mês"}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Tooltip>
+                  )}
                 </div>
               </motion.div>
 
               {/* Calendário Mensal */}
               <motion.div
+                ref={calendarioCardRef}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.28 }}
               >
-                <Card className="border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950">
-                  <CardHeader className="gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <CardTitle className="text-xl capitalize text-zinc-900 dark:text-zinc-50">
-                        {MESES_PT[currentMonth]} de {currentYear}
-                      </CardTitle>
+                <Card
+                  className={`bg-white shadow-sm transition-all dark:bg-zinc-950 ${
+                    isPreviewAtivo
+                      ? "border-emerald-500/55 ring-2 ring-emerald-500/20 dark:border-emerald-400/50 dark:ring-emerald-400/15"
+                      : modoTroca
+                      ? modoTroca.kind === "responder_12x36"
+                        ? "border-purple-500/50 ring-2 ring-purple-500/20 dark:border-purple-400/50 dark:ring-purple-400/15"
+                        : "border-sky-500/50 ring-2 ring-sky-500/20 dark:border-sky-400/50 dark:ring-sky-400/15"
+                      : "border-zinc-200/80 dark:border-zinc-800/80"
+                  }`}
+                >
+                  <CardHeader className="flex flex-col gap-4 border-b border-zinc-100 pb-4 dark:border-zinc-800/80 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-xl capitalize text-zinc-900 dark:text-zinc-50">
+                          {MESES_PT[currentMonth]} de {currentYear}
+                        </CardTitle>
+                        {modoTroca && (
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                              isPreviewAtivo
+                                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : modoTroca.kind === "responder_12x36"
+                                ? "border-purple-500/40 bg-purple-500/15 text-purple-700 dark:text-purple-300"
+                                : "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                            }`}
+                          >
+                            {isPreviewAtivo ? (
+                              <>
+                                <Eye className="h-3 w-3" />
+                                Pré-visualização da escala
+                              </>
+                            ) : (
+                              <>
+                                <ArrowLeftRight className="h-3 w-3" />
+                                Modo de troca
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </div>
                       <CardDescription>
-                        Clique em um dia para visualizar detalhes do turno ou
-                        solicitar troca.
+                        {isPreviewAtivo
+                          ? "Simulação de como sua escala ficará após a aprovação desta troca. Revise os dias marcados como Prévia antes de enviar."
+                          : modoTroca
+                          ? modoTroca.kind === "nova_5x2"
+                            ? modoTroca.anchor === "destino"
+                              ? "Selecione no calendário um dia de Home Office da mesma semana (a partir de hoje) para trocar."
+                              : "Selecione no calendário um dia presencial da mesma semana (a partir de hoje) para fazer Home Office."
+                            : modoTroca.kind === "nova_12x36"
+                            ? "Selecione o dia de plantão (dentro do mês atual, a partir de hoje) em que deseja solicitar folga e escolha o colega."
+                            : "Clique em um de seus dias de plantão (dentro do mês atual, a partir de hoje) para escolher em qual dia você deseja folgar."
+                          : "Clique em um dia para ver detalhes ou clique com o botão direito em um plantão (12x36, mês atual) ou dia presencial / Home Office (5x2, mesma semana) para entrar no modo de troca."}
                       </CardDescription>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex shrink-0 flex-nowrap items-center self-start rounded-lg border border-zinc-200 bg-zinc-50/80 p-0.5 dark:border-zinc-800 dark:bg-zinc-900/70 sm:self-center">
                       <Button
-                        variant="outline"
+                        type="button"
+                        variant="ghost"
                         size="sm"
                         onClick={() => navegarMes(-1)}
                         aria-label="Mês anterior"
+                        className="h-8 w-8 shrink-0 p-0"
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </Button>
-                      <Button variant="outline" size="sm" onClick={irParaHoje}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={irParaHoje}
+                        className="h-8 shrink-0 whitespace-nowrap px-3 text-xs font-medium"
+                      >
                         Hoje
                       </Button>
                       <Button
-                        variant="outline"
+                        type="button"
+                        variant="ghost"
                         size="sm"
                         onClick={() => navegarMes(1)}
                         aria-label="Próximo mês"
+                        className="h-8 w-8 shrink-0 p-0"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </Button>
@@ -1425,6 +2005,268 @@ export default function MinhaEscalaPage() {
                   </CardHeader>
 
                   <CardContent className="space-y-4 p-3 sm:p-6">
+                    {/* Painel interativo do Modo de Troca */}
+                    <AnimatePresence initial={false}>
+                      {modoTroca && (
+                        <motion.div
+                          key="barra-modo-troca"
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.18, ease: "easeOut" }}
+                          className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                            isPreviewAtivo
+                              ? "border-emerald-500/40 bg-emerald-500/[0.06] dark:border-emerald-500/35 dark:bg-emerald-500/[0.10]"
+                              : modoTroca.kind === "responder_12x36"
+                              ? "border-purple-500/35 bg-purple-500/[0.06] dark:border-purple-500/30 dark:bg-purple-500/[0.10]"
+                              : "border-sky-500/35 bg-sky-500/[0.06] dark:border-sky-500/30 dark:bg-sky-500/[0.10]"
+                          }`}
+                        >
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider">
+                                <span
+                                  className={
+                                    modoTroca.kind === "responder_12x36"
+                                      ? "text-purple-700 dark:text-purple-300"
+                                      : "text-sky-700 dark:text-sky-300"
+                                  }
+                                >
+                                  {modoTroca.kind === "nova_5x2"
+                                    ? `Troca de Home Office • ${modoTroca.escalaNome}`
+                                    : modoTroca.kind === "nova_12x36"
+                                    ? `Troca de Folga (12x36) • ${modoTroca.escalaNome}`
+                                    : `Responder a ${modoTroca.troca.solicitanteNome}`}
+                                </span>
+                                <span className="text-[11px] font-normal normal-case text-zinc-500 dark:text-zinc-400">
+                                  (Pressione Esc para sair)
+                                </span>
+                              </div>
+
+                              {/* Resumo visual das datas selecionadas */}
+                              {modoTroca.kind === "nova_5x2" && (
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
+                                      modoTroca.dataOrigem
+                                        ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                                        : "border-dashed border-zinc-400 bg-white/70 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-400"
+                                    }`}
+                                  >
+                                    <Home className="h-3.5 w-3.5" />
+                                    HO atual:{" "}
+                                    <strong>
+                                      {modoTroca.dataOrigem
+                                        ? formatDateBr(modoTroca.dataOrigem)
+                                        : "Clique em um Home Office"}
+                                    </strong>
+                                  </span>
+
+                                  <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-400" />
+
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
+                                      modoTroca.dataDestino
+                                        ? "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                                        : "border-dashed border-zinc-400 bg-white/70 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-400"
+                                    }`}
+                                  >
+                                    <Building2 className="h-3.5 w-3.5" />
+                                    Novo HO:{" "}
+                                    <strong>
+                                      {modoTroca.dataDestino
+                                        ? formatDateBr(modoTroca.dataDestino)
+                                        : "Clique em um dia Presencial"}
+                                    </strong>
+                                  </span>
+                                </div>
+                              )}
+
+                              {modoTroca.kind === "nova_12x36" && (
+                                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-800 dark:text-sky-200">
+                                    <CalendarOff className="h-3.5 w-3.5" />
+                                    Folga desejada:{" "}
+                                    <strong>
+                                      {formatDateBr(modoTroca.dataOrigem)}
+                                    </strong>
+                                  </span>
+
+                                  {opcoesColegasTroca.length === 0 ? (
+                                    <span className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+                                      Nenhum colega liberado em{" "}
+                                      <code className="font-mono">trocaCom</code>.
+                                    </span>
+                                  ) : (
+                                    <div className="w-full sm:w-72">
+                                      <SearchableSelect
+                                        id="modo-troca-colega"
+                                        value={modoTroca.colegaId}
+                                        onValueChange={(val) =>
+                                          setModoTroca((prev) =>
+                                            prev
+                                              ? { ...prev, colegaId: val }
+                                              : null
+                                          )
+                                        }
+                                        options={opcoesColegasTroca}
+                                        icon={Users}
+                                        placeholder="Selecione o colega para trocar..."
+                                        searchPlaceholder="Buscar colaborador pelo nome..."
+                                        emptyMessage="Nenhum colega disponível."
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {modoTroca.kind === "responder_12x36" && (
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/35 bg-white/80 px-2.5 py-1 font-medium text-purple-800 dark:bg-zinc-900/80 dark:text-purple-200">
+                                    Folga de {modoTroca.troca.solicitanteNome}:{" "}
+                                    <strong>
+                                      {formatDateBr(
+                                        modoTroca.troca.dataFolgaSolicitante
+                                      )}
+                                    </strong>
+                                  </span>
+
+                                  <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-400" />
+
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-medium ${
+                                      modoTroca.dataColega
+                                        ? "border-purple-500/50 bg-purple-500/20 text-purple-900 dark:text-purple-100"
+                                        : "border-dashed border-zinc-400 bg-white/70 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-zinc-400"
+                                    }`}
+                                  >
+                                    <CalendarCheck2 className="h-3.5 w-3.5" />
+                                    Sua folga desejada:{" "}
+                                    <strong>
+                                      {modoTroca.dataColega
+                                        ? formatDateBr(modoTroca.dataColega)
+                                        : "Clique em um plantão seu no calendário"}
+                                    </strong>
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {modoTrocaPodePrevisualizar && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={isPreviewAtivo ? "secondary" : "outline"}
+                                  disabled={enviandoModoTroca}
+                                  onClick={() =>
+                                    setPreviewTrocaAtivo((prev) => !prev)
+                                  }
+                                >
+                                  {isPreviewAtivo ? (
+                                    <>
+                                      <EyeOff className="h-3.5 w-3.5" />
+                                      Voltar à seleção
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="h-3.5 w-3.5" />
+                                      Pré-visualizar
+                                    </>
+                                  )}
+                                </Button>
+                              )}
+
+                              {modoTroca.kind === "responder_12x36" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={enviandoModoTroca}
+                                  onClick={() =>
+                                    handleCancelarTroca(modoTroca.troca)
+                                  }
+                                >
+                                  <XCircle className="h-3.5 w-3.5" />
+                                  Recusar
+                                </Button>
+                              )}
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={enviandoModoTroca}
+                                onClick={() => {
+                                  setModoTroca(null);
+                                  setPreviewTrocaAtivo(false);
+                                }}
+                              >
+                                Cancelar
+                              </Button>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={
+                                  !modoTrocaProntoParaEnviar ||
+                                  enviandoModoTroca
+                                }
+                                onClick={handleConfirmarModoTroca}
+                              >
+                                {enviandoModoTroca ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Send className="h-3.5 w-3.5" />
+                                )}
+                                {modoTroca.kind === "responder_12x36"
+                                  ? "Enviar Proposta"
+                                  : "Enviar Solicitação"}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Resumo Antes -> Depois da prévia */}
+                          {alteracoesPreview.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200/70 pt-3 text-xs dark:border-zinc-800/80">
+                              <span className="inline-flex items-center gap-1 font-semibold text-zinc-600 dark:text-zinc-300">
+                                <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                Como vai ficar:
+                              </span>
+                              {alteracoesPreview.map((alt) => (
+                                <span
+                                  key={alt.dateKey}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-white/85 px-2.5 py-1 dark:border-zinc-800 dark:bg-zinc-950/85"
+                                >
+                                  <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                                    {formatDateBr(alt.dateKey)}
+                                  </strong>
+                                  <span className="text-zinc-500 line-through dark:text-zinc-400">
+                                    {alt.antes}
+                                  </span>
+                                  <ArrowRight className="h-3 w-3 text-zinc-400" />
+                                  <span
+                                    className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                                      getStatusStyles(alt.depoisStatus).badge
+                                    }`}
+                                  >
+                                    {alt.depois}
+                                  </span>
+                                </span>
+                              ))}
+                              {modoTroca.kind === "nova_12x36" && (
+                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                  • O plantão que você cobrirá será definido
+                                  quando o colega escolher o dia em que deseja
+                                  folgar.
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     {/* Legenda */}
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-zinc-100 bg-zinc-50/80 px-3.5 py-2.5 text-xs dark:border-zinc-800/80 dark:bg-zinc-900/50">
                       <span className="inline-flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
@@ -1446,6 +2288,18 @@ export default function MinhaEscalaPage() {
                       <span className="inline-flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
                         <span className="h-2.5 w-2.5 rounded-full bg-zinc-400 dark:bg-zinc-500" />
                         Folga
+                      </span>
+                      {temEscala5x2Visivel && (
+                        <span className="inline-flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
+                          <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                          Feriado (5x2)
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-teal-600 text-white dark:bg-teal-500 dark:text-zinc-950">
+                          <Banknote className="h-2.5 w-2.5" />
+                        </span>
+                        Previsão de pagamento (5º dia útil)
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
                         <span className="h-2.5 w-2.5 rounded-full border border-dashed border-zinc-400 dark:border-zinc-600" />
@@ -1482,80 +2336,268 @@ export default function MinhaEscalaPage() {
                         }
 
                         const { info } = cell;
-                        const styles = getStatusStyles(info.status);
+                        const displayInfo = isPreviewAtivo
+                          ? aplicarPreviewNoDia(info, cell.dateKey, modoTroca)
+                          : info;
+                        const styles = getStatusStyles(displayInfo.status);
                         const StatusIcon = styles.Icon;
                         const isToday = cell.dateKey === hojeKey;
-                        const isSelected = cell.dateKey === selectedDayKey;
+                        const isSelected =
+                          !modoTroca && cell.dateKey === selectedDayKey;
+                        const acaoTroca = getAcaoTrocaDoDia(info, hojeKey);
+                        const estadoTroca = avaliarCelulaNoModoTroca(
+                          cell,
+                          modoTroca,
+                          hojeKey
+                        );
+                        const isPagamento = Boolean(
+                          previsaoPagamento &&
+                            cell.dateKey === previsaoPagamento.dateKey
+                        );
+                        const cellTitleParts = [];
+                        if (displayInfo.isPreviewChanged) {
+                          cellTitleParts.push(
+                            `Prévia: ${displayInfo.previewAnterior} → ${displayInfo.shortLabel}`
+                          );
+                        }
+                        if (
+                          displayInfo.status === "feriado" &&
+                          displayInfo.feriado?.name
+                        ) {
+                          cellTitleParts.push(
+                            `Feriado: ${displayInfo.feriado.name}`
+                          );
+                        }
+                        if (isPagamento) {
+                          cellTitleParts.push(
+                            previsaoPagamento.adiantado
+                              ? `Previsão de pagamento (adiantado de ${pad2(
+                                  previsaoPagamento.quintoDiaUtilDay
+                                )}/${pad2(previsaoPagamento.monthIndex + 1)})`
+                              : "Previsão de pagamento (5º dia útil)"
+                          );
+                        }
+                        if (!info.swapBadge && info.pendingTroca) {
+                          cellTitleParts.push(
+                            "Solicitação de troca em andamento"
+                          );
+                        }
+                        if (!modoTroca && acaoTroca && podeSolicitarTrocas) {
+                          cellTitleParts.push(
+                            "Botão direito para solicitar troca"
+                          );
+                        }
+
+                        const modoTrocaRingClass = isPreviewAtivo
+                          ? displayInfo.isPreviewChanged
+                            ? "border-dashed ring-2 ring-emerald-500 ring-offset-1 ring-offset-white dark:ring-emerald-400 dark:ring-offset-zinc-950"
+                            : isPagamento
+                            ? "ring-1 ring-teal-500/50 dark:ring-teal-400/45"
+                            : ""
+                          : estadoTroca.ativo
+                          ? estadoTroca.role === "destino_5x2"
+                            ? "ring-2 ring-sky-500 ring-offset-1 ring-offset-white bg-sky-500/15 dark:ring-sky-400 dark:ring-offset-zinc-950 dark:bg-sky-500/20"
+                            : estadoTroca.role === "origem_5x2"
+                            ? "ring-2 ring-amber-500 ring-offset-1 ring-offset-white bg-amber-500/15 dark:ring-amber-400 dark:ring-offset-zinc-950 dark:bg-amber-500/20"
+                            : estadoTroca.role === "origem_12x36"
+                            ? "ring-2 ring-sky-500 ring-offset-1 ring-offset-white bg-sky-500/15 dark:ring-sky-400 dark:ring-offset-zinc-950 dark:bg-sky-500/20"
+                            : estadoTroca.role === "colega_12x36"
+                            ? "ring-2 ring-purple-500 ring-offset-1 ring-offset-white bg-purple-500/15 dark:ring-purple-400 dark:ring-offset-zinc-950 dark:bg-purple-500/20"
+                            : estadoTroca.role === "solicitante_12x36"
+                            ? "ring-1 ring-purple-500/60 dark:ring-purple-400/60"
+                            : estadoTroca.selectable
+                            ? modoTroca?.kind === "responder_12x36"
+                              ? "cursor-pointer ring-1 ring-purple-500/45 hover:ring-2 hover:ring-purple-500 hover:-translate-y-0.5 dark:ring-purple-400/40 dark:hover:ring-purple-400"
+                              : "cursor-pointer ring-1 ring-sky-500/45 hover:ring-2 hover:ring-sky-500 hover:-translate-y-0.5 dark:ring-sky-400/40 dark:hover:ring-sky-400"
+                            : "opacity-30 grayscale-[35%] cursor-not-allowed"
+                          : isSelected
+                          ? "ring-2 ring-zinc-900 ring-offset-1 ring-offset-white dark:ring-zinc-100 dark:ring-offset-zinc-950"
+                          : isPagamento
+                          ? "ring-1 ring-teal-500/50 dark:ring-teal-400/45"
+                          : "";
+
+                        const modoTrocaBadge = isPreviewAtivo
+                          ? displayInfo.isPreviewChanged
+                            ? {
+                                text: "Prévia",
+                                cls: "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950",
+                              }
+                            : null
+                          : estadoTroca.role === "destino_5x2"
+                          ? {
+                              text: "Novo HO",
+                              cls: "bg-sky-600 text-white dark:bg-sky-500 dark:text-zinc-950",
+                            }
+                          : estadoTroca.role === "origem_5x2"
+                          ? {
+                              text: "HO atual",
+                              cls: "bg-amber-500 text-zinc-950 dark:bg-amber-400 dark:text-zinc-950",
+                            }
+                          : estadoTroca.role === "origem_12x36"
+                          ? {
+                              text: "Quero folgar",
+                              cls: "bg-sky-600 text-white dark:bg-sky-500 dark:text-zinc-950",
+                            }
+                          : estadoTroca.role === "colega_12x36"
+                          ? {
+                              text: "Quero folgar",
+                              cls: "bg-purple-600 text-white dark:bg-purple-500 dark:text-zinc-950",
+                            }
+                          : estadoTroca.role === "solicitante_12x36"
+                          ? {
+                              text: "Cobrir colega",
+                              cls: "bg-purple-500/20 text-purple-700 dark:text-purple-300",
+                            }
+                          : null;
+
+                        const cellTooltipContent =
+                          cellTitleParts.length > 0 ? (
+                            <div className="space-y-0.5">
+                              {cellTitleParts.map((part, idx) => (
+                                <p key={idx}>{part}</p>
+                              ))}
+                            </div>
+                          ) : null;
 
                         return (
-                          <button
+                          <Tooltip
                             key={cell.dateKey}
-                            type="button"
-                            onClick={() => setSelectedDayKey(cell.dateKey)}
-                            className={`group flex min-h-[70px] flex-col justify-between rounded-xl border p-1.5 text-left transition-all sm:min-h-[104px] sm:p-2.5 ${
-                              styles.cell
-                            } ${
-                              isSelected
-                                ? "ring-2 ring-zinc-900 ring-offset-1 ring-offset-white dark:ring-zinc-100 dark:ring-offset-zinc-950"
-                                : ""
-                            }`}
+                            content={cellTooltipContent}
+                            delay={140}
+                            className="flex h-full w-full"
                           >
-                            <div className="flex items-start justify-between gap-1">
-                              <span
-                                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${
-                                  isToday
-                                    ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
-                                    : "text-zinc-900 dark:text-zinc-100"
-                                }`}
-                              >
-                                {cell.day}
-                              </span>
-                              <div className="flex items-center gap-1">
-                                {info.swapBadge && (
-                                  <span className="hidden rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 sm:inline-block">
-                                    Troca
-                                  </span>
-                                )}
-                                {!info.swapBadge && info.pendingTroca && (
-                                  <span
-                                    title="Solicitação de troca em andamento"
-                                    className="h-2 w-2 rounded-full bg-amber-500"
-                                  />
-                                )}
-                                {isToday && (
-                                  <span className="hidden rounded bg-zinc-900/10 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900 dark:bg-zinc-100/15 dark:text-zinc-100 sm:inline-block">
-                                    Hoje
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                            <button
+                              type="button"
+                              disabled={
+                                !isPreviewAtivo &&
+                                estadoTroca.ativo &&
+                                estadoTroca.dimmed
+                              }
+                              onClick={() => {
+                                setContextMenuDia(null);
+                                if (isPreviewAtivo) return;
+                                if (estadoTroca.ativo) {
+                                  handleCliqueDiaNoModoTroca(cell, estadoTroca);
+                                  return;
+                                }
+                                setSelectedDayKey(cell.dateKey);
+                              }}
+                              onContextMenu={(e) => {
+                                if (modoTroca || !acaoTroca) return;
+                                e.preventDefault();
+                                setSelectedDayKey(cell.dateKey);
 
-                            <div className="mt-1.5 space-y-1">
-                              <div
-                                className={`inline-flex w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium sm:text-[11px] ${styles.badge}`}
-                              >
-                                <StatusIcon className="h-3 w-3 shrink-0" />
-                                <span className="truncate">
-                                  {info.shortLabel}
+                                const menuWidth = 240;
+                                const menuHeight = 104;
+                                const margin = 12;
+                                const x = Math.max(
+                                  margin,
+                                  Math.min(
+                                    e.clientX,
+                                    window.innerWidth - menuWidth - margin
+                                  )
+                                );
+                                const y = Math.max(
+                                  margin,
+                                  Math.min(
+                                    e.clientY,
+                                    window.innerHeight - menuHeight - margin
+                                  )
+                                );
+
+                                setContextMenuDia({
+                                  x,
+                                  y,
+                                  cell,
+                                  acao: acaoTroca,
+                                });
+                              }}
+                              className={`group flex min-h-[70px] w-full flex-col justify-between rounded-xl border p-1.5 text-left transition-all sm:min-h-[104px] sm:p-2.5 ${styles.cell} ${modoTrocaRingClass}`}
+                            >
+                              <div className="flex items-start justify-between gap-1">
+                                <span
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold sm:text-sm ${
+                                    isToday
+                                      ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                                      : "text-zinc-900 dark:text-zinc-100"
+                                  }`}
+                                >
+                                  {cell.day}
                                 </span>
+                                <div className="flex flex-wrap items-center justify-end gap-1">
+                                  {modoTrocaBadge ? (
+                                    <span
+                                      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${modoTrocaBadge.cls}`}
+                                    >
+                                      {modoTrocaBadge.text}
+                                    </span>
+                                  ) : (
+                                    <>
+                                      {isPagamento && (
+                                        <span className="inline-flex items-center gap-0.5 rounded bg-teal-600 px-1 py-0.5 text-[9px] font-semibold text-white dark:bg-teal-500 dark:text-zinc-950 sm:px-1.5 sm:text-[10px]">
+                                          <Banknote className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" />
+                                          <span className="hidden sm:inline">
+                                            Pagto
+                                          </span>
+                                        </span>
+                                      )}
+                                      {info.swapBadge && (
+                                        <span className="hidden rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 sm:inline-block">
+                                          Troca
+                                        </span>
+                                      )}
+                                      {!info.swapBadge && info.pendingTroca && (
+                                        <span
+                                          aria-label="Solicitação de troca em andamento"
+                                          className="h-2 w-2 rounded-full bg-amber-500"
+                                        />
+                                      )}
+                                      {isToday && (
+                                        <span className="hidden rounded bg-zinc-900/10 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-900 dark:bg-zinc-100/15 dark:text-zinc-100 sm:inline-block">
+                                          Hoje
+                                        </span>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
 
-                              {info.horario ? (
-                                <div className="hidden items-center gap-1 truncate text-[11px] font-medium text-zinc-600 dark:text-zinc-400 sm:flex">
-                                  <Clock className="h-3 w-3 shrink-0" />
+                              <div className="mt-1.5 space-y-1">
+                                <div
+                                  className={`inline-flex w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium sm:text-[11px] ${styles.badge}`}
+                                >
+                                  <StatusIcon className="h-3 w-3 shrink-0" />
                                   <span className="truncate">
-                                    {info.horario}
+                                    {displayInfo.shortLabel}
                                   </span>
                                 </div>
-                              ) : null}
-                            </div>
-                          </button>
+
+                                {displayInfo.isPreviewChanged ? (
+                                  <div className="hidden truncate text-[10px] font-medium text-emerald-700 dark:text-emerald-300 sm:block">
+                                    Era {displayInfo.previewAnterior}
+                                  </div>
+                                ) : displayInfo.status === "feriado" &&
+                                  displayInfo.feriado?.name ? (
+                                  <div className="hidden truncate text-[11px] font-medium text-rose-700/90 dark:text-rose-300/90 sm:block">
+                                    {displayInfo.feriado.name}
+                                  </div>
+                                ) : displayInfo.horario ? (
+                                  <div className="hidden items-center gap-1 truncate text-[11px] font-medium text-zinc-600 dark:text-zinc-400 sm:flex">
+                                    <Clock className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">
+                                      {displayInfo.horario}
+                                    </span>
+                                  </div>
+                                ) : null}
+                              </div>
+                            </button>
+                          </Tooltip>
                         );
                       })}
                     </div>
 
                     {/* Painel de detalhes do dia selecionado */}
-                    {diaSelecionadoInfo?.info && (
+                    {!modoTroca && diaSelecionadoInfo?.info && (
                       <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="space-y-1">
@@ -1605,30 +2647,42 @@ export default function MinhaEscalaPage() {
                               {diaSelecionadoInfo.info.label}
                             </span>
 
+                            {diaSelecionadoInfo.info.status === "feriado" &&
+                            diaSelecionadoInfo.info.feriado ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-zinc-950 dark:text-rose-300">
+                                <Flag className="h-3.5 w-3.5" />
+                                {diaSelecionadoInfo.info.feriado.type ===
+                                "state"
+                                  ? `Feriado estadual (${
+                                      diaSelecionadoInfo.info.feriado.state ||
+                                      "SP"
+                                    })`
+                                  : "Feriado nacional"}{" "}
+                                • Sem expediente (5x2)
+                              </span>
+                            ) : null}
+
+                            {previsaoPagamento &&
+                              diaSelecionadoInfo.dateKey ===
+                                previsaoPagamento.dateKey && (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/35 bg-teal-500/15 px-3 py-1.5 text-xs font-semibold text-teal-800 dark:border-teal-500/35 dark:bg-teal-500/20 dark:text-teal-300">
+                                  <Banknote className="h-3.5 w-3.5" />
+                                  {previsaoPagamento.adiantado
+                                    ? `Previsão de pagamento (adiantado de ${pad2(
+                                        previsaoPagamento.quintoDiaUtilDay
+                                      )}/${pad2(
+                                        previsaoPagamento.monthIndex + 1
+                                      )})`
+                                    : "Previsão de pagamento (5º dia útil)"}
+                                </span>
+                              )}
+
                             {diaSelecionadoInfo.info.horario ? (
                               <span className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
                                 <Clock className="h-3.5 w-3.5 text-zinc-500" />
                                 {diaSelecionadoInfo.info.horario}
                               </span>
                             ) : null}
-
-                            {diaSelecionadoPermiteTroca && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  abrirSheetNovaTroca(
-                                    diaSelecionadoInfo.dateKey
-                                  )
-                                }
-                              >
-                                <ArrowLeftRight className="h-3.5 w-3.5" />
-                                {diaSelecionadoInfo.info.escala.tipo === "5x2"
-                                  ? "Trocar Home Office"
-                                  : "Solicitar troca desta folga"}
-                              </Button>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -1638,535 +2692,68 @@ export default function MinhaEscalaPage() {
               </motion.div>
             </>
           )}
-
-          {/* Histórico de Solicitações de Troca (WFM) */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <Card className="border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950">
-              <CardHeader className="pb-4">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <CardTitle className="text-lg flex items-center gap-2 text-zinc-900 dark:text-zinc-50">
-                      <ArrowLeftRight className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />
-                      Minhas Solicitações de Troca
-                    </CardTitle>
-                    <CardDescription>
-                      Acompanhe trocas de folga (12x36) e trocas de Home Office
-                      (5x2) em andamento ou finalizadas.
-                    </CardDescription>
-                  </div>
-                  {!podeSolicitarTrocas && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      Permissão &lsquo;solicitar_trocas_wfm&rsquo; não habilitada
-                    </span>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="pt-0">
-                {trocas.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-10 text-center dark:border-zinc-800">
-                    <ArrowLeftRight className="mb-2 h-7 w-7 text-zinc-400" />
-                    <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                      Nenhuma solicitação de troca registrada
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      Quando houver solicitações enviadas ou recebidas, elas
-                      aparecerão aqui.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80">
-                    <Table>
-                      <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
-                        <TableRow>
-                          <TableHead>Tipo</TableHead>
-                          <TableHead>Envolvidos</TableHead>
-                          <TableHead>Datas da Troca</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Supervisor</TableHead>
-                          <TableHead className="text-right">Ações</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {trocas.map((t) => {
-                          const souSolicitante =
-                            t.solicitanteId === usuario?.uid;
-                          const souSolicitado =
-                            t.solicitadoId === usuario?.uid;
-                          const isBusy = processingTrocaId === t.id;
-                          const podeCancelar =
-                            (souSolicitante || souSolicitado) &&
-                            t.status !== "aprovado" &&
-                            t.status !== "cancelado";
-
-                          return (
-                            <TableRow key={t.id}>
-                              <TableCell className="align-top">
-                                <div className="space-y-1">
-                                  <span className="inline-flex rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-xs font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                                    {t.tipo}
-                                  </span>
-                                  {t.escalaNome && (
-                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                                      {t.escalaNome}
-                                    </p>
-                                  )}
-                                </div>
-                              </TableCell>
-
-                              <TableCell className="align-top text-xs">
-                                {t.tipo === "5x2" ? (
-                                  <div className="space-y-0.5">
-                                    <p className="font-medium text-zinc-900 dark:text-zinc-100">
-                                      {t.solicitanteNome}
-                                    </p>
-                                    <p className="text-zinc-500 dark:text-zinc-400">
-                                      Troca de Home Office
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-0.5">
-                                    <p className="font-medium text-zinc-900 dark:text-zinc-100">
-                                      {t.solicitanteNome}{" "}
-                                      {souSolicitante && (
-                                        <span className="text-zinc-500">
-                                          (Você)
-                                        </span>
-                                      )}
-                                    </p>
-                                    <p className="text-zinc-500 dark:text-zinc-400">
-                                      Com: {t.solicitadoNome || "—"}{" "}
-                                      {souSolicitado && "(Você)"}
-                                    </p>
-                                  </div>
-                                )}
-                              </TableCell>
-
-                              <TableCell className="align-top text-xs">
-                                {t.tipo === "5x2" ? (
-                                  <div className="space-y-0.5">
-                                    <p className="text-zinc-700 dark:text-zinc-300">
-                                      HO atual:{" "}
-                                      <strong className="font-medium">
-                                        {formatDateBr(t.dataFolgaSolicitante)}
-                                      </strong>
-                                    </p>
-                                    <p className="text-sky-700 dark:text-sky-300">
-                                      Novo HO:{" "}
-                                      <strong className="font-medium">
-                                        {formatDateBr(t.dataFolgaColega)}
-                                      </strong>
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-0.5">
-                                    <p className="text-zinc-700 dark:text-zinc-300">
-                                      Folga solicitante:{" "}
-                                      <strong className="font-medium">
-                                        {formatDateBr(t.dataFolgaSolicitante)}
-                                      </strong>
-                                    </p>
-                                    <p className="text-zinc-700 dark:text-zinc-300">
-                                      Folga colega:{" "}
-                                      <strong className="font-medium">
-                                        {t.dataFolgaColega
-                                          ? formatDateBr(t.dataFolgaColega)
-                                          : "A definir"}
-                                      </strong>
-                                    </p>
-                                  </div>
-                                )}
-                              </TableCell>
-
-                              <TableCell className="align-top">
-                                <span
-                                  className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${getTrocaStatusBadgeClass(
-                                    t.status
-                                  )}`}
-                                >
-                                  {STATUS_TROCA_LABELS[t.status] || t.status}
-                                </span>
-                              </TableCell>
-
-                              <TableCell className="align-top text-xs text-zinc-600 dark:text-zinc-400">
-                                {t.aprovadoPorNome ? (
-                                  <div>
-                                    <p className="font-medium text-zinc-800 dark:text-zinc-200">
-                                      {t.aprovadoPorNome}
-                                    </p>
-                                    <p>{formatDateBr(t.aprovadoEm)}</p>
-                                  </div>
-                                ) : (
-                                  "—"
-                                )}
-                              </TableCell>
-
-                              <TableCell className="align-top text-right">
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  {t.status === "aguardando solicitado" &&
-                                    souSolicitado && (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={isBusy}
-                                        onClick={() => {
-                                          setTrocaParaResponder(t);
-                                          setRespostaDataColega("");
-                                        }}
-                                      >
-                                        Responder
-                                      </Button>
-                                    )}
-
-                                  {t.status === "aguardando solicitante" &&
-                                    souSolicitante && (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={
-                                          isBusy || !podeSolicitarTrocas
-                                        }
-                                        onClick={() =>
-                                          handleConfirmarSolicitante(t)
-                                        }
-                                      >
-                                        {isBusy ? (
-                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                        ) : (
-                                          <CheckCircle2 className="h-3.5 w-3.5" />
-                                        )}
-                                        Concordar
-                                      </Button>
-                                    )}
-
-                                  {podeCancelar && (
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      disabled={isBusy}
-                                      onClick={() => handleCancelarTroca(t)}
-                                    >
-                                      Cancelar
-                                    </Button>
-                                  )}
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
         </>
       )}
 
-      {/* Sheet: Solicitar Nova Troca */}
-      <Sheet open={sheetTrocaOpen} onOpenChange={setSheetTrocaOpen}>
-        <SheetContent onClose={() => setSheetTrocaOpen(false)}>
-          <form
-            onSubmit={handleCriarTroca}
-            className="flex h-full flex-col justify-between"
-          >
-            <div className="space-y-6">
-              <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
-                  <ArrowLeftRight className="h-5 w-5" />
-                  Solicitar Troca de Escala
-                </SheetTitle>
-                <SheetDescription>
-                  No regime 12x36 você escolhe sua folga e o colega do grupo{" "}
-                  <code className="font-mono text-xs">trocaCom</code>. No 5x2,
-                  você solicita a troca do dia de Home Office direto para o
-                  supervisor.
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="space-y-5">
-                {/* Seleção da data de origem */}
-                <div className="space-y-2">
-                  <Label htmlFor="troca-data-origem">
-                    {avaliacaoNovaOrigem?.escala?.tipo === "5x2"
-                      ? "Dia de Home Office que deseja trocar"
-                      : "Seu dia de folga (ou Home Office no 5x2)"}
-                  </Label>
-                  <Input
-                    id="troca-data-origem"
-                    type="date"
-                    value={novaDataOrigem}
-                    onChange={(e) => {
-                      setNovaDataOrigem(e.target.value);
-                      setNovaDataDestino("");
-                    }}
-                    required
-                  />
-
-                  {sugestoesOrigemMes.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                        Sugestões em {MESES_PT[currentMonth]}:
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {sugestoesOrigemMes.slice(0, 10).map((s) => (
-                          <button
-                            key={s.dateKey}
-                            type="button"
-                            onClick={() => {
-                              setNovaDataOrigem(s.dateKey);
-                              setNovaDataDestino("");
-                            }}
-                            className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                              novaDataOrigem === s.dateKey
-                                ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                                : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                            }`}
-                          >
-                            {s.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {novaDataOrigem && avaliacaoNovaOrigem && (
-                    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
-                      {avaliacaoNovaOrigem.escala ? (
-                        <p className="text-zinc-700 dark:text-zinc-300">
-                          Escala:{" "}
-                          <strong>{avaliacaoNovaOrigem.escala.nome}</strong> (
-                          {avaliacaoNovaOrigem.escala.tipo}) • Status neste dia:{" "}
-                          <strong>{avaliacaoNovaOrigem.label}</strong>
-                        </p>
-                      ) : (
-                        <p className="text-amber-700 dark:text-amber-300">
-                          Você não possui vínculo ativo nesta data.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Campos específicos 12x36 */}
-                {avaliacaoNovaOrigem?.escala?.tipo === "12x36" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="troca-colega">
-                      Funcionário para trocar (trocaCom)
-                    </Label>
-                    {opcoesColegasTroca.length === 0 ? (
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300">
-                        Nenhum colaborador configurado no mapa{" "}
-                        <code className="font-mono">trocaCom</code> do seu
-                        usuário. Solicite à gerência a liberação dos colegas
-                        elegíveis.
-                      </div>
-                    ) : (
-                      <SearchableSelect
-                        id="troca-colega"
-                        value={novoColegaId}
-                        onValueChange={setNovoColegaId}
-                        options={opcoesColegasTroca}
-                        icon={Users}
-                        placeholder="Selecione o colega..."
-                        searchPlaceholder="Buscar colaborador pelo nome..."
-                        emptyMessage="Nenhum colega disponível."
-                      />
-                    )}
-                  </div>
-                )}
-
-                {/* Campos específicos 5x2 */}
-                {avaliacaoNovaOrigem?.escala?.tipo === "5x2" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="troca-data-destino">
-                      Novo dia desejado para Home Office
-                    </Label>
-                    <Input
-                      id="troca-data-destino"
-                      type="date"
-                      value={novaDataDestino}
-                      onChange={(e) => setNovaDataDestino(e.target.value)}
-                      required
-                    />
-
-                    {sugestoesDestino5x2Mes.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                          Dias presenciais disponíveis em{" "}
-                          {MESES_PT[currentMonth]}:
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sugestoesDestino5x2Mes.slice(0, 12).map((s) => (
-                            <button
-                              key={s.dateKey}
-                              type="button"
-                              onClick={() => setNovaDataDestino(s.dateKey)}
-                              className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                                novaDataDestino === s.dateKey
-                                  ? "border-sky-600 bg-sky-600 text-white"
-                                  : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-800 dark:text-sky-300">
-                      Na escala 5x2 a troca de Home Office não passa por outro
-                      funcionário: ela é enviada diretamente para aprovação do
-                      supervisor.
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <SheetFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSheetTrocaOpen(false)}
-                disabled={submittingTroca}
+      {/* Tooltip / Menu de contexto (botão direito) para entrar no modo de troca */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {contextMenuDia && (
+              <motion.div
+                ref={contextMenuRef}
+                role="menu"
+                aria-label="Ações da data selecionada"
+                initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                transition={{ duration: 0.14, ease: "easeOut" }}
+                style={{
+                  position: "fixed",
+                  top: contextMenuDia.y,
+                  left: contextMenuDia.x,
+                }}
+                className="z-[100] w-60 rounded-xl border border-zinc-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95"
               >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={submittingTroca}>
-                {submittingTroca ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                Enviar Solicitação
-              </Button>
-            </SheetFooter>
-          </form>
-        </SheetContent>
-      </Sheet>
-
-      {/* Sheet: Colega Solicitado Escolhe Sua Folga (12x36) */}
-      <Sheet
-        open={Boolean(trocaParaResponder)}
-        onOpenChange={(open) => {
-          if (!open) setTrocaParaResponder(null);
-        }}
-      >
-        <SheetContent onClose={() => setTrocaParaResponder(null)}>
-          {trocaParaResponder && (
-            <form
-              onSubmit={handleEnviarRespostaColega}
-              className="flex h-full flex-col justify-between"
-            >
-              <div className="space-y-6">
-                <SheetHeader>
-                  <SheetTitle className="flex items-center gap-2">
-                    <CalendarCheck2 className="h-5 w-5" />
-                    Responder Solicitação de Troca
-                  </SheetTitle>
-                  <SheetDescription>
-                    Escolha o seu dia de folga que entrará na troca com{" "}
-                    <strong>{trocaParaResponder.solicitanteNome}</strong>.
-                  </SheetDescription>
-                </SheetHeader>
-
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm space-y-1.5 dark:border-zinc-800 dark:bg-zinc-900/50">
-                    <p className="text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Resumo da solicitação recebida
-                    </p>
-                    <p className="text-zinc-800 dark:text-zinc-200">
-                      Solicitante:{" "}
-                      <strong>{trocaParaResponder.solicitanteNome}</strong>
-                    </p>
-                    <p className="text-zinc-800 dark:text-zinc-200">
-                      Folga oferecida pelo solicitante:{" "}
-                      <strong>
-                        {formatDateBr(trocaParaResponder.dataFolgaSolicitante)}
-                      </strong>
-                    </p>
-                    {trocaParaResponder.escalaNome && (
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Escala: {trocaParaResponder.escalaNome} (
-                        {trocaParaResponder.tipo})
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="resposta-folga-colega">
-                      Selecione o seu dia de folga para trocar
-                    </Label>
-                    <Input
-                      id="resposta-folga-colega"
-                      type="date"
-                      value={respostaDataColega}
-                      onChange={(e) => setRespostaDataColega(e.target.value)}
-                      required
-                    />
-
-                    {sugestoesFolgaColegaMes.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                          Suas folgas em {MESES_PT[currentMonth]}:
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sugestoesFolgaColegaMes.slice(0, 12).map((s) => (
-                            <button
-                              key={s.dateKey}
-                              type="button"
-                              onClick={() => setRespostaDataColega(s.dateKey)}
-                              className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                                respostaDataColega === s.dateKey
-                                  ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                                  : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  {pad2(contextMenuDia.cell.day)}/
+                  {pad2(contextMenuDia.cell.monthIndex + 1)} •{" "}
+                  {contextMenuDia.cell.info?.shortLabel}
                 </div>
-              </div>
 
-              <SheetFooter>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  onClick={() => handleCancelarTroca(trocaParaResponder)}
-                  disabled={processingTrocaId === trocaParaResponder.id}
+                  role="menuitem"
+                  disabled={!podeSolicitarTrocas}
+                  onClick={() =>
+                    iniciarModoTrocaPeloDia(
+                      contextMenuDia.cell,
+                      contextMenuDia.acao
+                    )
+                  }
+                  className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                    podeSolicitarTrocas
+                      ? "text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-900"
+                      : "cursor-not-allowed opacity-55 text-zinc-500 dark:text-zinc-400"
+                  }`}
                 >
-                  <XCircle className="h-4 w-4" />
-                  Recusar Solicitação
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={processingTrocaId === trocaParaResponder.id}
-                >
-                  {processingTrocaId === trocaParaResponder.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                  Enviar Proposta
-                </Button>
-              </SheetFooter>
-            </form>
-          )}
-        </SheetContent>
-      </Sheet>
+                  <ArrowLeftRight className="mt-0.5 h-4 w-4 shrink-0 text-zinc-700 dark:text-zinc-300" />
+                  <span className="flex flex-col">
+                    <span className="text-xs font-semibold leading-tight">
+                      {contextMenuDia.acao.titulo}
+                    </span>
+                    <span className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                      {podeSolicitarTrocas
+                        ? contextMenuDia.acao.subtitulo
+                        : "Requer permissão 'solicitar_trocas_wfm'"}
+                    </span>
+                  </span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

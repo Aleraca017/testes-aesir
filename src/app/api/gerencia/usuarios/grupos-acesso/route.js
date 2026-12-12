@@ -1,11 +1,116 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb, Timestamp } from "@/lib/firebase";
+import { adminAuth, adminDb, FieldValue, Timestamp } from "@/lib/firebase";
 import { getSession } from "@/lib/session";
 import { authorize } from "@/lib/authorize";
+import { invalidateAccessCache } from "@/lib/access";
+import {
+  USUARIOS_INTERNOS_COLLECTION,
+  USUARIOS_CLIENTES_COLLECTION,
+  getUsuarioDocSnapshot,
+} from "@/lib/usuarios-collections";
+import { sanitizeClientGroupPermissoes } from "@/lib/client-access-routes";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 
 const TIPOS_VALIDOS = ["interno", "cliente"];
 const TIPOS_INTERNOS_VALIDOS = ["operador", "master"];
+
+async function listAllAuthUsers() {
+  const users = [];
+  let pageToken;
+  let pages = 0;
+
+  do {
+    const result = await adminAuth.listUsers(1000, pageToken);
+    users.push(...result.users);
+    pageToken = result.pageToken;
+    pages += 1;
+  } while (pageToken && pages < 10);
+
+  return users;
+}
+
+async function removeMembersFromOtherGroups({ uids, excludeGroupId = null }) {
+  if (!Array.isArray(uids) || uids.length === 0) return;
+
+  const uidSet = new Set(uids);
+  const allGroupsSnap = await adminDb.collection("grupos_acesso").get();
+  const batch = adminDb.batch();
+  let updates = 0;
+
+  allGroupsSnap.forEach((doc) => {
+    if (excludeGroupId && doc.id === excludeGroupId) return;
+    const data = doc.data() || {};
+    const membros = Array.isArray(data.membros) ? data.membros : [];
+    const toRemove = membros.filter((m) => uidSet.has(m));
+    if (toRemove.length > 0) {
+      batch.update(doc.ref, {
+        membros: FieldValue.arrayRemove(...toRemove),
+        atualizadoEm: Timestamp.now(),
+      });
+      updates += 1;
+    }
+  });
+
+  if (updates > 0) {
+    await batch.commit().catch((err) => {
+      console.warn("[REMOVE_OTHER_GROUPS_WARN]", err?.message);
+    });
+  }
+}
+
+async function filterCompatibleMembers({ uids, tipo }) {
+  if (!Array.isArray(uids) || uids.length === 0) return [];
+  const preferredRole = tipo === "cliente" ? "cliente" : "operador";
+  const checks = await Promise.all(
+    uids.map(async (uid) => {
+      try {
+        const [authUser, fsSnap] = await Promise.all([
+          adminAuth.getUser(uid),
+          getUsuarioDocSnapshot(uid, { role: preferredRole }),
+        ]);
+        const fsData = fsSnap?.exists ? fsSnap.data() || {} : {};
+        const isCliente = Boolean(
+          authUser.customClaims?.role === "cliente" ||
+            fsData.tipoUsuario === "cliente" ||
+            (typeof fsData.clienteId === "string" && fsData.clienteId.trim())
+        );
+        if (tipo === "cliente") {
+          return isCliente ? uid : null;
+        }
+        return !isCliente ? uid : null;
+      } catch {
+        return null;
+      }
+    })
+  );
+  return checks.filter(Boolean);
+}
+
+async function syncGrupoAcessoMembros({ uids, grupoAcessoId, preferredRole }) {
+  if (!Array.isArray(uids) || uids.length === 0) return;
+
+  const fallbackCollection =
+    preferredRole === "cliente"
+      ? USUARIOS_CLIENTES_COLLECTION
+      : USUARIOS_INTERNOS_COLLECTION;
+
+  const snaps = await Promise.all(
+    uids.map((uid) => getUsuarioDocSnapshot(uid, { role: preferredRole }))
+  );
+
+  const batch = adminDb.batch();
+  uids.forEach((uid, index) => {
+    const snap = snaps[index];
+    const targetRef = snap?.exists
+      ? snap.ref
+      : adminDb.collection(fallbackCollection).doc(uid);
+    batch.set(targetRef, { grupoAcessoId }, { merge: true });
+  });
+
+  await batch.commit().catch((err) => {
+    console.warn("[SYNC_USUARIOS_BATCH_WARN]", err?.message);
+  });
+}
 
 function sanitizeMembros(membros) {
   if (!Array.isArray(membros)) return [];
@@ -48,7 +153,10 @@ function sanitizePermissoesMap(input) {
 // Retorna grupos de acesso e dados auxiliares (diretorias e usuários) para montagem do formulário
 export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-usuarios", request });
+    const auth = await authorize({
+      rota: "gerencia-usuarios-grupos-acesso",
+      request,
+    });
     if (!auth.ok) return auth.response;
 
     const session = await getSession();
@@ -74,14 +182,16 @@ export async function GET(request) {
       diretoriasSnap,
       clientesSnap,
       firestoreUsersSnap,
-      listUsersResult,
+      firestoreClientUsersSnap,
+      allAuthUsers,
       permissoesSistemaSnap,
     ] = await Promise.all([
       adminDb.collection("grupos_acesso").get(),
       adminDb.collection("diretorias").get(),
       adminDb.collection("clientes").get(),
-      adminDb.collection("usuarios").get(),
-      adminAuth.listUsers(300),
+      adminDb.collection(USUARIOS_INTERNOS_COLLECTION).get(),
+      adminDb.collection(USUARIOS_CLIENTES_COLLECTION).get(),
+      listAllAuthUsers(),
       adminDb.collection("permissoes_sistema").get(),
     ]);
 
@@ -162,25 +272,114 @@ export async function GET(request) {
       catalogoPermissoes.push(novaPermArq);
     }
 
-    const permissoesWfm = [
-     
+    const permissoesSistemaSindicancia = [
+      {
+        id: "alterar_status_sind",
+        descricao:
+          "Alterar o status da sindicância em qualquer ordem, inclusive retroceder ou reabrir casos encerrados",
+        categoria: "Sindicância",
+      },
+      {
+        id: "editar_dados_sind",
+        descricao:
+          "Editar Serviço/Tipo, Tipo de Veículo, Analista, Local/Placa e Agente na tratativa de sindicâncias",
+        categoria: "Sindicância",
+      },
+      {
+        id: "gerenciar_metas_sind",
+        descricao:
+          "Lançar e excluir elogios e críticas nas metas mensais de sindicâncias",
+        categoria: "Sindicância",
+      },
     ];
 
-    for (const permWfm of permissoesWfm) {
-      if (!catalogoPermissoes.some((p) => p.id === permWfm.id)) {
+    for (const permSind of permissoesSistemaSindicancia) {
+      if (!catalogoPermissoes.some((p) => p.id === permSind.id)) {
         await adminDb
           .collection("permissoes_sistema")
-          .doc(permWfm.id)
+          .doc(permSind.id)
           .set(
             {
-              ...permWfm,
+              ...permSind,
               criadoEm: Timestamp.now(),
               atualizadoEm: Timestamp.now(),
             },
             { merge: true }
           )
           .catch(() => {});
-        catalogoPermissoes.push(permWfm);
+        catalogoPermissoes.push(permSind);
+      }
+    }
+
+    const permissoesPortalCliente = [
+      {
+        id: "acessar_portal_clientes",
+        descricao:
+          "Acessar o Portal do Cliente (clientes-aesir) como suporte/visualização interna (necessário inclusive para administradores)",
+        categoria: "Portal do Cliente",
+      },
+    ];
+
+    for (const permPortal of permissoesPortalCliente) {
+      if (!catalogoPermissoes.some((p) => p.id === permPortal.id)) {
+        await adminDb
+          .collection("permissoes_sistema")
+          .doc(permPortal.id)
+          .set(
+            {
+              ...permPortal,
+              criadoEm: Timestamp.now(),
+              atualizadoEm: Timestamp.now(),
+            },
+            { merge: true }
+          )
+          .catch(() => {});
+        catalogoPermissoes.push(permPortal);
+      }
+    }
+
+    const permissoesPlanner = [
+      {
+        id: "pode_solicitar_demandas",
+        descricao:
+          "Solicitar e registrar novas demandas de desenvolvimento no Planner (necessário inclusive para administradores)",
+        categoria: "Planner",
+      },
+      {
+        id: "pode_ver_todas_demandas",
+        descricao:
+          "Visualizar demandas abertas por todos os usuários no Planner (sem esta permissão, vê apenas as que abriu)",
+        categoria: "Planner",
+      },
+      {
+        id: "pode_aprovar_demandas",
+        descricao:
+          "Aprovar demandas pendentes no Planner e abrir novas demandas diretamente como aprovadas",
+        categoria: "Planner",
+      },
+      {
+        id: "pode_desenvolver_demandas",
+        descricao:
+          "Tratar demandas e movimentá-las entre as etapas no quadro Kanban do Planner",
+        categoria: "Planner",
+      },
+    ];
+
+    for (const permPlanner of permissoesPlanner) {
+      if (!catalogoPermissoes.some((p) => p.id === permPlanner.id)) {
+        await adminDb
+          .collection("permissoes_sistema")
+          .doc(permPlanner.id)
+          .set(
+            {
+              ...permPlanner,
+              criadoEm: Timestamp.now(),
+              atualizadoEm: Timestamp.now(),
+            },
+            { merge: true }
+          )
+          .catch(() => {});
+        catalogoPermissoes.push(permPlanner);
       }
     }
 
@@ -212,10 +411,13 @@ export async function GET(request) {
       });
     });
 
-    // Mapa de Usuários do Firestore
+    // Mapa de Usuários do Firestore (internos + clientes)
     const fsUsersMap = new Map();
     firestoreUsersSnap.forEach((doc) => {
-      fsUsersMap.set(doc.id, doc.data());
+      fsUsersMap.set(doc.id, { ...doc.data(), _fromClientCollection: false });
+    });
+    firestoreClientUsersSnap.forEach((doc) => {
+      fsUsersMap.set(doc.id, { ...doc.data(), _fromClientCollection: true });
     });
 
     // Monta lista de Grupos de Acesso primeiro para mapear IDs -> Nomes
@@ -257,7 +459,7 @@ export async function GET(request) {
     });
 
     // Monta lista de usuários unificada com dados de permissões e grupo vinculado
-    const usuarios = listUsersResult.users.map((authUser) => {
+    const usuarios = allAuthUsers.map((authUser) => {
       const fsData = fsUsersMap.get(authUser.uid) || {};
       const clienteId = fsData.clienteId || null;
       const clienteObj = clienteId ? clientesMap.get(clienteId) : null;
@@ -268,7 +470,9 @@ export async function GET(request) {
         : null;
 
       // Classifica se o usuário é interno ou cliente
-      const isCliente = Boolean(clienteId || role === "cliente");
+      const isCliente = Boolean(
+        fsData._fromClientCollection || clienteId || role === "cliente"
+      );
       const permissoesObj =
         fsData.permissoes && typeof fsData.permissoes === "object"
           ? sanitizePermissoesMap(fsData.permissoes)
@@ -328,7 +532,7 @@ export async function POST(request) {
 
     // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -381,8 +585,15 @@ export async function POST(request) {
         : "operador";
     }
 
-    const normalizedPermissoes = sanitizePermissoes(permissoes);
-    const normalizedMembros = sanitizeMembros(membros);
+    const rawPermissoes = sanitizePermissoes(permissoes);
+    const normalizedPermissoes =
+      normalizedTipo === "cliente"
+        ? sanitizeClientGroupPermissoes(rawPermissoes)
+        : rawPermissoes;
+    const normalizedMembros = await filterCompatibleMembers({
+      uids: sanitizeMembros(membros),
+      tipo: normalizedTipo,
+    });
     const criadoEmTimestamp = Timestamp.now();
 
     const novoGrupoDoc = {
@@ -398,18 +609,20 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("grupos_acesso").add(novoGrupoDoc);
 
-    // Sincroniza apenas o vínculo (grupoAcessoId) nos usuários selecionados.
-    // 'permissoes' do usuário é o mapa de AÇÕES e nunca é sobrescrito pelo grupo;
-    // as rotas liberadas vêm do próprio grupo (grupos_acesso/{id}.permissoes).
+    // Sincroniza apenas o vínculo (grupoAcessoId) nos usuários selecionados e remove de grupos antigos.
     if (normalizedMembros.length > 0) {
-      const batch = adminDb.batch();
-      for (const uid of normalizedMembros) {
-        const uRef = adminDb.collection("usuarios").doc(uid);
-        batch.set(uRef, { grupoAcessoId: docRef.id }, { merge: true });
-      }
-      await batch.commit().catch((err) => {
-        console.warn("[SYNC_USUARIOS_BATCH_WARN]", err?.message);
-      });
+      await Promise.all([
+        removeMembersFromOtherGroups({
+          uids: normalizedMembros,
+          excludeGroupId: docRef.id,
+        }),
+        syncGrupoAcessoMembros({
+          uids: normalizedMembros,
+          grupoAcessoId: docRef.id,
+          preferredRole: normalizedTipo === "cliente" ? "cliente" : "operador",
+        }),
+      ]);
+      normalizedMembros.forEach((uid) => invalidateAccessCache(uid));
     }
 
     await auditLog("grupo_acesso_criado", {
@@ -462,7 +675,7 @@ export async function PATCH(request) {
 
     // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -547,13 +760,26 @@ export async function PATCH(request) {
       }
     }
 
+    const resolvedNextTipo = updatePayload.tipo || existingData.tipo || "interno";
+
     if (Array.isArray(permissoes)) {
-      updatePayload.permissoes = sanitizePermissoes(permissoes);
+      const rawPerms = sanitizePermissoes(permissoes);
+      updatePayload.permissoes =
+        resolvedNextTipo === "cliente"
+          ? sanitizeClientGroupPermissoes(rawPerms)
+          : rawPerms;
+    } else if (resolvedNextTipo === "cliente" && existingData.tipo !== "cliente") {
+      updatePayload.permissoes = sanitizeClientGroupPermissoes(
+        existingData.permissoes || []
+      );
     }
 
     let membrosNovos = null;
     if (Array.isArray(membros)) {
-      membrosNovos = sanitizeMembros(membros);
+      membrosNovos = await filterCompatibleMembers({
+        uids: sanitizeMembros(membros),
+        tipo: resolvedNextTipo,
+      });
       updatePayload.membros = membrosNovos;
     }
 
@@ -561,26 +787,34 @@ export async function PATCH(request) {
 
     await docRef.update(updatePayload);
 
-    // Sincroniza vínculos de usuários caso os membros tenham sido alterados.
-    // Apenas 'grupoAcessoId' é sincronizado: o mapa de ações do usuário não é tocado.
+    // Sincroniza vínculos de usuários e invalida cache de acesso para efeito imediato.
+    const membrosAntigos = sanitizeMembros(existingData.membros);
     if (membrosNovos) {
-      const membrosAntigos = sanitizeMembros(existingData.membros);
       const removidos = membrosAntigos.filter((m) => !membrosNovos.includes(m));
       const adicionados = membrosNovos.filter((m) => !membrosAntigos.includes(m));
 
-      const batch = adminDb.batch();
-      for (const uid of removidos) {
-        const uRef = adminDb.collection("usuarios").doc(uid);
-        batch.set(uRef, { grupoAcessoId: null }, { merge: true });
-      }
-      for (const uid of adicionados) {
-        const uRef = adminDb.collection("usuarios").doc(uid);
-        batch.set(uRef, { grupoAcessoId: id }, { merge: true });
-      }
+      await Promise.all([
+        removeMembersFromOtherGroups({
+          uids: adicionados,
+          excludeGroupId: id,
+        }),
+        syncGrupoAcessoMembros({
+          uids: removidos,
+          grupoAcessoId: null,
+          preferredRole: existingData.tipo === "cliente" ? "cliente" : "operador",
+        }),
+        syncGrupoAcessoMembros({
+          uids: adicionados,
+          grupoAcessoId: id,
+          preferredRole: resolvedNextTipo === "cliente" ? "cliente" : "operador",
+        }),
+      ]);
 
-      await batch.commit().catch((err) => {
-        console.warn("[SYNC_USUARIOS_BATCH_WARN]", err?.message);
-      });
+      new Set([...membrosAntigos, ...membrosNovos]).forEach((uid) =>
+        invalidateAccessCache(uid)
+      );
+    } else {
+      membrosAntigos.forEach((uid) => invalidateAccessCache(uid));
     }
 
     await auditLog("grupo_acesso_atualizado", {
@@ -628,7 +862,7 @@ export async function DELETE(request) {
 
     // Alterar grupos exige acesso ao módulo e a permissão de ação 'gerenciar_permissoes'
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia-usuarios-grupos-acesso",
       acao: "gerenciar_permissoes",
       request,
     });
@@ -677,14 +911,12 @@ export async function DELETE(request) {
 
     // Remove o vínculo nos usuários antes de apagar o grupo (o mapa de ações do usuário é preservado)
     if (membros.length > 0) {
-      const batch = adminDb.batch();
-      for (const uid of membros) {
-        const uRef = adminDb.collection("usuarios").doc(uid);
-        batch.set(uRef, { grupoAcessoId: null }, { merge: true });
-      }
-      await batch.commit().catch((err) => {
-        console.warn("[SYNC_USUARIOS_BATCH_WARN]", err?.message);
+      await syncGrupoAcessoMembros({
+        uids: membros,
+        grupoAcessoId: null,
+        preferredRole: data.tipo === "cliente" ? "cliente" : "operador",
       });
+      membros.forEach((uid) => invalidateAccessCache(uid));
     }
 
     await docRef.delete();

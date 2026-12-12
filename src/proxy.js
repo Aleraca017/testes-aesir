@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   LEGACY_SESSION_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  getSessionCookieOptions,
   isHttpsRequest,
   readSessionCookieFromStore,
 } from "@/lib/session-config";
@@ -89,54 +90,63 @@ export async function proxy(request) {
 
     const requiredRoute = getRequiredRoutePermission(pathname);
 
-    if (requiredRoute) {
-      const result = await resolveAccess(sessionCookie);
+    // Valida sessão e tipo de conta em todas as rotas protegidas (incluindo /home),
+    // impedindo que contas de cliente entrem na plataforma interna mesmo com cookie antigo.
+    const result = await resolveAccess(sessionCookie);
 
-      if (result.status === "invalid") {
-        if (isApi) {
-          return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.", request);
-        }
-        console.info(
-          "[AUDIT]",
-          JSON.stringify({ event: "proxy_sessao_invalida", pathname })
-        );
-        const response = NextResponse.redirect(buildPublicUrl("/", request));
-        // TEMPORÁRIO (diagnóstico Cloud Run): remover depois de resolver
-        response.headers.set("x-aesir-debug", "sessao_invalida");
-        console.error("[AUDIT-PROXY] sessao_invalida", pathname);
-        response.cookies.delete(SESSION_COOKIE_NAME);
-        response.cookies.delete(LEGACY_SESSION_COOKIE_NAME);
-        return withSecurityHeaders(response, request);
+    if (result.status === "invalid") {
+      if (isApi) {
+        return denyApi(401, "UNAUTHORIZED", "Sessão inválida ou expirada.", request);
       }
+      console.info(
+        "[AUDIT]",
+        JSON.stringify({ event: "proxy_sessao_invalida", pathname })
+      );
+      const response = NextResponse.redirect(buildPublicUrl("/", request));
+      const cookieOpts = getSessionCookieOptions(request);
+      response.cookies.set(SESSION_COOKIE_NAME, "", {
+        ...cookieOpts,
+        maxAge: 0,
+      });
+      if (request.cookies.get(LEGACY_SESSION_COOKIE_NAME)) {
+        response.cookies.set(LEGACY_SESSION_COOKIE_NAME, "", {
+          ...cookieOpts,
+          secure: true,
+          maxAge: 0,
+        });
+      }
+      return withSecurityHeaders(response, request);
+    }
 
-      if (result.status === "error") {
-        if (isApi) {
-          return denyApi(503, "SERVER_ERROR", "Não foi possível validar suas permissões.", request);
-        }
+    if (result.status === "error") {
+      if (isApi) {
+        return denyApi(503, "SERVER_ERROR", "Não foi possível validar suas permissões.", request);
+      }
+      if (pathname !== "/home") {
         return withSecurityHeaders(
           NextResponse.redirect(buildPublicUrl("/home?acesso=indisponivel", request)),
           request
         );
       }
+    }
 
-      if (isApi && apiTokenUid && result.access.uid !== apiTokenUid) {
-        return denyApi(
-          401,
-          "UNAUTHORIZED",
-          "Token de autenticação incompatível com a sessão.",
-          request
-        );
-      }
+    if (isApi && apiTokenUid && result.access && result.access.uid !== apiTokenUid) {
+      return denyApi(
+        401,
+        "UNAUTHORIZED",
+        "Token de autenticação incompatível com a sessão.",
+        request
+      );
+    }
 
-      if (!canAccessRoute(result.access, requiredRoute)) {
-        if (isApi) {
-          return denyApi(403, "FORBIDDEN", "Você não tem acesso a este módulo.", request);
-        }
-        return withSecurityHeaders(
-          NextResponse.redirect(buildPublicUrl("/home?acesso=negado", request)),
-          request
-        );
+    if (requiredRoute && result.access && !canAccessRoute(result.access, requiredRoute)) {
+      if (isApi) {
+        return denyApi(403, "FORBIDDEN", "Você não tem acesso a este módulo.", request);
       }
+      return withSecurityHeaders(
+        NextResponse.redirect(buildPublicUrl("/home?acesso=negado", request)),
+        request
+      );
     }
   }
 

@@ -50,12 +50,29 @@ function sanitizeVisibilidadeTimes(visibilidadeTimes, timesValidos) {
   return result;
 }
 
+function sanitizePrazoSindicancias(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed =
+    typeof value === "number" && Number.isFinite(value)
+      ? Math.trunc(value)
+      : Number.parseInt(String(value).trim(), 10);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 36500) return null;
+  return parsed;
+}
+
 function sanitizeModulos(modulos) {
   const result = {};
   for (const mod of MODULOS_DISPONIVEIS) {
-    result[mod] = {
+    const entry = {
       ativo: Boolean(modulos?.[mod]?.ativo),
     };
+    if (mod === "sindicancias") {
+      const prazo = sanitizePrazoSindicancias(modulos?.[mod]?.prazo);
+      if (prazo !== null) {
+        entry.prazo = prazo;
+      }
+    }
+    result[mod] = entry;
   }
   return result;
 }

@@ -9,6 +9,48 @@ import { getCurrentAccess } from "@/lib/authorize";
 import { getAllowedRouteIds } from "@/lib/access";
 import { createApiAuthToken } from "@/lib/api-token";
 import { readSessionCookieFromStore } from "@/lib/session-config";
+import { adminDb } from "@/lib/firebase";
+
+const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function normalizeHexColor(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : null;
+}
+
+async function resolveUserClientTheme(profile) {
+  const clienteId =
+    typeof profile?.clienteId === "string" ? profile.clienteId.trim() : "";
+  const fallbackCor = normalizeHexColor(profile?.clienteCor);
+  const fallbackNome =
+    typeof profile?.clienteNome === "string" ? profile.clienteNome.trim() : "";
+
+  if (!clienteId || !adminDb) {
+    return { corSistema: fallbackCor, clienteNome: fallbackNome };
+  }
+
+  try {
+    const cliSnap = await adminDb.collection("clientes").doc(clienteId).get();
+    if (!cliSnap.exists) {
+      return { corSistema: fallbackCor, clienteNome: fallbackNome };
+    }
+    const cliData = cliSnap.data() || {};
+    return {
+      corSistema: normalizeHexColor(cliData.corSistema) || fallbackCor,
+      clienteNome:
+        typeof cliData.nome === "string" && cliData.nome.trim()
+          ? cliData.nome.trim()
+          : fallbackNome,
+    };
+  } catch (error) {
+    console.error(
+      "[LAYOUT] Erro ao buscar corSistema do cliente:",
+      error?.code || error?.message
+    );
+    return { corSistema: fallbackCor, clienteNome: fallbackNome };
+  }
+}
 
 // Valida a sessão no servidor a cada acesso; sem sessão válida volta para o login
 async function AuthenticatedShell({ children }) {
@@ -30,7 +72,10 @@ async function AuthenticatedShell({ children }) {
   }
 
   // Rotas liberadas só controlam o que o menu exibe; o bloqueio real é feito no proxy e nas APIs
-  const access = await getCurrentAccess();
+  const [access, clientTheme] = await Promise.all([
+    getCurrentAccess(),
+    resolveUserClientTheme(session.profile),
+  ]);
   const allowedRoutes = getAllowedRouteIds(access);
 
   const user = {
@@ -39,6 +84,8 @@ async function AuthenticatedShell({ children }) {
     accessRole: session.role,
     email: session.email,
     avatarUrl: session.avatarUrl,
+    corSistema: clientTheme.corSistema,
+    clienteNome: clientTheme.clienteNome,
   };
 
   return (
