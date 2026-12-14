@@ -171,3 +171,12 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in oklch, var(--scrollbar), var(--foreground) 20%);
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

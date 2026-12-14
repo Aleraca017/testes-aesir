@@ -96,7 +96,16 @@ async function loadAccess(uid) {
     }
   }
 
-  return { uid, role, isAdmin: role === "adm", rotas, acoes };
+  const email =
+    (typeof userData.email === "string" && userData.email.trim()) ||
+    (typeof authUser.email === "string" && authUser.email.trim()) ||
+    "";
+
+  const notificacoes = {
+    octadesk: Boolean(userData?.notificacoes?.octadesk),
+  };
+
+  return { uid, email, role, isAdmin: role === "adm", rotas, acoes, notificacoes };
 }
 
 // Valida o session cookie (assinatura, expiração, revogação) e resolve o acesso efetivo.

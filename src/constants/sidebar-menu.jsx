@@ -52,7 +52,8 @@ import {
   IdCardLanyard,
   Binoculars,
   DoorClosedCog,
-  SquareKanban
+  SquareKanban,
+  MessageSquare,
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -256,6 +257,12 @@ export const SIDEBAR_MENU = [
                 label: "Plantão Atual",
                 href: "/inteligencia/telecom/plantao/atual",
                 icon: ClipboardCheck
+              },
+              {
+                id: "inteligencia-telecom-plantao-octadesk",
+                label: "Octadesk",
+                href: "/inteligencia/telecom/plantao/octadesk",
+                icon: MessageSquare
               }
             ]
           }
@@ -375,12 +382,6 @@ export const SIDEBAR_MENU = [
         label: "Nova Solicitação",
         href: "/tickets/cliente/nova",
         icon: FilePlus2,
-      },
-      {
-        id: "tickets-cliente-historico",
-        label: "Histórico",
-        href: "/tickets/cliente/historico",
-        icon: History,
       },
       {
         id: "tickets-interno-tratativas",

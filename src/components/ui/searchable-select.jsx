@@ -44,9 +44,15 @@ export function SearchableSelect({
   className,
   popoverClassName,
   id,
+  name,
+  triggerRef,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
+  "aria-labelledby": ariaLabelledBy,
 }) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
+  const listboxId = React.useId();
   const containerRef = React.useRef(null);
   const searchInputRef = React.useRef(null);
 
@@ -66,14 +72,20 @@ export function SearchableSelect({
     return normalizedOptions.find((opt) => opt.value === value) || null;
   }, [normalizedOptions, value]);
 
-  // Filtra opções pela busca digitada
+  // Filtra opções pela busca digitada (insensível a acentos e caixa)
   const filteredOptions = React.useMemo(() => {
-    const term = search.toLowerCase().trim();
+    const normalizeSearch = (str) =>
+      String(str ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+
+    const term = normalizeSearch(search).trim();
     if (!term) return normalizedOptions;
 
     return normalizedOptions.filter((opt) => {
-      const labelMatch = opt.label?.toLowerCase().includes(term);
-      const descMatch = opt.description?.toLowerCase().includes(term);
+      const labelMatch = normalizeSearch(opt.label).includes(term);
+      const descMatch = normalizeSearch(opt.description).includes(term);
       return labelMatch || descMatch;
     });
   }, [normalizedOptions, search]);
@@ -146,8 +158,11 @@ export function SearchableSelect({
     <div ref={containerRef} className="relative w-full">
       {/* Botão Disparador (Trigger) */}
       <button
+        ref={triggerRef}
         id={id}
+        name={name}
         type="button"
+        role="combobox"
         disabled={disabled}
         onClick={handleToggleOpen}
         className={cn(
@@ -156,7 +171,11 @@ export function SearchableSelect({
           className
         )}
         aria-expanded={open}
+        aria-controls={listboxId}
         aria-haspopup="listbox"
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
+        aria-labelledby={ariaLabelledBy}
       >
         <div className="flex min-w-0 items-center gap-2.5 truncate">
           {LeadingIcon && (
@@ -247,7 +266,11 @@ export function SearchableSelect({
             </div>
 
             {/* Lista Rolável de Opções */}
-            <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5 scrollbar-thin">
+            <div
+              id={listboxId}
+              role="listbox"
+              className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5 scrollbar-thin"
+            >
               {/* Opção especial de Limpar / Reset (ex.: "Interno") */}
               {clearOptionLabel && (
                 <button
@@ -325,6 +348,8 @@ export function SearchableSelect({
             {renderFooter && (
               <div className="border-t border-zinc-200/80 p-1.5 dark:border-zinc-800/80">
                 {renderFooter({
+                  search,
+                  filteredCount: filteredOptions.length,
                   close: () => {
                     setOpen(false);
                     setSearch("");

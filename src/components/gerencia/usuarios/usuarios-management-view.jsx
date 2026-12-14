@@ -21,7 +21,8 @@ import {
   Ban,
   CheckCircle2,
   KeyRound,
-  IdCardLanyard
+  IdCardLanyard,
+  Bell,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -128,6 +129,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
   const [timeCliente, setTimeCliente] = useState("");
   const [grupoAcessoId, setGrupoAcessoId] = useState("");
   const [uenId, setUenId] = useState("");
+  const [notifOctadesk, setNotifOctadesk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [resettingInSheet, setResettingInSheet] = useState(false);
 
@@ -320,6 +322,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
     setTimeCliente("");
     setGrupoAcessoId("");
     setUenId("");
+    setNotifOctadesk(false);
     setSheetOpen(true);
   };
 
@@ -343,6 +346,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
     setTimeCliente(user.timeCliente || "");
     setGrupoAcessoId(user.grupoAcessoId || "");
     setUenId(user.uenId || "");
+    setNotifOctadesk(Boolean(user.notificacoes?.octadesk));
     setSheetOpen(true);
   };
 
@@ -439,6 +443,9 @@ export function UsuariosManagementView({ mode = "interno" }) {
           cargo,
           role,
           uenId: uenId || null,
+          notificacoes: {
+            octadesk: Boolean(notifOctadesk),
+          },
         };
 
     try {
@@ -498,6 +505,9 @@ export function UsuariosManagementView({ mode = "interno" }) {
                 diretoriaNome:
                   data.usuario.diretoriaNome ??
                   (dirObj ? dirObj.nome : uenObj?.diretoriaNome || null),
+                notificacoes: data.usuario.notificacoes ?? {
+                  octadesk: Boolean(notifOctadesk),
+                },
               }),
         };
 
@@ -569,6 +579,12 @@ export function UsuariosManagementView({ mode = "interno" }) {
                             uenObj?.diretoriaNome ||
                             fallbackDiretoriaNome
                           : null,
+                        notificacoes: {
+                          ...(u.notificacoes && typeof u.notificacoes === "object"
+                            ? u.notificacoes
+                            : {}),
+                          octadesk: Boolean(notifOctadesk),
+                        },
                       }),
                 }
               : u
@@ -1169,16 +1185,27 @@ export function UsuariosManagementView({ mode = "interno" }) {
 
                               {/* Perfil */}
                               <TableCell>
-                                {u.role === "adm" ? (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-900/20 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-50 dark:border-zinc-100/20 dark:bg-zinc-100 dark:text-zinc-950">
-                                    <Shield className="h-2.5 w-2.5" />
-                                    Administrador
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                                    Operador
-                                  </span>
-                                )}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {u.role === "adm" ? (
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-900/20 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-50 dark:border-zinc-100/20 dark:bg-zinc-100 dark:text-zinc-950">
+                                      <Shield className="h-2.5 w-2.5" />
+                                      Administrador
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                                      Operador
+                                    </span>
+                                  )}
+                                  {u.notificacoes?.octadesk && (
+                                    <span
+                                      title="Recebe notificações de novas mensagens do Octadesk no Windows"
+                                      className="inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-300"
+                                    >
+                                      <Bell className="h-2.5 w-2.5" />
+                                      Octadesk
+                                    </span>
+                                  )}
+                                </div>
                               </TableCell>
                             </>
                           )}
@@ -1612,6 +1639,65 @@ export function UsuariosManagementView({ mode = "interno" }) {
                         );
                       })}
                     </div>
+                  </div>
+
+                  {/* Notificações (Exclusivo para Usuários Internos) */}
+                  <div className="space-y-2.5">
+                    <Label
+                      htmlFor="sheet-notif-octadesk"
+                      className="flex items-center gap-2"
+                    >
+                      <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      Notificações
+                    </Label>
+                    <label
+                      htmlFor="sheet-notif-octadesk"
+                      className={cn(
+                        "flex items-center justify-between gap-4 rounded-xl border p-3.5 transition-colors cursor-pointer",
+                        notifOctadesk
+                          ? "border-blue-500/45 bg-blue-500/10 dark:border-blue-500/40 dark:bg-blue-500/15"
+                          : "border-zinc-200 bg-zinc-50/70 hover:bg-zinc-100/80 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:bg-zinc-900"
+                      )}
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+                          Notificações do Octadesk (Windows)
+                        </p>
+                        <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                          Ativa alertas nativos no Windows e avisos em tempo real
+                          quando chegarem novas mensagens no Octadesk.
+                        </p>
+                      </div>
+
+                      <span className="relative inline-flex shrink-0 items-center">
+                        <input
+                          id="sheet-notif-octadesk"
+                          type="checkbox"
+                          role="switch"
+                          checked={notifOctadesk}
+                          onChange={(e) => setNotifOctadesk(e.target.checked)}
+                          className="peer sr-only"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "relative inline-flex h-6 w-11 items-center rounded-full transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600",
+                            notifOctadesk
+                              ? "bg-blue-600 dark:bg-blue-500"
+                              : "bg-zinc-300 dark:bg-zinc-700"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform",
+                              notifOctadesk
+                                ? "translate-x-5.5"
+                                : "translate-x-0.5"
+                            )}
+                          />
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </>
               )}

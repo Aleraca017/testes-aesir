@@ -36,29 +36,96 @@ function diffDaysInclusive(inicioKey, fimKey) {
   return Math.round((utcB - utcA) / 86400000) + 1;
 }
 
+const ACCENT_STYLES = {
+  emerald: {
+    icon: "text-emerald-600 dark:text-emerald-400",
+    selected:
+      "bg-emerald-600 text-white font-semibold shadow-xs dark:bg-emerald-500 dark:text-zinc-950",
+    inRange:
+      "bg-emerald-500/15 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-100",
+    inRangeHover: "hover:bg-emerald-500/25",
+    rangeStart:
+      "bg-gradient-to-r from-transparent via-emerald-500/15 to-emerald-500/15 rounded-l-lg dark:via-emerald-500/20 dark:to-emerald-500/20",
+    rangeEnd:
+      "bg-gradient-to-l from-transparent via-emerald-500/15 to-emerald-500/15 rounded-r-lg dark:via-emerald-500/20 dark:to-emerald-500/20",
+    todayRing: "ring-1 ring-zinc-400 dark:ring-zinc-600",
+  },
+  red: {
+    icon: "text-red-600 dark:text-red-400",
+    selected:
+      "bg-red-600 text-white font-semibold shadow-xs hover:bg-red-700 dark:bg-red-600 dark:text-white dark:hover:bg-red-500",
+    inRange:
+      "bg-red-500/15 text-red-900 dark:bg-red-500/20 dark:text-red-100",
+    inRangeHover: "hover:bg-red-500/25",
+    rangeStart:
+      "bg-gradient-to-r from-transparent via-red-500/15 to-red-500/15 rounded-l-lg dark:via-red-500/20 dark:to-red-500/20",
+    rangeEnd:
+      "bg-gradient-to-l from-transparent via-red-500/15 to-red-500/15 rounded-r-lg dark:via-red-500/20 dark:to-red-500/20",
+    todayRing: "ring-1 ring-red-500/50 dark:ring-red-400/50",
+  },
+  blue: {
+    icon: "text-blue-600 dark:text-blue-400",
+    selected:
+      "bg-blue-600 text-white font-semibold shadow-xs hover:bg-blue-700 dark:bg-blue-600 dark:text-white",
+    inRange:
+      "bg-blue-500/15 text-blue-900 dark:bg-blue-500/20 dark:text-blue-100",
+    inRangeHover: "hover:bg-blue-500/25",
+    rangeStart:
+      "bg-gradient-to-r from-transparent via-blue-500/15 to-blue-500/15 rounded-l-lg dark:via-blue-500/20 dark:to-blue-500/20",
+    rangeEnd:
+      "bg-gradient-to-l from-transparent via-blue-500/15 to-blue-500/15 rounded-r-lg dark:via-blue-500/20 dark:to-blue-500/20",
+    todayRing: "ring-1 ring-blue-500/50 dark:ring-blue-400/50",
+  },
+  amber: {
+    icon: "text-amber-600 dark:text-amber-400",
+    selected:
+      "bg-amber-600 text-white font-semibold shadow-xs hover:bg-amber-700 dark:bg-amber-500 dark:text-zinc-950",
+    inRange:
+      "bg-amber-500/15 text-amber-900 dark:bg-amber-500/20 dark:text-amber-100",
+    inRangeHover: "hover:bg-amber-500/25",
+    rangeStart:
+      "bg-gradient-to-r from-transparent via-amber-500/15 to-amber-500/15 rounded-l-lg dark:via-amber-500/20 dark:to-amber-500/20",
+    rangeEnd:
+      "bg-gradient-to-l from-transparent via-amber-500/15 to-amber-500/15 rounded-r-lg dark:via-amber-500/20 dark:to-amber-500/20",
+    todayRing: "ring-1 ring-amber-500/50 dark:ring-amber-400/50",
+  },
+};
+
 /**
- * Calendário personalizado para seleção de intervalo (De / Até) sem inputs nativos.
+ * Calendário personalizado para seleção de intervalo (mode="range")
+ * ou data única (mode="single") sem inputs nativos.
  */
 export function PeriodCalendar({
+  mode = "range",
+  accent = "emerald",
+  title,
+  value = "",
   initialYear,
   initialMonth,
   inicio,
   fim,
   maxDays = 62,
   hasActivePeriod = false,
+  onSelectDate,
   onSelectRange,
   onApply,
   onClear,
   onClose,
   onExceedMaxDays,
 }) {
+  const isSingleMode = mode === "single";
+  const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.emerald;
+  const headerTitle =
+    title || (isSingleMode ? "Selecionar data" : "Selecionar período");
+
   const hoje = useMemo(() => new Date(), []);
   const hojeKey = useMemo(
     () => toDateKey(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()),
     [hoje]
   );
 
-  const startParts = parseDateParts(inicio);
+  const initialDateStr = isSingleMode ? value : inicio;
+  const startParts = parseDateParts(initialDateStr);
   const [viewYear, setViewYear] = useState(
     () => startParts?.year ?? initialYear ?? hoje.getFullYear()
   );
@@ -67,7 +134,7 @@ export function PeriodCalendar({
   );
   const [hoverKey, setHoverKey] = useState(null);
 
-  const isSelectingEnd = Boolean(inicio && !fim);
+  const isSelectingEnd = !isSingleMode && Boolean(inicio && !fim);
 
   const cells = useMemo(() => {
     const firstWeekDay = new Date(viewYear, viewMonth, 1).getDay();
@@ -109,8 +176,13 @@ export function PeriodCalendar({
   }, [viewYear, viewMonth]);
 
   const previewRange = useMemo(() => {
+    if (isSingleMode) {
+      return value ? { start: value, end: value } : null;
+    }
     if (inicio && fim) {
-      return inicio <= fim ? { start: inicio, end: fim } : { start: fim, end: inicio };
+      return inicio <= fim
+        ? { start: inicio, end: fim }
+        : { start: fim, end: inicio };
     }
     if (inicio && hoverKey) {
       return inicio <= hoverKey
@@ -121,9 +193,10 @@ export function PeriodCalendar({
       return { start: inicio, end: inicio };
     }
     return null;
-  }, [inicio, fim, hoverKey]);
+  }, [isSingleMode, value, inicio, fim, hoverKey]);
 
   const totalDiasSelecionados = useMemo(() => {
+    if (isSingleMode) return value ? 1 : 0;
     if (inicio && fim) return diffDaysInclusive(inicio, fim);
     if (inicio && hoverKey && isSelectingEnd) {
       const a = inicio <= hoverKey ? inicio : hoverKey;
@@ -131,10 +204,10 @@ export function PeriodCalendar({
       return diffDaysInclusive(a, b);
     }
     return inicio ? 1 : 0;
-  }, [inicio, fim, hoverKey, isSelectingEnd]);
+  }, [isSingleMode, value, inicio, fim, hoverKey, isSelectingEnd]);
 
   const excedeLimite =
-    maxDays > 0 && totalDiasSelecionados > maxDays;
+    !isSingleMode && maxDays > 0 && totalDiasSelecionados > maxDays;
 
   const navegarMes = (delta) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
@@ -143,6 +216,11 @@ export function PeriodCalendar({
   };
 
   const handleDayClick = (dateKey) => {
+    if (isSingleMode) {
+      onSelectDate?.(dateKey);
+      return;
+    }
+
     if (!inicio || (inicio && fim)) {
       onSelectRange?.({ inicio: dateKey, fim: "" });
       setHoverKey(null);
@@ -167,17 +245,19 @@ export function PeriodCalendar({
       {/* Cabeçalho */}
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-          <CalendarDays className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          Selecionar período
+          <CalendarDays className={`h-3.5 w-3.5 ${palette.icon}`} />
+          {headerTitle}
         </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar calendário"
-          className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar calendário"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-200 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Navegação do mês no calendário */}
@@ -186,7 +266,7 @@ export function PeriodCalendar({
           type="button"
           onClick={() => navegarMes(-1)}
           aria-label="Mês anterior"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
@@ -197,7 +277,7 @@ export function PeriodCalendar({
           type="button"
           onClick={() => navegarMes(1)}
           aria-label="Próximo mês"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -228,26 +308,31 @@ export function PeriodCalendar({
               previewRange && dateKey === previewRange.start
             );
             const isEnd = Boolean(previewRange && dateKey === previewRange.end);
-            const isInRange = Boolean(
-              previewRange &&
-                dateKey > previewRange.start &&
-                dateKey < previewRange.end
-            );
+            const isInRange =
+              !isSingleMode &&
+              Boolean(
+                previewRange &&
+                  dateKey > previewRange.start &&
+                  dateKey < previewRange.end
+              );
             const isToday = dateKey === hojeKey;
             const isEndpoint = isStart || isEnd;
 
             const rangeBg = isInRange
               ? excedeLimite
                 ? "bg-rose-500/15 text-rose-800 dark:text-rose-200"
-                : "bg-emerald-500/15 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-100"
-              : isEndpoint && previewRange && previewRange.start !== previewRange.end
+                : palette.inRange
+              : isEndpoint &&
+                !isSingleMode &&
+                previewRange &&
+                previewRange.start !== previewRange.end
               ? isStart
                 ? excedeLimite
                   ? "bg-gradient-to-r from-transparent via-rose-500/15 to-rose-500/15 rounded-l-lg"
-                  : "bg-gradient-to-r from-transparent via-emerald-500/15 to-emerald-500/15 rounded-l-lg dark:via-emerald-500/20 dark:to-emerald-500/20"
+                  : palette.rangeStart
                 : excedeLimite
                 ? "bg-gradient-to-l from-transparent via-rose-500/15 to-rose-500/15 rounded-r-lg"
-                : "bg-gradient-to-l from-transparent via-emerald-500/15 to-emerald-500/15 rounded-r-lg dark:via-emerald-500/20 dark:to-emerald-500/20"
+                : palette.rangeEnd
               : "";
 
             return (
@@ -261,21 +346,18 @@ export function PeriodCalendar({
                     if (isSelectingEnd) setHoverKey(dateKey);
                   }}
                   onClick={() => handleDayClick(dateKey)}
+                  aria-pressed={isEndpoint}
                   className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     isEndpoint
                       ? excedeLimite
                         ? "bg-rose-600 text-white font-semibold shadow-xs"
-                        : "bg-emerald-600 text-white font-semibold shadow-xs dark:bg-emerald-500 dark:text-zinc-950"
+                        : palette.selected
                       : isInRange
-                      ? "hover:bg-emerald-500/25"
+                      ? palette.inRangeHover
                       : isCurrentMonth
                       ? "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
                       : "text-zinc-400 hover:bg-zinc-100/70 dark:text-zinc-600 dark:hover:bg-zinc-900"
-                  } ${
-                    isToday && !isEndpoint
-                      ? "ring-1 ring-zinc-400 dark:ring-zinc-600"
-                      : ""
-                  }`}
+                  } ${isToday && !isEndpoint ? palette.todayRing : ""}`}
                 >
                   {day}
                 </button>
@@ -285,69 +367,100 @@ export function PeriodCalendar({
         </div>
       </div>
 
-      {/* Resumo visual das datas escolhidas (sem input nativo) */}
-      <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-2.5 py-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/50">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-zinc-500 dark:text-zinc-400">
-            Início:{" "}
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-              {inicio ? formatDateBr(inicio) : "Clique no 1º dia"}
-            </strong>
-          </span>
-          <span className="text-zinc-500 dark:text-zinc-400">
-            Fim:{" "}
-            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
-              {fim
-                ? formatDateBr(fim)
-                : isSelectingEnd
-                ? "Clique no último dia"
-                : "—"}
-            </strong>
-          </span>
-        </div>
-
-        <p
-          className={`mt-1 text-[10px] font-medium ${
-            excedeLimite
-              ? "text-rose-600 dark:text-rose-400"
-              : "text-zinc-500 dark:text-zinc-400"
-          }`}
-        >
-          {excedeLimite
-            ? `Limite máximo de ${maxDays} dias (${totalDiasSelecionados} selecionados).`
-            : inicio && fim
-            ? `${totalDiasSelecionados} ${
-                totalDiasSelecionados === 1 ? "dia selecionado" : "dias selecionados"
-              }`
-            : isSelectingEnd
-            ? "Selecione a data final no calendário acima."
-            : "Selecione a data inicial no calendário acima."}
-        </p>
-      </div>
-
-      {/* Ações */}
-      <div className="flex items-center justify-end gap-2">
-        {(hasActivePeriod || inicio) && (
-          <Button
+      {/* Resumo visual + ações */}
+      {isSingleMode ? (
+        <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
+          <button
             type="button"
-            size="sm"
-            variant="ghost"
-            onClick={onClear}
-            className="h-7 px-2 text-xs"
+            onClick={() => {
+              setViewYear(hoje.getFullYear());
+              setViewMonth(hoje.getMonth());
+              onSelectDate?.(hojeKey);
+            }}
+            className="text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100 cursor-pointer"
           >
-            Limpar
-          </Button>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          disabled={!inicio || !fim || excedeLimite}
-          onClick={() => onApply?.({ inicio, fim })}
-          className="h-7 px-3 text-xs"
-        >
-          Aplicar
-        </Button>
-      </div>
+            Hoje ({formatDateBr(hojeKey)})
+          </button>
+
+          {value && onClear && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={onClear}
+              className="h-7 px-2 text-xs"
+            >
+              Limpar
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/80 px-2.5 py-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/50">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-500 dark:text-zinc-400">
+                Início:{" "}
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {inicio ? formatDateBr(inicio) : "Clique no 1º dia"}
+                </strong>
+              </span>
+              <span className="text-zinc-500 dark:text-zinc-400">
+                Fim:{" "}
+                <strong className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {fim
+                    ? formatDateBr(fim)
+                    : isSelectingEnd
+                    ? "Clique no último dia"
+                    : "—"}
+                </strong>
+              </span>
+            </div>
+
+            <p
+              className={`mt-1 text-[10px] font-medium ${
+                excedeLimite
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-zinc-500 dark:text-zinc-400"
+              }`}
+            >
+              {excedeLimite
+                ? `Limite máximo de ${maxDays} dias (${totalDiasSelecionados} selecionados).`
+                : inicio && fim
+                ? `${totalDiasSelecionados} ${
+                    totalDiasSelecionados === 1
+                      ? "dia selecionado"
+                      : "dias selecionados"
+                  }`
+                : isSelectingEnd
+                ? "Selecione a data final no calendário acima."
+                : "Selecione a data inicial no calendário acima."}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            {(hasActivePeriod || inicio) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={onClear}
+                className="h-7 px-2 text-xs"
+              >
+                Limpar
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={!inicio || !fim || excedeLimite}
+              onClick={() => onApply?.({ inicio, fim })}
+              className="h-7 px-3 text-xs"
+            >
+              Aplicar
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

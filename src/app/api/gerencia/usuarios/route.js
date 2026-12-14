@@ -180,6 +180,23 @@ async function syncUsuarioGrupoAcessoMembership({
   }
 }
 
+function sanitizeNotificacoes(raw, existing = {}) {
+  const base =
+    existing && typeof existing === "object" && !Array.isArray(existing)
+      ? { ...existing }
+      : {};
+  const input =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+
+  if (typeof input.octadesk === "boolean") {
+    base.octadesk = input.octadesk;
+  } else if (typeof base.octadesk !== "boolean") {
+    base.octadesk = false;
+  }
+
+  return base;
+}
+
 function serializeUsuario(authUser, fsData = {}, clientGroupsMap = null) {
   const criadoEmDate = fsData.criadoEm?.toDate
     ? fsData.criadoEm.toDate().toISOString()
@@ -235,6 +252,10 @@ function serializeUsuario(authUser, fsData = {}, clientGroupsMap = null) {
     uenNome: fsData.uenNome || null,
     diretoriaId: fsData.diretoriaId || null,
     diretoriaNome: fsData.diretoriaNome || null,
+    notificacoes:
+      tipoUsuario === "interno"
+        ? sanitizeNotificacoes(fsData.notificacoes)
+        : undefined,
     avatarUrl: fsData.avatarUrl || authUser.photoURL || "",
     disabled: Boolean(authUser.disabled),
     criadoEm: criadoEmDate,
@@ -514,6 +535,7 @@ export async function POST(request) {
       timeCliente,
       grupoAcessoId,
       uenId,
+      notificacoes,
     } = body ?? {};
 
     const targetTipo =
@@ -658,6 +680,8 @@ export async function POST(request) {
         : USUARIOS_INTERNOS_COLLECTION;
 
     const criadoEmTimestamp = Timestamp.now();
+    const notificacoesMap =
+      targetTipo === "interno" ? sanitizeNotificacoes(notificacoes) : undefined;
     const firestoreDoc = {
       tipoUsuario: targetTipo,
       nome: normalizedNome,
@@ -665,6 +689,7 @@ export async function POST(request) {
       cargo: normalizedCargo,
       ...clienteFields,
       ...uenFields,
+      ...(targetTipo === "interno" ? { notificacoes: notificacoesMap } : {}),
       criadoEm: criadoEmTimestamp,
     };
 
@@ -708,6 +733,7 @@ export async function POST(request) {
           grupoAcessoNome: resolvedGrupoCliente?.nome || null,
           grupoPermissoes: resolvedGrupoCliente?.permissoes || [],
           ...uenFields,
+          ...(targetTipo === "interno" ? { notificacoes: notificacoesMap } : {}),
           disabled: false,
           criadoEm: criadoEmTimestamp.toDate().toISOString(),
           sincronizadoFirestore: true,
@@ -788,6 +814,7 @@ export async function PATCH(request) {
       timeCliente,
       grupoAcessoId,
       uenId,
+      notificacoes,
       disabled,
       resetPassword,
     } = body ?? {};
@@ -809,6 +836,7 @@ export async function PATCH(request) {
       timeCliente !== undefined ||
       grupoAcessoId !== undefined ||
       uenId !== undefined ||
+      notificacoes !== undefined ||
       resetPassword === true;
 
     if (!isTogglingBlock && !isEditingUser) {
@@ -894,6 +922,7 @@ export async function PATCH(request) {
     let clienteFieldsUpdate = {};
     let uenFieldsUpdate = {};
     let cargoUpdate = {};
+    let notificacoesUpdate = {};
 
     if (targetTipo === "interno") {
       if (typeof cargo === "string") {
@@ -912,6 +941,15 @@ export async function PATCH(request) {
 
       if (uenId !== undefined) {
         uenFieldsUpdate = await resolveUenData(uenId);
+      }
+
+      if (notificacoes !== undefined) {
+        notificacoesUpdate = {
+          notificacoes: sanitizeNotificacoes(
+            notificacoes,
+            existingFsData.notificacoes
+          ),
+        };
       }
 
       // Garante que usuário interno não mantenha vínculo de cliente
@@ -1012,6 +1050,7 @@ export async function PATCH(request) {
       ...cargoUpdate,
       ...clienteFieldsUpdate,
       ...uenFieldsUpdate,
+      ...notificacoesUpdate,
     };
 
     const targetCollection =
@@ -1049,7 +1088,12 @@ export async function PATCH(request) {
       });
     }
 
-    if (disabled !== undefined || nextRole || grupoAcessoId !== undefined) {
+    if (
+      disabled !== undefined ||
+      nextRole ||
+      grupoAcessoId !== undefined ||
+      notificacoes !== undefined
+    ) {
       invalidateAccessCache(uid);
     }
 
@@ -1059,10 +1103,11 @@ export async function PATCH(request) {
       alvoUid: uid,
       tipoUsuario: targetTipo,
       resetPassword: Boolean(resetPassword),
-      disabled: typeof disabled === "boolean" ? disabled : undefined,
-      role: nextRole || undefined,
+      ...(typeof disabled === "boolean" ? { disabled } : {}),
+      ...(nextRole ? { role: nextRole } : {}),
       ...clienteFieldsUpdate,
       ...uenFieldsUpdate,
+      ...notificacoesUpdate,
     });
 
     return NextResponse.json({

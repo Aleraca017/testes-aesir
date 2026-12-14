@@ -3,10 +3,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { ChangelogListener } from "@/components/changelog/changelog-listener";
+import { OctadeskNotificationListener } from "@/components/inteligencia/telecom/octadesk/octadesk-notification-listener";
 import { ApiAuthProvider } from "@/components/providers/api-auth-provider";
 import { getSession } from "@/lib/session";
 import { getCurrentAccess } from "@/lib/authorize";
-import { getAllowedRouteIds } from "@/lib/access";
+import { canAccessRoute, getAllowedRouteIds } from "@/lib/access";
 import { createApiAuthToken } from "@/lib/api-token";
 import { readSessionCookieFromStore } from "@/lib/session-config";
 import { adminDb } from "@/lib/firebase";
@@ -77,6 +78,10 @@ async function AuthenticatedShell({ children }) {
     resolveUserClientTheme(session.profile),
   ]);
   const allowedRoutes = getAllowedRouteIds(access);
+  const octadeskNotificationsEnabled = Boolean(
+    access?.notificacoes?.octadesk &&
+      canAccessRoute(access, "inteligencia-telecom-plantao-octadesk")
+  );
 
   const user = {
     name: session.name,
@@ -99,6 +104,9 @@ async function AuthenticatedShell({ children }) {
           {children}
         </main>
         <ChangelogListener userUid={session.uid} />
+        {octadeskNotificationsEnabled && (
+          <OctadeskNotificationListener enabled />
+        )}
       </div>
     </ApiAuthProvider>
   );
