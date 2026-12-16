@@ -204,6 +204,74 @@ function getDefaultTransitionOption(item, allowAnyOrder) {
   );
 }
 
+function getTratativaActionInfo(item, transitions, targetStatus) {
+  if (!item || !targetStatus) {
+    return {
+      verb: "Selecione uma ação",
+      short: "Selecione",
+      hint: "Escolha uma etapa do fluxo ou uma ação abaixo.",
+      tone: "neutral",
+    };
+  }
+  if (isCanceladoStatus(targetStatus)) {
+    return {
+      verb: "Cancelar sindicância",
+      short: "Cancelar sindicância",
+      hint: "Encerra a tratativa sem contar prazo de entrega.",
+      tone: "cancel",
+    };
+  }
+  if (isSuspensoStatus(targetStatus)) {
+    return {
+      verb: "Suspender sindicância",
+      short: "Suspender sindicância",
+      hint: "O prazo fica pausado até a sindicância ser retomada.",
+      tone: "suspend",
+    };
+  }
+  if (isFinalizadoStatus(targetStatus)) {
+    return {
+      verb: "Finalizar sindicância",
+      short: "Finalizar sindicância",
+      hint: "Encerra a tratativa e registra se foi dentro do prazo.",
+      tone: "finish",
+    };
+  }
+  if (transitions?.isCurrentTerminal) {
+    return {
+      verb: `Reabrir em ${targetStatus}`,
+      short: `Reabrir em ${targetStatus}`,
+      hint: "A sindicância voltará a ficar em andamento.",
+      tone: "default",
+    };
+  }
+  const match = transitions?.allowedStatuses?.find(
+    (opt) => normalizeStatusKey(opt.status) === normalizeStatusKey(targetStatus)
+  );
+  if (match?.kind === "resume") {
+    return {
+      verb: `Retomar em ${targetStatus}`,
+      short: `Retomar em ${targetStatus}`,
+      hint: "O prazo volta a contar a partir de agora.",
+      tone: "default",
+    };
+  }
+  if (isCampoStatus(targetStatus)) {
+    return {
+      verb: "Enviar para campo",
+      short: "Enviar para campo",
+      hint: "Escolha o agente de campo responsável.",
+      tone: "default",
+    };
+  }
+  return {
+    verb: `Mover para ${targetStatus}`,
+    short: `Mover para ${targetStatus}`,
+    hint: "A mudança será registrada no histórico.",
+    tone: "default",
+  };
+}
+
 const UF_SELECT_OPTIONS = BRASIL_UFS.map((u) => ({
   value: u.value,
   label: u.label,
@@ -1882,7 +1950,7 @@ export default function TratarSindicanciasPage() {
 
   const finalizacaoPreview = useMemo(() => {
     if (!activeItem || !isFinalizadoStatus(selectedNextStatus)) return null;
-    return calculateSindicanciaPrazo({
+    const calc = calculateSindicanciaPrazo({
       dataAbertura: activeItem.dataSindicancia,
       prazoDias: activeItem.prazoDias,
       historico: activeItem.historico,
@@ -1891,6 +1959,17 @@ export default function TratarSindicanciasPage() {
       currentStatus: activeItem.status,
       referenceMs: sheetReferenceMs || undefined,
     });
+    const entregueNoPrazo =
+      typeof calc.entregueNoPrazo === "boolean"
+        ? calc.entregueNoPrazo
+        : typeof calc.diasRestantes === "number"
+        ? calc.diasRestantes >= 0
+        : false;
+
+    return {
+      ...calc,
+      entregueNoPrazo,
+    };
   }, [activeItem, selectedNextStatus, sheetReferenceMs]);
 
   const agenteSelectOptions = useMemo(() => {
@@ -3958,7 +4037,7 @@ export default function TratarSindicanciasPage() {
       <Sheet open={Boolean(activeItem)} onOpenChange={closeTratativaSheet}>
         <SheetContent
           onClose={closeTratativaSheet}
-          className="w-full sm:max-w-2xl overflow-y-auto bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800"
+          className="w-full sm:max-w-3xl lg:w-[min(92vw,58rem)] lg:max-w-4xl overflow-y-auto bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800"
         >
           {activeItem && (
             <>
@@ -4363,148 +4442,289 @@ export default function TratarSindicanciasPage() {
                       </p>
                     </div>
 
-                    {/* Etapas principais */}
-                    <div className="space-y-2">
-                      <Label className="text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Fluxo da sindicância
-                      </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {SINDICANCIA_SEQUENCIA_FIXA.map((step, idx) => {
-                          const stepKey = normalizeStatusKey(step);
-                          const currentIdx = activeTransitions?.currentIndex ?? -1;
-                          const isCurrent =
-                            !activeTransitions?.isSuspenso &&
-                            normalizeStatusKey(activeItem.status) === stepKey;
-                          const isPassed =
-                            !activeTransitions?.isCancelado && currentIdx > idx;
-                          const isCampoPulado =
-                            isCampoStatus(step) &&
-                            isPassed &&
-                            !activeItem.passouPorCampo;
+                    {/* Resumo da ação: de onde está → o que vai acontecer */}
+                    {(() => {
+                      const info = getTratativaActionInfo(
+                        activeItem,
+                        activeTransitions,
+                        selectedNextStatus
+                      );
+                      const toneCls =
+                        info.tone === "cancel"
+                          ? "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200"
+                          : info.tone === "suspend"
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                          : info.tone === "finish"
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                          : info.tone === "neutral"
+                          ? "border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400"
+                          : "border-blue-500/40 bg-blue-500/10 text-blue-800 dark:text-blue-200";
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-[auto_auto_1fr] items-stretch gap-2.5">
+                          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 px-3 py-2">
+                            <p className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              Situação atual
+                            </p>
+                            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100 mt-0.5">
+                              {getDisplayStatusLabel(activeItem)}
+                            </p>
+                          </div>
+                          <div className="hidden sm:flex items-center justify-center text-zinc-400">
+                            <ArrowRight className="h-4 w-4" />
+                          </div>
+                          <div className={cn("rounded-xl border px-3 py-2", toneCls)}>
+                            <p className="text-[10px] uppercase tracking-wider opacity-80">
+                              Ao confirmar
+                            </p>
+                            <p className="text-xs font-bold mt-0.5">{info.verb}</p>
+                            <p className="text-[11px] opacity-80 leading-snug">
+                              {info.hint}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
-                          const allowedMatch =
-                            activeTransitions?.allowedStatuses.find(
-                              (opt) => normalizeStatusKey(opt.status) === stepKey
-                            );
-                          const isAllowed = Boolean(allowedMatch);
-                          const isSelected =
-                            normalizeStatusKey(selectedNextStatus) === stepKey;
+                    {/* Etapas principais — Stepper horizontal estilizado */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Fluxo sequencial da sindicância
+                        </Label>
+                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500 hidden sm:inline">
+                          {activeTransitions?.isCancelado
+                            ? "Sindicância cancelada"
+                            : activeTransitions?.isSuspenso
+                            ? "Fluxo pausado (suspensa)"
+                            : (activeTransitions?.currentIndex ?? -1) >= 0
+                            ? `Etapa ${activeTransitions.currentIndex + 1} de ${SINDICANCIA_SEQUENCIA_FIXA.length}`
+                            : "Fluxo sequencial"}
+                        </span>
+                      </div>
 
-                          let subLabel = "Aguardando etapa anterior";
-                          if (isSelected) {
-                            subLabel =
-                              allowedMatch?.kind === "resume"
-                                ? "Selecionado (retomar)"
-                                : allowedMatch?.optionalSkip
-                                ? "Selecionado (pulando campo)"
-                                : activeTransitions?.isCurrentTerminal
-                                ? "Selecionado (reabrir)"
-                                : "Selecionado para atualizar";
-                          } else if (isCurrent) {
-                            subLabel = "Etapa atual";
-                          } else if (isAllowed) {
-                            if (activeTransitions?.isCurrentTerminal) {
-                              subLabel = isCampoStatus(step)
-                                ? "Reabrir em campo (requer agente)"
-                                : "Clique para reabrir";
-                            } else if (allowedMatch?.kind === "resume") {
-                              subLabel = "Clique para retomar";
-                            } else if (allowedMatch?.optionalSkip) {
-                              subLabel = "Opcional: pular campo";
-                            } else if (
-                              podeAlterarStatusLivre &&
-                              currentIdx >= 0 &&
-                              idx < currentIdx
-                            ) {
-                              subLabel = isCampoStatus(step)
-                                ? "Retroceder p/ campo (requer agente)"
-                                : "Retroceder etapa";
-                            } else if (isCampoStatus(step)) {
+                      <div className="relative">
+                        {/* Linha conectora horizontal (desktop/tablet) */}
+                        <div
+                          aria-hidden="true"
+                          className="hidden sm:block absolute top-[26px] left-[10%] right-[10%] h-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 z-0"
+                        >
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-blue-500 transition-all duration-300"
+                            style={{
+                              width: `${
+                                activeTransitions?.isCancelado
+                                  ? 0
+                                  : Math.min(
+                                      100,
+                                      Math.max(
+                                        0,
+                                        ((activeTransitions?.currentIndex ?? 0) /
+                                          Math.max(1, SINDICANCIA_SEQUENCIA_FIXA.length - 1)) *
+                                          100
+                                      )
+                                    )
+                              }%`,
+                            }}
+                          />
+                        </div>
+
+                        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                          {SINDICANCIA_SEQUENCIA_FIXA.map((step, idx) => {
+                            const stepKey = normalizeStatusKey(step);
+                            const currentIdx = activeTransitions?.currentIndex ?? -1;
+                            const isCurrent =
+                              !activeTransitions?.isSuspenso &&
+                              normalizeStatusKey(activeItem.status) === stepKey;
+                            const isPassed =
+                              !activeTransitions?.isCancelado && currentIdx > idx;
+                            const isCampoPulado =
+                              isCampoStatus(step) &&
+                              isPassed &&
+                              !activeItem.passouPorCampo;
+
+                            const allowedMatch =
+                              activeTransitions?.allowedStatuses.find(
+                                (opt) => normalizeStatusKey(opt.status) === stepKey
+                              );
+                            const isAllowed = Boolean(allowedMatch);
+                            const isSelected =
+                              normalizeStatusKey(selectedNextStatus) === stepKey;
+
+                            let subLabel = "Aguardando";
+                            if (isSelected) {
                               subLabel =
-                                currentIdx >= 0 && currentIdx + 1 === idx
-                                  ? "Opcional • Requer agente"
-                                  : "Ir para campo (requer agente)";
-                            } else if (allowedMatch?.freeOrder) {
-                              subLabel = "Disponível (ordem livre)";
-                            } else {
-                              subLabel = "Próxima etapa disponível";
-                            }
-                          } else if (isCampoPulado) {
-                            subLabel = "Pulado (sem campo)";
-                          } else if (isPassed) {
-                            subLabel = "Concluída";
-                          }
-
-                          return (
-                            <button
-                              key={step}
-                              type="button"
-                              disabled={!isAllowed || savingUpdate}
-                              onClick={() =>
-                                isAllowed &&
-                                handleSelectStatusOption(allowedMatch.status)
+                                allowedMatch?.kind === "resume"
+                                  ? "Retomar fluxo"
+                                  : allowedMatch?.optionalSkip
+                                  ? "Pular campo"
+                                  : activeTransitions?.isCurrentTerminal
+                                  ? "Reabrir etapa"
+                                  : "Novo status";
+                            } else if (isCurrent) {
+                              subLabel = "Em andamento";
+                            } else if (isAllowed) {
+                              if (activeTransitions?.isCurrentTerminal) {
+                                subLabel = isCampoStatus(step)
+                                  ? "Reabrir (agente)"
+                                  : "Reabrir";
+                              } else if (allowedMatch?.kind === "resume") {
+                                subLabel = "Retomar fluxo";
+                              } else if (allowedMatch?.optionalSkip) {
+                                subLabel = "Pular campo";
+                              } else if (
+                                podeAlterarStatusLivre &&
+                                currentIdx >= 0 &&
+                                idx < currentIdx
+                              ) {
+                                subLabel = isCampoStatus(step)
+                                  ? "Voltar (agente)"
+                                  : "Retroceder";
+                              } else if (isCampoStatus(step)) {
+                                subLabel = "Opcional • Agente";
+                              } else if (allowedMatch?.freeOrder) {
+                                subLabel = "Ordem livre";
+                              } else {
+                                subLabel = "Próxima etapa";
                               }
-                              className={cn(
-                                "flex items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all",
-                                isSelected
-                                  ? "border-red-600 bg-red-600/10 dark:bg-red-500/15 ring-2 ring-red-600/30 cursor-pointer"
-                                  : isAllowed
-                                  ? "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:border-red-500/50 cursor-pointer"
-                                  : isCurrent
-                                  ? "border-red-500/40 bg-red-500/5 dark:bg-red-500/10 cursor-default"
-                                  : isCampoPulado
-                                  ? "border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-900/40 opacity-75 cursor-default"
-                                  : isPassed
-                                  ? "border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 cursor-default opacity-80"
-                                  : "border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 opacity-50 cursor-not-allowed"
-                              )}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className={cn(
-                                    "h-6 w-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 border",
-                                    isSelected
-                                      ? "bg-red-600 border-red-600 text-white"
-                                      : isCampoPulado
-                                      ? "bg-zinc-200 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-500"
-                                      : isPassed
-                                      ? "bg-emerald-500 border-emerald-500 text-white"
-                                      : isCurrent
-                                      ? "bg-red-500/15 border-red-500/40 text-red-600 dark:text-red-400"
-                                      : "bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-500"
-                                  )}
-                                >
-                                  {isPassed && !isCampoPulado ? (
-                                    <Check className="h-3.5 w-3.5" />
-                                  ) : (
-                                    idx + 1
-                                  )}
-                                </span>
+                            } else if (isCampoPulado) {
+                              subLabel = "Pulado";
+                            } else if (isPassed) {
+                              subLabel = "Concluída";
+                            }
 
-                                <div className="min-w-0">
-                                  <p className="text-xs font-bold truncate text-zinc-900 dark:text-zinc-100">
+                            return (
+                              <motion.button
+                                key={step}
+                                type="button"
+                                disabled={!isAllowed || savingUpdate}
+                                whileHover={
+                                  isAllowed && !savingUpdate ? { y: -2 } : undefined
+                                }
+                                whileTap={
+                                  isAllowed && !savingUpdate
+                                    ? { scale: 0.98 }
+                                    : undefined
+                                }
+                                onClick={() =>
+                                  isAllowed &&
+                                  handleSelectStatusOption(allowedMatch.status)
+                                }
+                                className={cn(
+                                  "group relative flex sm:flex-col items-center sm:items-center justify-between sm:justify-start gap-3 sm:gap-2 rounded-2xl border p-3 sm:px-2.5 sm:py-3.5 text-left sm:text-center transition-all",
+                                  isSelected
+                                    ? isFinalizadoStatus(step)
+                                      ? "border-emerald-600 bg-gradient-to-b from-emerald-500/15 to-emerald-600/5 dark:from-emerald-500/20 dark:to-emerald-950/30 ring-2 ring-emerald-600/35 shadow-sm shadow-emerald-600/15 cursor-pointer"
+                                      : "border-blue-600 bg-gradient-to-b from-blue-500/15 to-blue-600/5 dark:from-blue-500/20 dark:to-blue-950/30 ring-2 ring-blue-600/35 shadow-sm shadow-blue-600/15 cursor-pointer"
+                                    : isAllowed
+                                    ? "border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/70 hover:border-blue-500/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 shadow-xs cursor-pointer"
+                                    : isCurrent
+                                    ? "border-blue-500/60 bg-blue-500/10 dark:bg-blue-500/15 cursor-default"
+                                    : isCampoPulado
+                                    ? "border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/40 opacity-75 cursor-default"
+                                    : isPassed
+                                    ? "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/15 cursor-default"
+                                    : "border-zinc-200 dark:border-zinc-800/80 bg-zinc-100/70 dark:bg-zinc-900/40 opacity-60 cursor-not-allowed"
+                                )}
+                              >
+                                {/* Indicador numérico / ícone do nó */}
+                                <div className="flex items-center justify-center shrink-0">
+                                  <span
+                                    className={cn(
+                                      "h-8 w-8 rounded-full text-xs font-bold flex items-center justify-center border-2 transition-all",
+                                      isSelected
+                                        ? isFinalizadoStatus(step)
+                                          ? "bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-600/30 ring-4 ring-emerald-500/20"
+                                          : "bg-blue-600 border-blue-500 text-white shadow-md shadow-blue-600/30 ring-4 ring-blue-500/20"
+                                        : isCampoPulado
+                                        ? "bg-zinc-200 dark:bg-zinc-800 border-dashed border-zinc-400 dark:border-zinc-600 text-zinc-500"
+                                        : isPassed
+                                        ? "bg-emerald-500 border-emerald-500 text-white shadow-sm shadow-emerald-500/25"
+                                        : isCurrent
+                                        ? "bg-blue-500/15 border-blue-500 text-blue-600 dark:text-blue-400 ring-4 ring-blue-500/15"
+                                        : isAllowed
+                                        ? "bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 group-hover:bg-blue-600 group-hover:border-blue-600 group-hover:text-white"
+                                        : "bg-zinc-100 dark:bg-zinc-900 border-zinc-300 dark:border-zinc-700 text-zinc-400"
+                                    )}
+                                  >
+                                    {isPassed && !isCampoPulado ? (
+                                      <Check className="h-4 w-4" />
+                                    ) : isSelected ? (
+                                      <Check className="h-4 w-4" />
+                                    ) : (
+                                      idx + 1
+                                    )}
+                                  </span>
+                                </div>
+
+                                {/* Título e subtítulo */}
+                                <div className="min-w-0 flex-1 sm:w-full space-y-1">
+                                  <p
+                                    className={cn(
+                                      "text-[11px] font-bold tracking-wide truncate",
+                                      isSelected
+                                        ? isFinalizadoStatus(step)
+                                          ? "text-emerald-700 dark:text-emerald-300"
+                                          : "text-blue-700 dark:text-blue-300"
+                                        : isCurrent
+                                        ? "text-blue-600 dark:text-blue-400"
+                                        : isPassed && !isCampoPulado
+                                        ? "text-emerald-700 dark:text-emerald-300"
+                                        : "text-zinc-800 dark:text-zinc-200"
+                                    )}
+                                  >
                                     {step}
                                   </p>
-                                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                                  <p className="text-[10px] leading-tight text-zinc-500 dark:text-zinc-400 truncate">
                                     {subLabel}
                                   </p>
                                 </div>
-                              </div>
 
-                              {!isAllowed && !isPassed && !isCurrent && (
-                                <Lock className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                              )}
-                              {isAllowed && !isSelected && (
-                                <PlayCircle className="h-4 w-4 text-red-500 shrink-0" />
-                              )}
-                            </button>
-                          );
-                        })}
+                                {/* Ícone de estado */}
+                                <div className="shrink-0 sm:pt-0.5">
+                                  {!isAllowed && !isPassed && !isCurrent ? (
+                                    <Lock className="h-3.5 w-3.5 text-zinc-400" />
+                                  ) : isAllowed && !isSelected ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-zinc-200/80 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                      <PlayCircle className="h-3 w-3" />
+                                      <span className="sm:hidden lg:inline">
+                                        {activeTransitions?.isCurrentTerminal
+                                          ? "Reabrir"
+                                          : currentIdx >= 0 && idx < currentIdx
+                                          ? "Voltar"
+                                          : "Selecionar"}
+                                      </span>
+                                    </span>
+                                  ) : isSelected ? (
+                                    <span
+                                      className={cn(
+                                        "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold text-white",
+                                        isFinalizadoStatus(step)
+                                          ? "bg-emerald-600"
+                                          : "bg-blue-600"
+                                      )}
+                                    >
+                                      Selecionado
+                                    </span>
+                                  ) : isCurrent ? (
+                                    <span className="inline-flex items-center rounded-full border border-blue-500/40 bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                                      Atual
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </motion.button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
                     {/* Ações disponíveis em qualquer etapa aberta: SUSPENSO e CANCELADO */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    {(activeTransitions?.canSuspend || activeTransitions?.canCancel) && (
+                      <div className="space-y-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                        <Label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Ações disponíveis a qualquer momento
+                        </Label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {activeTransitions?.canSuspend && (
                         <button
                           type="button"
@@ -4513,23 +4733,30 @@ export default function TratarSindicanciasPage() {
                             handleSelectStatusOption(STATUS_SUSPENSO)
                           }
                           className={cn(
-                            "flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer",
+                            "flex items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer",
                             isSuspensoStatus(selectedNextStatus)
-                              ? "border-purple-600 bg-purple-500/12 ring-2 ring-purple-500/30"
-                              : "border-purple-500/30 bg-purple-500/5 hover:bg-purple-500/10"
+                              ? "border-amber-500 bg-amber-500/15 ring-2 ring-amber-500/30"
+                              : "border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10"
                           )}
                         >
-                          <div className="h-8 w-8 rounded-lg bg-purple-500/15 flex items-center justify-center shrink-0">
-                            <PauseCircle className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="h-8 w-8 rounded-lg bg-amber-500/15 flex items-center justify-center shrink-0">
+                              <PauseCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-amber-800 dark:text-amber-200">
+                                Suspender ({STATUS_SUSPENSO})
+                              </p>
+                              <p className="text-[11px] text-amber-700/85 dark:text-amber-300/85 leading-snug">
+                                Pausa o prazo até retornar.
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-purple-800 dark:text-purple-200">
-                              Suspender ({STATUS_SUSPENSO})
-                            </p>
-                            <p className="text-[11px] text-purple-700/80 dark:text-purple-300/80 leading-snug">
-                              Pausa o prazo até retornar.
-                            </p>
-                          </div>
+                          {isSuspensoStatus(selectedNextStatus) && (
+                            <span className="inline-flex items-center rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white shrink-0">
+                              Selecionado
+                            </span>
+                          )}
                         </button>
                       )}
 
@@ -4541,27 +4768,36 @@ export default function TratarSindicanciasPage() {
                             handleSelectStatusOption(STATUS_CANCELADO)
                           }
                           className={cn(
-                            "flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer",
+                            "flex items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer",
                             isCanceladoStatus(selectedNextStatus)
-                              ? "border-zinc-700 dark:border-zinc-300 bg-zinc-500/15 ring-2 ring-zinc-500/30"
-                              : "border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-800/70",
+                              ? "border-red-600 bg-red-500/15 ring-2 ring-red-500/30"
+                              : "border-red-500/35 bg-red-500/5 hover:bg-red-500/10",
                             !activeTransitions?.canSuspend && "sm:col-span-2"
                           )}
                         >
-                          <div className="h-8 w-8 rounded-lg bg-zinc-500/15 flex items-center justify-center shrink-0">
-                            <Ban className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="h-8 w-8 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0">
+                              <Ban className="h-4 w-4 text-red-600 dark:text-red-400" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-red-800 dark:text-red-200">
+                                Cancelar ({STATUS_CANCELADO})
+                              </p>
+                              <p className="text-[11px] text-red-700/85 dark:text-red-300/85 leading-snug">
+                                Encerra sem contar prazo de entrega.
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                              Cancelar ({STATUS_CANCELADO})
-                            </p>
-                            <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-snug">
-                              Encerra sem contar prazo de entrega.
-                            </p>
-                          </div>
+                          {isCanceladoStatus(selectedNextStatus) && (
+                            <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white shrink-0">
+                              Selecionado
+                            </span>
+                          )}
                         </button>
                       )}
-                    </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Seleção de Agente quando status = CAMPO */}
                     <AnimatePresence>
@@ -4605,8 +4841,7 @@ export default function TratarSindicanciasPage() {
                             loading={loadingAgentes}
                             placeholder="Escolha o agente para ir a campo..."
                             searchPlaceholder="Buscar agente por nome, cidade ou UF..."
-                            emptyMessage="Nenhum agente ativo encontrado."
-                            icon={UserCheck}
+                            emptyMessage="Nenhum agente ativo encontrado."        
                           />
                         </motion.div>
                       )}
@@ -4652,6 +4887,20 @@ export default function TratarSindicanciasPage() {
                               <strong>
                                 {formatBrDate(finalizacaoPreview.dataLimiteIso)}
                               </strong>
+                              {typeof finalizacaoPreview.diasRestantes ===
+                                "number" && (
+                                <>
+                                  {" "}
+                                  •{" "}
+                                  <strong>
+                                    {finalizacaoPreview.diasRestantes === 0
+                                      ? "Vence hoje"
+                                      : finalizacaoPreview.diasRestantes > 0
+                                      ? `${finalizacaoPreview.diasRestantes}d restante(s)`
+                                      : `${Math.abs(finalizacaoPreview.diasRestantes)}d em atraso`}
+                                  </strong>
+                                </>
+                              )}
                             </p>
                           </motion.div>
                         )}
@@ -4665,10 +4914,10 @@ export default function TratarSindicanciasPage() {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           transition={{ duration: 0.16 }}
-                          className="rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-100/70 dark:bg-zinc-900/80 p-3.5 text-xs text-zinc-700 dark:text-zinc-300 space-y-1"
+                          className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-800 dark:text-red-200 space-y-1"
                         >
-                          <div className="font-semibold flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100">
-                            <Ban className="h-4 w-4" />
+                          <div className="font-semibold flex items-center gap-1.5 text-red-900 dark:text-red-100">
+                            <Ban className="h-4 w-4 text-red-600 dark:text-red-400" />
                             <span>Confirmar cancelamento da sindicância</span>
                           </div>
                           <p>
@@ -4835,7 +5084,16 @@ export default function TratarSindicanciasPage() {
                       !selectedNextStatus ||
                       (isCampoStatus(selectedNextStatus) && !selectedAgenteId)
                     }
-                    className="bg-red-600 hover:bg-red-700 text-white"
+                    className={cn(
+                      "text-white",
+                      isCanceladoStatus(selectedNextStatus)
+                        ? "bg-red-600 hover:bg-red-700"
+                        : isSuspensoStatus(selectedNextStatus)
+                        ? "bg-amber-600 hover:bg-amber-700"
+                        : isFinalizadoStatus(selectedNextStatus)
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-blue-600 hover:bg-blue-700"
+                    )}
                   >
                     {savingUpdate ? (
                       <>
@@ -4845,7 +5103,13 @@ export default function TratarSindicanciasPage() {
                     ) : (
                       <>
                         <CheckCircle2 className="h-4 w-4 mr-2" />
-                        Confirmar ({selectedNextStatus || "Selecione"})
+                        {
+                          getTratativaActionInfo(
+                            activeItem,
+                            activeTransitions,
+                            selectedNextStatus
+                          ).short
+                        }
                       </>
                     )}
                   </Button>

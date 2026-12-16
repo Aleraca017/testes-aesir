@@ -1825,12 +1825,7 @@ export default function NovaSindicanciaPage() {
                           </span>
                         )}
                       </div>
-                      <p
-                        id="hint-inqPlate"
-                        className="mb-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
-                      >
-                        Aceita antigo (ABC-1234) ou Mercosul (ABC1D23) — enviada sem hífen.
-                      </p>
+                      
                       <Input
                         ref={registerFieldRef("inqPlate")}
                         id="campo-inqPlate"

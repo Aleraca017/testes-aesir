@@ -34,6 +34,12 @@ import {
   Flag,
   Inbox,
   LayoutGrid,
+  FlaskConical,
+  XCircle,
+  AlertTriangle,
+  RotateCcw,
+  Building2,
+  Landmark,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +54,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
@@ -97,7 +104,7 @@ const COLUNAS_KANBAN = [
   {
     id: "em_revisao",
     titulo: "Em Revisão",
-    subtitulo: "Validação técnica e homologação",
+    subtitulo: "Disponível em homologação para testes",
     icone: Eye,
     dotClass: "bg-purple-500",
     badgeClass:
@@ -231,8 +238,8 @@ const SUGESTOES_MENSAGEM_POR_ETAPA = {
     "Estamos atuando na implementação e ajustes solicitados.",
   ],
   em_revisao: [
-    "Desenvolvimento finalizado! A demanda está em revisão técnica e testes.",
-    "Implementação concluída e encaminhada para homologação.",
+    "Funcionalidade disponível em homologação para testes.",
+    "Desenvolvimento finalizado! A demanda está disponível em homologação para validação.",
   ],
   concluidas: [
     "Sua demanda foi concluída e já está disponível no sistema!",
@@ -243,8 +250,16 @@ const SUGESTOES_MENSAGEM_POR_ETAPA = {
   ],
 };
 
-function canMoveFromTo(statusOrigem, statusDestino, permissoes) {
+function canMoveFromTo(statusOrigem, statusDestino, permissoes, demanda = null) {
   if (!statusOrigem || !statusDestino || statusOrigem === statusDestino) {
+    return false;
+  }
+
+  if (statusOrigem === "concluidas") {
+    return false;
+  }
+
+  if (statusDestino === "concluidas" && demanda?.revisaoAprovada === false) {
     return false;
   }
 
@@ -269,8 +284,15 @@ function canMoveFromTo(statusOrigem, statusDestino, permissoes) {
 function canCardBeDragged(demanda, permissoes) {
   if (!demanda) return false;
   return COLUNAS_KANBAN.some((col) =>
-    canMoveFromTo(demanda.status, col.id, permissoes)
+    canMoveFromTo(demanda.status, col.id, permissoes, demanda)
   );
+}
+
+function canReviewHomologacao(demanda, permissoes, usuarioAtual) {
+  if (!demanda || demanda.status !== "em_revisao") return false;
+  const isSolicitante =
+    Boolean(usuarioAtual?.uid) && demanda.solicitanteUid === usuarioAtual.uid;
+  return Boolean(isSolicitante || permissoes?.podeAprovar);
 }
 
 function formatShortDate(iso) {
@@ -333,6 +355,8 @@ export default function PlannerPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterPrioridade, setFilterPrioridade] = useState("todas");
   const [filterModulo, setFilterModulo] = useState("");
+  const [filterDiretoria, setFilterDiretoria] = useState("");
+  const [filterUen, setFilterUen] = useState("");
   const [apenasMinhas, setApenasMinhas] = useState(false);
 
   // Drag & Drop do Kanban
@@ -343,6 +367,11 @@ export default function PlannerPage() {
   const [moveModal, setMoveModal] = useState(null); // { demanda, novoStatus }
   const [moveMensagem, setMoveMensagem] = useState("");
   const [submittingMove, setSubmittingMove] = useState(false);
+
+  // Modal de Aprovação / Recusa em Homologação (etapa Em Revisão)
+  const [reviewModal, setReviewModal] = useState(null); // { demanda, aprovada: boolean }
+  const [reviewMotivo, setReviewMotivo] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   // Sheet de Criação / Edição de Demanda
   const [formSheetOpen, setFormSheetOpen] = useState(false);
@@ -459,20 +488,69 @@ export default function PlannerPage() {
     };
   }, [apiFetch]);
 
-  // Fecha o modal de movimentação ao pressionar ESC
+  // Fecha modais de movimentação e revisão ao pressionar ESC
   useEffect(() => {
-    if (!moveModal) return;
+    if (!moveModal && !reviewModal) return;
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !submittingMove) {
-        setMoveModal(null);
-        setMoveMensagem("");
+      if (e.key === "Escape") {
+        if (moveModal && !submittingMove) {
+          setMoveModal(null);
+          setMoveMensagem("");
+        }
+        if (reviewModal && !submittingReview) {
+          setReviewModal(null);
+          setReviewMotivo("");
+        }
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [moveModal, submittingMove]);
+  }, [moveModal, submittingMove, reviewModal, submittingReview]);
 
-  // Demandas filtradas pela busca, prioridade, módulo e filtro pessoal
+  // Opções dinâmicas de Diretorias e UENs conforme os usuários criadores das demandas
+  const opcoesDiretorias = useMemo(() => {
+    const counts = new Map();
+    for (const d of demandas) {
+      const nome = (d.diretoriaSolicitanteNome || "").trim();
+      if (!nome) continue;
+      counts.set(nome, (counts.get(nome) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+      .map(([nome, qtd]) => ({
+        value: nome,
+        label: nome,
+        description: `${qtd} ${qtd === 1 ? "demanda" : "demandas"}`,
+      }));
+  }, [demandas]);
+
+  const opcoesUens = useMemo(() => {
+    const mapa = new Map();
+    for (const d of demandas) {
+      const dirNome = (d.diretoriaSolicitanteNome || "").trim();
+      if (filterDiretoria && dirNome !== filterDiretoria) continue;
+      const uenNome = (d.uenSolicitanteNome || "").trim();
+      if (!uenNome) continue;
+      const prev = mapa.get(uenNome) || { qtd: 0, dirNome };
+      mapa.set(uenNome, {
+        qtd: prev.qtd + 1,
+        dirNome: prev.dirNome || dirNome,
+      });
+    }
+    return Array.from(mapa.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+      .map(([nome, info]) => ({
+        value: nome,
+        label: nome,
+        description: info.dirNome
+          ? `${info.dirNome} • ${info.qtd} ${
+              info.qtd === 1 ? "demanda" : "demandas"
+            }`
+          : `${info.qtd} ${info.qtd === 1 ? "demanda" : "demandas"}`,
+      }));
+  }, [demandas, filterDiretoria]);
+
+  // Demandas filtradas pela busca, prioridade, módulo, diretoria, UEN e filtro pessoal
   const demandasFiltradas = useMemo(() => {
     const termo = searchQuery.toLowerCase().trim();
 
@@ -481,6 +559,15 @@ export default function PlannerPage() {
         return false;
       }
       if (filterModulo && d.modulo !== filterModulo) {
+        return false;
+      }
+      if (
+        filterDiretoria &&
+        (d.diretoriaSolicitanteNome || "").trim() !== filterDiretoria
+      ) {
+        return false;
+      }
+      if (filterUen && (d.uenSolicitanteNome || "").trim() !== filterUen) {
         return false;
       }
       if (
@@ -499,6 +586,8 @@ export default function PlannerPage() {
         d.descricao?.toLowerCase().includes(termo) ||
         d.modulo?.toLowerCase().includes(termo) ||
         d.nomeSolicitante?.toLowerCase().includes(termo) ||
+        d.uenSolicitanteNome?.toLowerCase().includes(termo) ||
+        d.diretoriaSolicitanteNome?.toLowerCase().includes(termo) ||
         d.nomeDev?.toLowerCase().includes(termo)
       );
     });
@@ -507,6 +596,8 @@ export default function PlannerPage() {
     searchQuery,
     filterPrioridade,
     filterModulo,
+    filterDiretoria,
+    filterUen,
     apenasMinhas,
     usuarioAtual.uid,
   ]);
@@ -524,6 +615,15 @@ export default function PlannerPage() {
       const key = grupos[d.status] ? d.status : "pendentes";
       grupos[key].push(d);
     }
+
+    // Em Revisão: deixa aprovadas e recusadas em evidência no topo para o dev
+    const prioridadeRevisao = { aprovada: 0, recusada: 1, pendente: 2 };
+    grupos.em_revisao.sort((a, b) => {
+      const pA = prioridadeRevisao[a.revisaoStatus || "pendente"] ?? 2;
+      const pB = prioridadeRevisao[b.revisaoStatus || "pendente"] ?? 2;
+      return pA - pB;
+    });
+
     return grupos;
   }, [demandasFiltradas]);
 
@@ -651,10 +751,14 @@ export default function PlannerPage() {
   const iniciarMovimentacao = (demanda, novoStatus) => {
     if (!demanda || !novoStatus || demanda.status === novoStatus) return;
 
-    if (!canMoveFromTo(demanda.status, novoStatus, permissoes)) {
+    if (!canMoveFromTo(demanda.status, novoStatus, permissoes, demanda)) {
       toast.error("Movimentação não permitida", {
         description:
-          demanda.status === "pendentes"
+          demanda.status === "concluidas"
+            ? "Demandas concluídas não podem retornar para etapas anteriores da fila."
+            : novoStatus === "concluidas" && demanda.revisaoAprovada === false
+            ? "Demandas recusadas em homologação não podem ser concluídas. Retorne para ajustes ou realize uma nova aprovação."
+            : demanda.status === "pendentes"
             ? "É necessária permissão de aprovação para liberar demandas pendentes."
             : "Você não possui permissão para mover demandas para esta etapa.",
       });
@@ -714,6 +818,74 @@ export default function PlannerPage() {
       });
     } finally {
       setSubmittingMove(false);
+    }
+  };
+
+  // Inicia aprovação ou recusa dos testes em homologação (etapa Em Revisão)
+  const iniciarRevisaoHomologacao = (demanda, aprovada) => {
+    if (!canReviewHomologacao(demanda, permissoes, usuarioAtual)) {
+      toast.error("Ação não permitida", {
+        description:
+          "Apenas o solicitante ou usuários com permissão de aprovação podem validar os testes em homologação.",
+      });
+      return;
+    }
+
+    setReviewMotivo("");
+    setReviewModal({ demanda, aprovada: Boolean(aprovada) });
+  };
+
+  // Confirma aprovação/recusa em homologação e aciona Power Automate (status: "Revisado")
+  const handleConfirmReview = async (e) => {
+    e?.preventDefault?.();
+    if (!reviewModal?.demanda) return;
+
+    setSubmittingReview(true);
+    try {
+      const response = await apiFetch("/api/planner", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: reviewModal.demanda.id,
+          action: "revisar_homologacao",
+          revisaoAprovada: reviewModal.aprovada,
+          motivo: reviewMotivo,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        toast.error("Não foi possível registrar a revisão", {
+          description: data.error || "Verifique suas permissões.",
+        });
+        setSubmittingReview(false);
+        return;
+      }
+
+      setDemandas((prev) =>
+        prev.map((d) => (d.id === data.demanda.id ? data.demanda : d))
+      );
+
+      toast.success(
+        reviewModal.aprovada
+          ? "Homologação aprovada"
+          : "Homologação recusada",
+        {
+          description: reviewModal.aprovada
+            ? `${data.demanda.protocolo} destacada como aprovada e pronta para produção.`
+            : `${data.demanda.protocolo} marcada como recusada para ajustes.`,
+        }
+      );
+
+      setReviewModal(null);
+      setReviewMotivo("");
+    } catch {
+      toast.error("Erro de comunicação", {
+        description: "Falha ao registrar a validação em homologação.",
+      });
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -811,7 +983,12 @@ export default function PlannerPage() {
 
   const handleDragOverCol = (e, colId) => {
     if (!draggingDemanda) return;
-    const permitido = canMoveFromTo(draggingDemanda.status, colId, permissoes);
+    const permitido = canMoveFromTo(
+      draggingDemanda.status,
+      colId,
+      permissoes,
+      draggingDemanda
+    );
     if (!permitido) {
       e.dataTransfer.dropEffect = "none";
       return;
@@ -865,6 +1042,12 @@ export default function PlannerPage() {
     const canQuickApprove =
       demanda.status === "pendentes" && permissoes.podeAprovar;
 
+    const emRevisao = demanda.status === "em_revisao";
+    const isRevisaoAprovada = emRevisao && demanda.revisaoAprovada === true;
+    const isRevisaoRecusada = emRevisao && demanda.revisaoAprovada === false;
+    const isRevisaoPendente = emRevisao && demanda.revisaoAprovada === null;
+    const canReview = canReviewHomologacao(demanda, permissoes, usuarioAtual);
+
     return (
       <div
         key={demanda.id}
@@ -873,71 +1056,146 @@ export default function PlannerPage() {
         onDragEnd={handleDragEnd}
         onClick={() => handleOpenDetails(demanda)}
         className={cn(
-          "group relative rounded-xl border border-zinc-200/90 bg-white p-3.5 text-left shadow-2xs transition-all duration-150 dark:border-zinc-800/90 dark:bg-zinc-950/90",
-          "hover:border-zinc-300 hover:shadow-md dark:hover:border-zinc-700 cursor-pointer select-none",
+          "group relative overflow-hidden rounded-xl border text-left shadow-2xs transition-all duration-150 cursor-pointer select-none",
+          isRevisaoAprovada
+            ? "border-emerald-500/75 bg-emerald-50/55 ring-1 ring-emerald-500/30 hover:border-emerald-500 hover:shadow-md dark:border-emerald-500/60 dark:bg-emerald-950/25 dark:ring-emerald-500/25 dark:hover:border-emerald-400"
+            : isRevisaoRecusada
+            ? "border-red-500/75 bg-red-50/55 ring-1 ring-red-500/30 hover:border-red-500 hover:shadow-md dark:border-red-500/60 dark:bg-red-950/25 dark:ring-red-500/25 dark:hover:border-red-400"
+            : "border-zinc-200/90 bg-white hover:border-zinc-300 hover:shadow-md dark:border-zinc-800/90 dark:bg-zinc-950/90 dark:hover:border-zinc-700",
           isDraggable && "active:cursor-grabbing",
           isDraggingThis && "opacity-45 scale-[0.98] ring-2 ring-zinc-400"
         )}
       >
-        {/* Topo: Protocolo + Prioridade + Grip */}
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-100/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+        {/* Header estilo borda superior com Protocolo, Prioridade e Grip */}
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 border-b px-3.5 py-1.5",
+            isRevisaoAprovada
+              ? "border-emerald-500/35 bg-emerald-500/15 dark:border-emerald-500/30 dark:bg-emerald-500/15"
+              : isRevisaoRecusada
+              ? "border-red-500/35 bg-red-500/15 dark:border-red-500/30 dark:bg-red-500/15"
+              : "border-zinc-200/80 bg-zinc-50/95 dark:border-zinc-800/80 dark:bg-zinc-900/80"
+          )}
+        >
+          <Tooltip
+            content={`Protocolo ${demanda.protocolo} • Aberta em ${formatFullDateTime(
+              demanda.dataAbertura
+            )}`}
+            className="inline-flex min-w-0"
+          >
+            <span
+              className={cn(
+                "font-mono text-[11px] font-bold tracking-wide truncate",
+                isRevisaoAprovada
+                  ? "text-emerald-800 dark:text-emerald-200"
+                  : isRevisaoRecusada
+                  ? "text-red-800 dark:text-red-200"
+                  : "text-zinc-700 dark:text-zinc-200"
+              )}
+            >
               {demanda.protocolo}
             </span>
-            <span
-              title={tipoInfo.label}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium truncate",
-                tipoInfo.badgeClass
-              )}
-            >
-              <TipoIcone className="h-3 w-3 shrink-0" />
-              <span className="truncate">{tipoInfo.label}</span>
-            </span>
-          </div>
+          </Tooltip>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                prio.badgeClass
-              )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Tooltip
+              content={`Prioridade ${prio.label}`}
+              className="inline-flex shrink-0"
             >
-              <PrioIcone className="h-2.5 w-2.5" />
-              {prio.label}
-            </span>
-            {isDraggable && (
               <span
-                title="Arraste para mover de etapa"
-                className="text-zinc-400 opacity-60 group-hover:opacity-100 dark:text-zinc-500"
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                  prio.badgeClass
+                )}
               >
-                <GripVertical className="h-3.5 w-3.5" />
+                <PrioIcone className="h-2.5 w-2.5" />
+                {prio.label}
               </span>
+            </Tooltip>
+
+            {isDraggable && (
+              <Tooltip
+                content="Arraste para mover de etapa"
+                className="inline-flex shrink-0"
+              >
+                <span className="text-zinc-400 opacity-60 group-hover:opacity-100 dark:text-zinc-500">
+                  <GripVertical className="h-3.5 w-3.5" />
+                </span>
+              </Tooltip>
             )}
           </div>
         </div>
 
-        {/* Título e Descrição */}
-        <h4 className="text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100 line-clamp-2 mb-1">
-          {demanda.titulo}
-        </h4>
-        <p
-          className={cn(
-            "text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed",
-            compact ? "line-clamp-2" : "line-clamp-3"
-          )}
-        >
-          {demanda.descricao}
-        </p>
+        {/* Corpo do Card */}
+        <div className="p-3.5">
+          {/* Classificação / Tipo de Demanda */}
+          <div className="mb-2 flex items-center gap-1.5 min-w-0">
+            <Tooltip
+              content={`${tipoInfo.label} — ${tipoInfo.descricao}`}
+              className="inline-flex min-w-0 max-w-full"
+            >
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium truncate",
+                  tipoInfo.badgeClass
+                )}
+              >
+                <TipoIcone className="h-3 w-3 shrink-0" />
+                <span className="truncate">{tipoInfo.label}</span>
+              </span>
+            </Tooltip>
+          </div>
 
-        {/* Tag de Módulo */}
-        {demanda.modulo && (
+          {/* Título e Descrição */}
+          <Tooltip content={demanda.titulo} onlyWhenTruncated>
+            <h4 className="text-sm font-semibold leading-snug text-zinc-900 dark:text-zinc-100 line-clamp-2 mb-1">
+              {demanda.titulo}
+            </h4>
+          </Tooltip>
+          <Tooltip content={demanda.descricao} onlyWhenTruncated>
+            <p
+              className={cn(
+                "text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed",
+                compact ? "line-clamp-2" : "line-clamp-3"
+              )}
+            >
+              {demanda.descricao}
+            </p>
+          </Tooltip>
+
+        {/* Tags de Módulo, UEN do Solicitante e Data de Finalização */}
+        {(demanda.modulo ||
+          demanda.uenSolicitanteNome ||
+          demanda.diretoriaSolicitanteNome) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-              <Layers className="h-2.5 w-2.5" />
-              {demanda.modulo}
-            </span>
+            {demanda.modulo && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                <Layers className="h-2.5 w-2.5" />
+                {demanda.modulo}
+              </span>
+            )}
+            {(demanda.uenSolicitanteNome ||
+              demanda.diretoriaSolicitanteNome) && (
+              <Tooltip
+                content={
+                  demanda.uenSolicitanteNome &&
+                  demanda.diretoriaSolicitanteNome
+                    ? `UEN: ${demanda.uenSolicitanteNome} • Diretoria: ${demanda.diretoriaSolicitanteNome}`
+                    : demanda.uenSolicitanteNome
+                    ? `UEN: ${demanda.uenSolicitanteNome}`
+                    : `Diretoria: ${demanda.diretoriaSolicitanteNome}`
+                }
+                className="inline-flex min-w-0 max-w-full"
+              >
+                <span className="inline-flex max-w-[165px] items-center gap-1 rounded-md border border-zinc-200/80 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
+                  <Building2 className="h-2.5 w-2.5 shrink-0 text-zinc-400" />
+                  <span className="truncate">
+                    {demanda.uenSolicitanteNome ||
+                      demanda.diretoriaSolicitanteNome}
+                  </span>
+                </span>
+              </Tooltip>
+            )}
             {demanda.status === "concluidas" && demanda.dataFinalizacao && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                 <CheckCircle2 className="h-2.5 w-2.5" />
@@ -957,15 +1215,99 @@ export default function PlannerPage() {
           </div>
         )}
 
+        {/* Status de Homologação (quando em Revisão) */}
+        {isRevisaoPendente && (
+          <div className="mt-2.5 rounded-lg border border-purple-500/30 bg-purple-500/10 p-2.5 space-y-2 dark:border-purple-400/30 dark:bg-purple-500/15">
+            <div className="flex items-start gap-2">
+              <FlaskConical className="h-3.5 w-3.5 shrink-0 mt-0.5 text-purple-700 dark:text-purple-300" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-purple-800 dark:text-purple-200 leading-tight">
+                  Pendente testes em homologação
+                </p>
+                <p className="text-[10px] text-purple-700/85 dark:text-purple-300/85 mt-0.5 leading-snug">
+                  Disponível em homologação para testes.
+                </p>
+              </div>
+            </div>
+
+            {canReview && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    iniciarRevisaoHomologacao(demanda, true);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/25 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 cursor-pointer"
+                >
+                  <Check className="h-3 w-3" />
+                  Aprovar
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    iniciarRevisaoHomologacao(demanda, false);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-red-500/40 bg-red-500/15 px-2 py-1 text-[11px] font-semibold text-red-800 transition-colors hover:bg-red-500/25 dark:border-red-400/40 dark:bg-red-500/20 dark:text-red-300 dark:hover:bg-red-500/30 cursor-pointer"
+                >
+                  <XCircle className="h-3 w-3" />
+                  Recusar
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {isRevisaoAprovada && (
+          <div className="mt-2.5 rounded-lg border border-emerald-500/45 bg-emerald-500/15 px-2.5 py-2 space-y-1 dark:border-emerald-400/40 dark:bg-emerald-500/20">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Homologação aprovada • Pronta p/ produção</span>
+            </div>
+            {demanda.revisadoPorNome && (
+              <p className="text-[10px] text-emerald-800/85 dark:text-emerald-300/90">
+                Validado por {demanda.revisadoPorNome}
+              </p>
+            )}
+            {demanda.revisaoMotivo && (
+              <p className="text-[11px] text-emerald-900/90 dark:text-emerald-200/90 line-clamp-2 italic">
+                &ldquo;{demanda.revisaoMotivo}&rdquo;
+              </p>
+            )}
+          </div>
+        )}
+
+        {isRevisaoRecusada && (
+          <div className="mt-2.5 rounded-lg border border-red-500/45 bg-red-500/15 px-2.5 py-2 space-y-1 dark:border-red-400/40 dark:bg-red-500/20">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-red-800 dark:text-red-200">
+              <XCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>Homologação recusada • Ajustes necessários</span>
+            </div>
+            {demanda.revisadoPorNome && (
+              <p className="text-[10px] text-red-800/85 dark:text-red-300/90">
+                Recusado por {demanda.revisadoPorNome}
+              </p>
+            )}
+            {demanda.revisaoMotivo && (
+              <p className="text-[11px] text-red-900/90 dark:text-red-200/90 line-clamp-2">
+                Motivo: &ldquo;{demanda.revisaoMotivo}&rdquo;
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Rodapé do Card: Solicitante, Dev e Ação Rápida */}
         <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div
-              title={`Solicitante: ${demanda.nomeSolicitante}`}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-[10px] font-bold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            <Tooltip
+              content={`Solicitante: ${demanda.nomeSolicitante}`}
+              className="inline-flex shrink-0"
             >
-              {getInitials(demanda.nomeSolicitante)}
-            </div>
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-[10px] font-bold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                {getInitials(demanda.nomeSolicitante)}
+              </div>
+            </Tooltip>
             <div className="min-w-0">
               <p className="truncate text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                 {demanda.nomeSolicitante}
@@ -989,18 +1331,45 @@ export default function PlannerPage() {
                 <Check className="h-3 w-3" />
                 Aprovar
               </button>
-            ) : demanda.nomeDev ? (
-              <span
-                title={`Desenvolvedor: ${demanda.nomeDev}`}
-                className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+            ) : isRevisaoAprovada && permissoes.podeDesenvolver ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  iniciarMovimentacao(demanda, "concluidas");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/25 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-200 dark:hover:bg-emerald-500/30 cursor-pointer"
               >
-                <Wrench className="h-2.5 w-2.5 shrink-0 text-zinc-400" />
-                <span className="truncate">
-                  {demanda.nomeDev.split(" ")[0]}
+                <Rocket className="h-3 w-3" />
+                Fechar p/ Produção
+              </button>
+            ) : isRevisaoRecusada && permissoes.podeDesenvolver ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  iniciarMovimentacao(demanda, "em_andamento");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/15 px-2.5 py-1 text-[11px] font-semibold text-red-800 transition-colors hover:bg-red-500/25 dark:border-red-400/40 dark:bg-red-500/20 dark:text-red-200 dark:hover:bg-red-500/30 cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Retornar p/ Ajustes
+              </button>
+            ) : demanda.nomeDev ? (
+              <Tooltip
+                content={`Desenvolvedor: ${demanda.nomeDev}`}
+                className="inline-flex shrink-0"
+              >
+                <span className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  <Wrench className="h-2.5 w-2.5 shrink-0 text-zinc-400" />
+                  <span className="truncate">
+                    {demanda.nomeDev.split(" ")[0]}
+                  </span>
                 </span>
-              </span>
+              </Tooltip>
             ) : null}
           </div>
+        </div>
         </div>
       </div>
     );
@@ -1200,14 +1569,14 @@ export default function PlannerPage() {
           </div>
 
           {/* Linha de Busca e Filtros */}
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-            <div className="relative flex-1">
+          <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
+            <div className="relative flex-1 min-w-[240px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por protocolo, título, descrição, módulo ou solicitante..."
+                placeholder="Buscar por protocolo, título, descrição, módulo, UEN ou solicitante..."
                 className="h-9 pl-9 pr-8 text-xs"
               />
               {searchQuery && (
@@ -1222,7 +1591,54 @@ export default function PlannerPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="w-full sm:w-48">
+              {opcoesDiretorias.length > 0 && (
+                <div className="w-full sm:w-48">
+                  <SearchableSelect
+                    value={filterDiretoria}
+                    onValueChange={(val) => {
+                      const nextDir = val || "";
+                      setFilterDiretoria(nextDir);
+                      if (
+                        nextDir &&
+                        filterUen &&
+                        !demandas.some(
+                          (d) =>
+                            (d.diretoriaSolicitanteNome || "").trim() ===
+                              nextDir &&
+                            (d.uenSolicitanteNome || "").trim() === filterUen
+                        )
+                      ) {
+                        setFilterUen("");
+                      }
+                    }}
+                    options={opcoesDiretorias}
+                    icon={Landmark}
+                    placeholder="Todas as diretorias"
+                    searchPlaceholder="Filtrar diretoria..."
+                    clearOptionLabel="Todas as diretorias"
+                    allowClear
+                    className="h-9 text-xs"
+                  />
+                </div>
+              )}
+
+              {opcoesUens.length > 0 && (
+                <div className="w-full sm:w-48">
+                  <SearchableSelect
+                    value={filterUen}
+                    onValueChange={(val) => setFilterUen(val || "")}
+                    options={opcoesUens}
+                    icon={Layers}
+                    placeholder="Todas as UENs"
+                    searchPlaceholder="Filtrar UEN..."
+                    clearOptionLabel="Todas as UENs"
+                    allowClear
+                    className="h-9 text-xs"
+                  />
+                </div>
+              )}
+
+              <div className="w-full sm:w-44">
                 <SearchableSelect
                   value={filterModulo}
                   onValueChange={(val) => setFilterModulo(val || "")}
@@ -1296,7 +1712,12 @@ export default function PlannerPage() {
             const isDragging = Boolean(draggingDemanda);
             const canDropHere =
               isDragging &&
-              canMoveFromTo(draggingDemanda.status, col.id, permissoes);
+              canMoveFromTo(
+                draggingDemanda.status,
+                col.id,
+                permissoes,
+                draggingDemanda
+              );
             const isOverHere = dragOverColId === col.id && canDropHere;
 
             return (
@@ -1306,7 +1727,7 @@ export default function PlannerPage() {
                 onDragLeave={(e) => handleDragLeaveCol(e, col.id)}
                 onDrop={(e) => handleDropCol(e, col.id)}
                 className={cn(
-                  "flex min-w-[295px] flex-1 flex-col rounded-2xl border border-t-4 bg-zinc-100/70 transition-all duration-150 dark:bg-zinc-900/40",
+                  "flex h-[620px] min-w-[295px] flex-1 flex-col overflow-hidden rounded-2xl border border-t-4 bg-zinc-100/70 transition-all duration-150 dark:bg-zinc-900/40",
                   "border-zinc-200/90 dark:border-zinc-800/80",
                   col.headerBorderClass,
                   isOverHere && col.dropHighlightClass,
@@ -1317,7 +1738,7 @@ export default function PlannerPage() {
                 )}
               >
                 {/* Cabeçalho da Coluna */}
-                <div className="flex items-center justify-between gap-2 border-b border-zinc-200/70 px-4 py-3 dark:border-zinc-800/70">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200/70 px-4 py-3 dark:border-zinc-800/70">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       className={cn(
@@ -1337,13 +1758,39 @@ export default function PlannerPage() {
                     </div>
                   </div>
 
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-zinc-200 bg-white px-2 text-xs font-bold text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
-                    {lista.length}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {col.id === "em_revisao" &&
+                      lista.some((d) => d.revisaoAprovada === true) && (
+                        <Tooltip
+                          content="Homologação aprovada e pronta para produção"
+                          className="inline-flex"
+                        >
+                          <span className="inline-flex h-6 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 text-[10px] font-bold text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {lista.filter((d) => d.revisaoAprovada === true).length}
+                          </span>
+                        </Tooltip>
+                      )}
+                    {col.id === "em_revisao" &&
+                      lista.some((d) => d.revisaoAprovada === false) && (
+                        <Tooltip
+                          content="Homologação recusada aguardando ajustes"
+                          className="inline-flex"
+                        >
+                          <span className="inline-flex h-6 items-center gap-1 rounded-full border border-red-500/40 bg-red-500/15 px-2 text-[10px] font-bold text-red-700 dark:border-red-400/40 dark:bg-red-500/20 dark:text-red-300">
+                            <XCircle className="h-3 w-3" />
+                            {lista.filter((d) => d.revisaoAprovada === false).length}
+                          </span>
+                        </Tooltip>
+                      )}
+                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-zinc-200 bg-white px-2 text-xs font-bold text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                      {lista.length}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Corpo da Coluna */}
-                <div className="flex-1 space-y-2.5 p-3 min-h-[420px]">
+                <div className="min-h-0 flex-1 overflow-y-auto space-y-2.5 p-3">
                   {isOverHere && (
                     <div className="rounded-xl border border-dashed border-current/40 px-3 py-2.5 text-center text-xs font-semibold text-zinc-700 dark:text-zinc-200">
                       Solte aqui para mover para {col.titulo}
@@ -1618,6 +2065,185 @@ export default function PlannerPage() {
         )}
       </AnimatePresence>
 
+      {/* MODAL DE APROVAÇÃO / RECUSA DOS TESTES EM HOMOLOGAÇÃO */}
+      <AnimatePresence>
+        {reviewModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                if (!submittingReview) {
+                  setReviewModal(null);
+                  setReviewMotivo("");
+                }
+              }}
+              className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            />
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.18 }}
+              role="dialog"
+              aria-modal="true"
+              className="relative z-10 w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50"
+            >
+              <form onSubmit={handleConfirmReview} className="space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                      {reviewModal.demanda.protocolo}
+                    </span>
+                    <h3 className="text-lg font-bold tracking-tight flex items-center gap-2">
+                      {reviewModal.aprovada ? (
+                        <>
+                          <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                          Aprovar Testes em Homologação
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                          Recusar Testes em Homologação
+                        </>
+                      )}
+                    </h3>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={submittingReview}
+                    onClick={() => {
+                      setReviewModal(null);
+                      setReviewMotivo("");
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border p-3.5 space-y-2",
+                    reviewModal.aprovada
+                      ? "border-emerald-500/35 bg-emerald-500/10 dark:border-emerald-500/30 dark:bg-emerald-950/30"
+                      : "border-red-500/35 bg-red-500/10 dark:border-red-500/30 dark:bg-red-950/30"
+                  )}
+                >
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 line-clamp-2">
+                    {reviewModal.demanda.titulo}
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                    {reviewModal.aprovada
+                      ? "A demanda ficará destacada para o desenvolvedor finalizar e publicar em produção."
+                      : "A equipe de desenvolvimento será notificada com o status Revisado (recusado) para realizar os ajustes."}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="review-motivo" className="text-xs font-semibold">
+                      {reviewModal.aprovada
+                        ? "Observação da validação"
+                        : "Motivo da recusa"}{" "}
+                      <span className="font-normal text-zinc-400">
+                        (opcional)
+                      </span>
+                    </Label>
+                    {reviewMotivo && (
+                      <button
+                        type="button"
+                        onClick={() => setReviewMotivo("")}
+                        className="text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                      >
+                        Limpar
+                      </button>
+                    )}
+                  </div>
+
+                  <textarea
+                    id="review-motivo"
+                    rows={3}
+                    maxLength={2000}
+                    value={reviewMotivo}
+                    onChange={(e) => setReviewMotivo(e.target.value)}
+                    placeholder={
+                      reviewModal.aprovada
+                        ? "Ex.: Testado em homologação conforme solicitado, tudo funcionando corretamente."
+                        : "Descreva o porquê da recusa ou o comportamento incorreto encontrado em homologação..."
+                    }
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-300 resize-none"
+                  />
+
+                  {!reviewModal.aprovada && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {[
+                        "Comportamento diferente do solicitado no escopo.",
+                        "Erro identificado durante os testes em homologação.",
+                        "Necessário ajuste visual ou de validação nos campos.",
+                      ].map((sug, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setReviewMotivo(sug)}
+                          className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-left text-[11px] text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                        >
+                          + {sug}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submittingReview}
+                    onClick={() => {
+                      setReviewModal(null);
+                      setReviewMotivo("");
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={submittingReview}
+                    variant={reviewModal.aprovada ? "default" : "destructive"}
+                    className={
+                      reviewModal.aprovada
+                        ? "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                        : undefined
+                    }
+                  >
+                    {submittingReview ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Enviando...
+                      </>
+                    ) : reviewModal.aprovada ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        Confirmar Aprovação
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="h-4 w-4" />
+                        Confirmar Recusa
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* SHEET DE NOVA DEMANDA / EDIÇÃO */}
       <Sheet open={formSheetOpen} onOpenChange={setFormSheetOpen}>
         <SheetContent onClose={() => setFormSheetOpen(false)}>
@@ -1871,6 +2497,170 @@ export default function PlannerPage() {
                   </div>
                 </SheetHeader>
 
+                {/* Painel de Homologação (quando em Revisão ou já validada em homologação) */}
+                {(selectedDemanda.status === "em_revisao" ||
+                  selectedDemanda.revisaoAprovada !== null) && (
+                  <div
+                    className={cn(
+                      "rounded-xl border p-4 space-y-3",
+                      selectedDemanda.revisaoAprovada === true
+                        ? "border-emerald-500/50 bg-emerald-500/10 dark:border-emerald-400/40 dark:bg-emerald-950/30"
+                        : selectedDemanda.revisaoAprovada === false
+                        ? "border-red-500/50 bg-red-500/10 dark:border-red-400/40 dark:bg-red-950/30"
+                        : "border-purple-500/35 bg-purple-500/10 dark:border-purple-400/30 dark:bg-purple-500/15"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        {selectedDemanda.revisaoAprovada === true ? (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                        ) : selectedDemanda.revisaoAprovada === false ? (
+                          <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                        ) : (
+                          <FlaskConical className="h-5 w-5 shrink-0 mt-0.5 text-purple-700 dark:text-purple-300" />
+                        )}
+                        <div className="space-y-1">
+                          <h4
+                            className={cn(
+                              "text-sm font-bold leading-tight",
+                              selectedDemanda.revisaoAprovada === true
+                                ? "text-emerald-800 dark:text-emerald-200"
+                                : selectedDemanda.revisaoAprovada === false
+                                ? "text-red-800 dark:text-red-200"
+                                : "text-purple-900 dark:text-purple-100"
+                            )}
+                          >
+                            {selectedDemanda.revisaoAprovada === true
+                              ? "Homologação Aprovada — Pronta para Produção"
+                              : selectedDemanda.revisaoAprovada === false
+                              ? "Homologação Recusada — Ajustes Necessários"
+                              : "Pendente testes em homologação"}
+                          </h4>
+                          <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                            {selectedDemanda.revisaoAprovada === true
+                              ? selectedDemanda.status === "em_revisao"
+                                ? "Testes validados em homologação. A demanda está liberada para ser concluída e publicada em produção."
+                                : "Demanda validada em homologação antes da conclusão."
+                              : selectedDemanda.revisaoAprovada === false
+                              ? "Os testes em homologação apontaram necessidade de ajustes antes da ida para produção."
+                              : "Esta funcionalidade já está disponível no ambiente de homologação para testes. Valide e aprove ou recuse abaixo."}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedDemanda.revisadoPorNome && (
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
+                        Revisado por{" "}
+                        <strong>{selectedDemanda.revisadoPorNome}</strong>
+                        {selectedDemanda.revisadoEm
+                          ? ` em ${formatFullDateTime(selectedDemanda.revisadoEm)}`
+                          : ""}
+                      </p>
+                    )}
+
+                    {selectedDemanda.revisaoMotivo && (
+                      <div className="rounded-lg border border-black/10 bg-white/80 px-3 py-2 text-xs text-zinc-800 dark:border-white/10 dark:bg-zinc-950/70 dark:text-zinc-200">
+                        <span className="font-semibold">
+                          {selectedDemanda.revisaoAprovada === false
+                            ? "Motivo da recusa: "
+                            : "Observação: "}
+                        </span>
+                        {selectedDemanda.revisaoMotivo}
+                      </div>
+                    )}
+
+                    {selectedDemanda.status === "em_revisao" && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {selectedDemanda.revisaoAprovada === null &&
+                          canReviewHomologacao(
+                            selectedDemanda,
+                            permissoes,
+                            usuarioAtual
+                          ) && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() =>
+                                  iniciarRevisaoHomologacao(selectedDemanda, true)
+                                }
+                                className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Aprovar Homologação
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                onClick={() =>
+                                  iniciarRevisaoHomologacao(selectedDemanda, false)
+                                }
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Recusar Homologação
+                              </Button>
+                            </>
+                          )}
+
+                        {selectedDemanda.revisaoAprovada === true &&
+                          permissoes.podeDesenvolver && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() =>
+                                iniciarMovimentacao(selectedDemanda, "concluidas")
+                              }
+                              className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500"
+                            >
+                              <Rocket className="h-3.5 w-3.5" />
+                              Fechar e Concluir para Produção
+                            </Button>
+                          )}
+
+                        {selectedDemanda.revisaoAprovada === false && (
+                          <>
+                            {permissoes.podeDesenvolver && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  iniciarMovimentacao(
+                                    selectedDemanda,
+                                    "em_andamento"
+                                  )
+                                }
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Retornar para Em Andamento
+                              </Button>
+                            )}
+                            {canReviewHomologacao(
+                              selectedDemanda,
+                              permissoes,
+                              usuarioAtual
+                            ) && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  iniciarRevisaoHomologacao(selectedDemanda, true)
+                                }
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Reavaliar e Aprovar
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Ações de Movimentação Rápida de Etapa (quando permitido) */}
                 {canCardBeDragged(selectedDemanda, permissoes) && (
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900/50">
@@ -1889,7 +2679,8 @@ export default function PlannerPage() {
                         const allowed = canMoveFromTo(
                           selectedDemanda.status,
                           col.id,
-                          permissoes
+                          permissoes,
+                          selectedDemanda
                         );
                         const ColIcon = col.icone;
 
@@ -1943,6 +2734,23 @@ export default function PlannerPage() {
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                         {selectedDemanda.emailSolicitante}
                       </p>
+                    )}
+                    {(selectedDemanda.uenSolicitanteNome ||
+                      selectedDemanda.diretoriaSolicitanteNome) && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {selectedDemanda.uenSolicitanteNome && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                            <Building2 className="h-3 w-3 text-zinc-400" />
+                            {selectedDemanda.uenSolicitanteNome}
+                          </span>
+                        )}
+                        {selectedDemanda.diretoriaSolicitanteNome && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                            <Landmark className="h-3 w-3 text-zinc-400" />
+                            {selectedDemanda.diretoriaSolicitanteNome}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -2054,6 +2862,26 @@ export default function PlannerPage() {
                               <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                                 {ev.mensagem}
                               </p>
+                            ) : ev.tipo === "revisao_homologacao" ? (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold",
+                                    ev.revisaoAprovada
+                                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-300"
+                                      : "border-red-500/40 bg-red-500/15 text-red-700 dark:border-red-400/40 dark:bg-red-500/20 dark:text-red-300"
+                                  )}
+                                >
+                                  {ev.revisaoAprovada ? (
+                                    <CheckCircle2 className="h-3 w-3" />
+                                  ) : (
+                                    <XCircle className="h-3 w-3" />
+                                  )}
+                                  {ev.revisaoAprovada
+                                    ? "Homologação Aprovada"
+                                    : "Homologação Recusada"}
+                                </span>
+                              </div>
                             ) : (
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                                 {deCol && (

@@ -106,6 +106,13 @@ async function resolveActorInfo(uid, role) {
   const avatarUrl =
     typeof data.avatarUrl === "string" ? data.avatarUrl.trim() : "";
 
+  const uenId = typeof data.uenId === "string" ? data.uenId.trim() : "";
+  const uenNome = typeof data.uenNome === "string" ? data.uenNome.trim() : "";
+  const diretoriaId =
+    typeof data.diretoriaId === "string" ? data.diretoriaId.trim() : "";
+  const diretoriaNome =
+    typeof data.diretoriaNome === "string" ? data.diretoriaNome.trim() : "";
+
   if ((!email || !nome) && adminAuth) {
     try {
       const authUser = await adminAuth.getUser(uid);
@@ -127,16 +134,80 @@ async function resolveActorInfo(uid, role) {
     email,
     cargo: cargo || "Colaborador",
     avatarUrl,
+    uenId,
+    uenNome,
+    diretoriaId,
+    diretoriaNome,
   };
 }
 
-function serializeDemanda(id, data = {}) {
+async function resolveCreatorsUenMap(rawDocs, currentUser) {
+  const creatorsMap = new Map();
+  if (currentUser?.uid) {
+    creatorsMap.set(currentUser.uid, currentUser);
+  }
+
+  const missingUids = new Set();
+  for (const { data } of rawDocs) {
+    const solUid =
+      typeof data.solicitanteUid === "string"
+        ? data.solicitanteUid.trim()
+        : "";
+    if (!solUid) continue;
+    const hasOrg =
+      Boolean(data.uenSolicitanteId) ||
+      Boolean(data.uenSolicitanteNome) ||
+      Boolean(data.diretoriaSolicitanteId) ||
+      Boolean(data.diretoriaSolicitanteNome);
+    if (!hasOrg && !creatorsMap.has(solUid)) {
+      missingUids.add(solUid);
+    }
+  }
+
+  if (missingUids.size === 0 || !adminDb) {
+    return creatorsMap;
+  }
+
+  try {
+    const refs = Array.from(missingUids).map((id) =>
+      adminDb.collection("usuarios").doc(id)
+    );
+    for (let i = 0; i < refs.length; i += 100) {
+      const chunk = refs.slice(i, i + 100);
+      const snaps = await adminDb.getAll(...chunk);
+      for (const snap of snaps) {
+        if (!snap.exists) continue;
+        const d = snap.data() || {};
+        creatorsMap.set(snap.id, {
+          uid: snap.id,
+          uenId: typeof d.uenId === "string" ? d.uenId.trim() : "",
+          uenNome: typeof d.uenNome === "string" ? d.uenNome.trim() : "",
+          diretoriaId:
+            typeof d.diretoriaId === "string" ? d.diretoriaId.trim() : "",
+          diretoriaNome:
+            typeof d.diretoriaNome === "string" ? d.diretoriaNome.trim() : "",
+        });
+      }
+    }
+  } catch (error) {
+    console.warn(
+      "[PLANNER_UEN_LOOKUP] Falha ao consultar UENs dos solicitantes:",
+      error?.code || error?.message
+    );
+  }
+
+  return creatorsMap;
+}
+
+function serializeDemanda(id, data = {}, creatorProfile = null) {
   const rawHistorico = Array.isArray(data.historico) ? data.historico : [];
   const historico = rawHistorico.map((item, idx) => ({
     id: item?.id || `hist_${idx}`,
     tipo: item?.tipo || "alteracao",
     deStatus: item?.deStatus || null,
     paraStatus: item?.paraStatus || null,
+    revisaoAprovada:
+      typeof item?.revisaoAprovada === "boolean" ? item.revisaoAprovada : null,
     autorUid: item?.autorUid || "",
     autorNome: item?.autorNome || "Colaborador",
     autorEmail: item?.autorEmail || "",
@@ -147,6 +218,22 @@ function serializeDemanda(id, data = {}) {
   const status = STATUS_VALIDOS.includes(data.status)
     ? data.status
     : "pendentes";
+
+  const revisaoAprovada =
+    typeof data.revisaoAprovada === "boolean" ? data.revisaoAprovada : null;
+
+  const revisaoStatus =
+    status === "em_revisao"
+      ? revisaoAprovada === true
+        ? "aprovada"
+        : revisaoAprovada === false
+        ? "recusada"
+        : "pendente"
+      : revisaoAprovada === true
+      ? "aprovada"
+      : revisaoAprovada === false
+      ? "recusada"
+      : null;
 
   return {
     id,
@@ -161,10 +248,25 @@ function serializeDemanda(id, data = {}) {
       : "melhoria",
     modulo: data.modulo || "Geral / Plataforma",
     status,
+    revisaoStatus,
+    revisaoAprovada,
+    revisaoMotivo:
+      typeof data.revisaoMotivo === "string" ? data.revisaoMotivo : "",
+    revisadoPorUid: data.revisadoPorUid || "",
+    revisadoPorNome: data.revisadoPorNome || "",
+    revisadoEm: serializeTimestamp(data.revisadoEm),
     solicitanteUid: data.solicitanteUid || "",
     nomeSolicitante: data.nomeSolicitante || "Colaborador",
     emailSolicitante: data.emailSolicitante || "",
     cargoSolicitante: data.cargoSolicitante || "",
+    uenSolicitanteId:
+      data.uenSolicitanteId || creatorProfile?.uenId || "",
+    uenSolicitanteNome:
+      data.uenSolicitanteNome || creatorProfile?.uenNome || "",
+    diretoriaSolicitanteId:
+      data.diretoriaSolicitanteId || creatorProfile?.diretoriaId || "",
+    diretoriaSolicitanteNome:
+      data.diretoriaSolicitanteNome || creatorProfile?.diretoriaNome || "",
     aprovadoPorUid: data.aprovadoPorUid || "",
     aprovadoPorNome: data.aprovadoPorNome || "",
     aprovadoEm: serializeTimestamp(data.aprovadoEm),
@@ -193,6 +295,11 @@ async function notificarPowerAutomateDemanda({
   nomeDev = "",
   mensagem = "",
   statusAnterior = "",
+  statusOverride = "",
+  statusCodigoOverride = "",
+  revisaoAprovada,
+  revisaoMotivo = "",
+  revisadoPorNome = "",
 }) {
   const webhookUrl = process.env.URL_POWER_AUTOMATE_DEMANDAS?.trim();
   if (!webhookUrl) {
@@ -207,6 +314,20 @@ async function notificarPowerAutomateDemanda({
     ? formatDateTimeBr(demanda.dataFinalizacao)
     : "";
 
+  const statusFinal =
+    statusOverride || STATUS_LABELS[demanda?.status] || demanda?.status || "";
+  const statusCodigoFinal = statusCodigoOverride || demanda?.status || "";
+  const revisaoAprovadaFinal =
+    typeof revisaoAprovada === "boolean"
+      ? revisaoAprovada
+      : typeof demanda?.revisaoAprovada === "boolean"
+      ? demanda.revisaoAprovada
+      : false;
+  const revisaoMotivoFinal =
+    typeof revisaoMotivo === "string" && revisaoMotivo.trim()
+      ? revisaoMotivo.trim()
+      : demanda?.revisaoMotivo || "";
+
   const payload = {
     tipoDeAmbiente,
     tipo,
@@ -217,7 +338,7 @@ async function notificarPowerAutomateDemanda({
     dataAbertura: demanda?.dataAbertura
       ? formatDateTimeBr(demanda.dataAbertura)
       : "",
-    status: STATUS_LABELS[demanda?.status] || demanda?.status || "",
+    status: statusFinal,
     dataFinalizacao: dataFinalizacaoFormatada,
     mensagem: typeof mensagem === "string" ? mensagem.trim() : "",
     demandaId: demanda?.id || "",
@@ -227,10 +348,14 @@ async function notificarPowerAutomateDemanda({
     prioridade: demanda?.prioridade || "media",
     tipoDemanda: demanda?.tipoDemanda || "melhoria",
     modulo: demanda?.modulo || "Geral / Plataforma",
-    statusCodigo: demanda?.status || "",
+    statusCodigo: statusCodigoFinal,
     statusAnterior: statusAnterior
       ? STATUS_LABELS[statusAnterior] || statusAnterior
       : "",
+    aprovadoPorNome: demanda?.aprovadoPorNome || "",
+    revisaoAprovada: revisaoAprovadaFinal,
+    revisaoMotivo: revisaoMotivoFinal,
+    revisadoPorNome: revisadoPorNome || demanda?.revisadoPorNome || "",
   };
 
   try {
@@ -263,11 +388,32 @@ function validarPermissaoMovimentacao({
   statusAtual,
   novoStatus,
   permissoes,
+  revisaoAprovada = null,
 }) {
   if (statusAtual === novoStatus) {
     return {
       ok: false,
       error: "A demanda já está posicionada nesta etapa.",
+    };
+  }
+
+  if (statusAtual === "concluidas") {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_STATE",
+      error:
+        "Demandas concluídas não podem retornar para etapas anteriores da fila.",
+    };
+  }
+
+  if (novoStatus === "concluidas" && revisaoAprovada === false) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_STATE",
+      error:
+        "Demandas recusadas em homologação não podem ser movidas para Concluídas. Retorne para ajustes ou realize uma nova aprovação.",
     };
   }
 
@@ -358,10 +504,20 @@ export async function GET(request) {
       resolveActorInfo(uid, auth.access.role),
     ]);
 
-    const demandas = [];
+    const rawDocs = [];
     demandasSnap.forEach((doc) => {
-      demandas.push(serializeDemanda(doc.id, doc.data()));
+      rawDocs.push({ id: doc.id, data: doc.data() });
     });
+
+    const creatorsMap = await resolveCreatorsUenMap(rawDocs, usuarioAtual);
+
+    const demandas = rawDocs.map(({ id, data }) =>
+      serializeDemanda(
+        id,
+        data,
+        data.solicitanteUid ? creatorsMap.get(data.solicitanteUid) || null : null
+      )
+    );
 
     demandas.sort((a, b) => {
       const tA = a.dataAbertura ? new Date(a.dataAbertura).getTime() : 0;
@@ -481,6 +637,10 @@ export async function POST(request) {
       nomeSolicitante: solicitante.nome,
       emailSolicitante: solicitante.email,
       cargoSolicitante: solicitante.cargo,
+      uenSolicitanteId: solicitante.uenId || "",
+      uenSolicitanteNome: solicitante.uenNome || "",
+      diretoriaSolicitanteId: solicitante.diretoriaId || "",
+      diretoriaSolicitanteNome: solicitante.diretoriaNome || "",
       aprovadoPorUid: autoAprovada ? uid : "",
       aprovadoPorNome: autoAprovada ? solicitante.nome : "",
       aprovadoEm: autoAprovada ? agora : null,
@@ -491,6 +651,12 @@ export async function POST(request) {
       atualizadoEm: agora,
       dataFinalizacao: null,
       ultimaMensagemDev: "",
+      revisaoStatus: null,
+      revisaoAprovada: null,
+      revisaoMotivo: "",
+      revisadoPorUid: "",
+      revisadoPorNome: "",
+      revisadoEm: null,
       historico: [
         {
           id: gerarEventoId(),
@@ -615,6 +781,40 @@ export async function PATCH(request) {
       );
     }
 
+    let creatorProfile = null;
+    const hasOrgOnDoc =
+      Boolean(docData.uenSolicitanteId) ||
+      Boolean(docData.uenSolicitanteNome) ||
+      Boolean(docData.diretoriaSolicitanteId) ||
+      Boolean(docData.diretoriaSolicitanteNome);
+
+    if (!hasOrgOnDoc && docData.solicitanteUid) {
+      if (docData.solicitanteUid === uid) {
+        creatorProfile = actor;
+      } else {
+        const creatorsMap = await resolveCreatorsUenMap(
+          [{ id, data: docData }],
+          actor
+        );
+        creatorProfile = creatorsMap.get(docData.solicitanteUid) || null;
+      }
+    }
+
+    const orgBackfill =
+      !hasOrgOnDoc &&
+      creatorProfile &&
+      (creatorProfile.uenId ||
+        creatorProfile.uenNome ||
+        creatorProfile.diretoriaId ||
+        creatorProfile.diretoriaNome)
+        ? {
+            uenSolicitanteId: creatorProfile.uenId || "",
+            uenSolicitanteNome: creatorProfile.uenNome || "",
+            diretoriaSolicitanteId: creatorProfile.diretoriaId || "",
+            diretoriaSolicitanteNome: creatorProfile.diretoriaNome || "",
+          }
+        : {};
+
     const agora = Timestamp.now();
 
     // Ação 1: Assumir responsabilidade técnica pela demanda (sem mudar de coluna)
@@ -654,14 +854,19 @@ export async function PATCH(request) {
         emailDev: actor.email,
         atualizadoEm: agora,
         historico: novoHistorico,
+        ...orgBackfill,
       };
 
       await docRef.update(updates);
 
-      const demandaSerializada = serializeDemanda(id, {
-        ...docData,
-        ...updates,
-      });
+      const demandaSerializada = serializeDemanda(
+        id,
+        {
+          ...docData,
+          ...updates,
+        },
+        creatorProfile
+      );
 
       await auditLog("PLANNER_DEMANDA_ASSUMIDA", {
         ip,
@@ -741,14 +946,19 @@ export async function PATCH(request) {
         tipoDemanda,
         modulo,
         atualizadoEm: agora,
+        ...orgBackfill,
       };
 
       await docRef.update(updates);
 
-      const demandaSerializada = serializeDemanda(id, {
-        ...docData,
-        ...updates,
-      });
+      const demandaSerializada = serializeDemanda(
+        id,
+        {
+          ...docData,
+          ...updates,
+        },
+        creatorProfile
+      );
 
       await auditLog("PLANNER_DEMANDA_EDITADA", {
         ip,
@@ -760,7 +970,127 @@ export async function PATCH(request) {
       return NextResponse.json({ demanda: demandaSerializada });
     }
 
-    // Ação 3 (padrão): Movimentação entre etapas do Kanban ("mover")
+    // Ação 3: Aprovar ou recusar testes em homologação (quando em "em_revisao")
+    if (action === "revisar_homologacao") {
+      const statusAtual = STATUS_VALIDOS.includes(docData.status)
+        ? docData.status
+        : "pendentes";
+
+      if (statusAtual !== "em_revisao") {
+        return NextResponse.json(
+          {
+            code: "INVALID_STATE",
+            error:
+              "Apenas demandas na etapa Em Revisão podem ser validadas em homologação.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const isSolicitante = docData.solicitanteUid === uid;
+      if (!isSolicitante && !permissoes.podeAprovar) {
+        return NextResponse.json(
+          {
+            code: "FORBIDDEN",
+            error:
+              "Apenas o solicitante ou usuários com permissão de aprovação podem aprovar ou recusar testes em homologação.",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (typeof body?.revisaoAprovada !== "boolean") {
+        return NextResponse.json(
+          {
+            code: "INVALID_INPUT",
+            error:
+              "Informe se os testes em homologação foram aprovados ou recusados.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const aprovada = body.revisaoAprovada;
+      const motivo =
+        typeof body?.motivo === "string"
+          ? body.motivo.trim().slice(0, 2000)
+          : "";
+
+      const mensagemPadrao = aprovada
+        ? `Testes em homologação aprovados por ${actor.nome}. Pronta para fechamento em produção.`
+        : `Testes em homologação recusados por ${actor.nome}.`;
+      const mensagemEvento = motivo || mensagemPadrao;
+
+      const historicoAtual = Array.isArray(docData.historico)
+        ? docData.historico
+        : [];
+
+      const novoEvento = {
+        id: gerarEventoId(),
+        tipo: "revisao_homologacao",
+        deStatus: "em_revisao",
+        paraStatus: "em_revisao",
+        revisaoAprovada: aprovada,
+        autorUid: uid,
+        autorNome: actor.nome,
+        autorEmail: actor.email,
+        mensagem: mensagemEvento,
+        data: agora,
+      };
+
+      const updates = {
+        revisaoStatus: aprovada ? "aprovada" : "recusada",
+        revisaoAprovada: aprovada,
+        revisaoMotivo: motivo,
+        revisadoPorUid: uid,
+        revisadoPorNome: actor.nome,
+        revisadoEm: agora,
+        atualizadoEm: agora,
+        historico: [...historicoAtual, novoEvento],
+        ...orgBackfill,
+      };
+
+      await docRef.update(updates);
+
+      const demandaSerializada = serializeDemanda(
+        id,
+        {
+          ...docData,
+          ...updates,
+        },
+        creatorProfile
+      );
+
+      await auditLog("PLANNER_DEMANDA_REVISAO_HOMOLOGACAO", {
+        ip,
+        uid,
+        demandaId: id,
+        protocolo: demandaSerializada.protocolo,
+        revisaoAprovada: aprovada,
+        comMotivo: Boolean(motivo),
+      });
+
+      const webhookResult = await notificarPowerAutomateDemanda({
+        demanda: demandaSerializada,
+        tipo: "alteracao",
+        emailDev: demandaSerializada.emailDev || "",
+        nomeDev: demandaSerializada.nomeDev || "",
+        mensagem: mensagemEvento,
+        statusAnterior: "em_revisao",
+        statusOverride: "Revisado",
+        statusCodigoOverride: "revisado",
+        revisaoAprovada: aprovada,
+        revisaoMotivo: motivo,
+        revisadoPorNome: actor.nome,
+      });
+
+      return NextResponse.json({
+        demanda: demandaSerializada,
+        webhookEnviado: webhookResult.sent,
+      });
+    }
+
+    // Ação 4 (padrão): Movimentação entre etapas do Kanban ("mover")
     const novoStatus =
       typeof body?.novoStatus === "string" ? body.novoStatus.trim() : "";
     const mensagem =
@@ -782,19 +1112,25 @@ export async function PATCH(request) {
       ? docData.status
       : "pendentes";
 
+    const revisaoAprovadaAtual =
+      typeof docData.revisaoAprovada === "boolean"
+        ? docData.revisaoAprovada
+        : null;
+
     const validacao = validarPermissaoMovimentacao({
       statusAtual,
       novoStatus,
       permissoes,
+      revisaoAprovada: revisaoAprovadaAtual,
     });
 
     if (!validacao.ok) {
       return NextResponse.json(
         {
-          code: "FORBIDDEN",
+          code: validacao.code || "FORBIDDEN",
           error: validacao.error.trim(),
         },
-        { status: 403 }
+        { status: validacao.status || 403 }
       );
     }
 
@@ -821,6 +1157,7 @@ export async function PATCH(request) {
       status: novoStatus,
       atualizadoEm: agora,
       historico: [...historicoAtual, novoEvento],
+      ...orgBackfill,
     };
 
     // Registra aprovação quando sai de "pendentes"
@@ -847,16 +1184,37 @@ export async function PATCH(request) {
       updates.dataFinalizacao = null;
     }
 
+    // Controla estado de revisão em homologação ao entrar/voltar de etapas
+    if (novoStatus === "em_revisao") {
+      updates.revisaoStatus = "pendente";
+      updates.revisaoAprovada = null;
+      updates.revisaoMotivo = "";
+      updates.revisadoPorUid = "";
+      updates.revisadoPorNome = "";
+      updates.revisadoEm = null;
+    } else if (["pendentes", "aprovadas", "em_andamento"].includes(novoStatus)) {
+      updates.revisaoStatus = null;
+      updates.revisaoAprovada = null;
+      updates.revisaoMotivo = "";
+      updates.revisadoPorUid = "";
+      updates.revisadoPorNome = "";
+      updates.revisadoEm = null;
+    }
+
     if (mensagem) {
       updates.ultimaMensagemDev = mensagem;
     }
 
     await docRef.update(updates);
 
-    const demandaSerializada = serializeDemanda(id, {
-      ...docData,
-      ...updates,
-    });
+    const demandaSerializada = serializeDemanda(
+      id,
+      {
+        ...docData,
+        ...updates,
+      },
+      creatorProfile
+    );
 
     await auditLog("PLANNER_DEMANDA_MOVIDA", {
       ip,
