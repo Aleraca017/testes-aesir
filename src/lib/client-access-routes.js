@@ -12,9 +12,14 @@ export const CLIENT_PORTAL_WEBMON_ROUTE_IDS = [
   "webmonitoramento-feed",
 ];
 
+export const CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS = [
+  "inteligencia-sindicancia-nova",
+];
+
 export const CLIENT_PORTAL_LEAF_ROUTE_IDS = [
   ...CLIENT_PORTAL_TICKET_ROUTE_IDS,
   ...CLIENT_PORTAL_WEBMON_ROUTE_IDS,
+  ...CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS,
 ];
 
 export const CLIENT_ALLOWED_ROUTE_IDS = new Set([
@@ -22,6 +27,9 @@ export const CLIENT_ALLOWED_ROUTE_IDS = new Set([
   ...CLIENT_PORTAL_TICKET_ROUTE_IDS,
   "webmonitoramento",
   ...CLIENT_PORTAL_WEBMON_ROUTE_IDS,
+  "inteligencia",
+  "inteligencia-sindicancia",
+  ...CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS,
 ]);
 
 export function sanitizeClientGroupPermissoes(permissoes = []) {

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   formatDateBr,
   parseDateParts,
@@ -112,6 +113,7 @@ export function PeriodCalendar({
   onClear,
   onClose,
   onExceedMaxDays,
+  className,
 }) {
   const isSingleMode = mode === "single";
   const palette = ACCENT_STYLES[accent] || ACCENT_STYLES.emerald;
@@ -241,7 +243,12 @@ export function PeriodCalendar({
   };
 
   return (
-    <div className="w-[310px] rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950 space-y-3">
+    <div
+      className={cn(
+        "w-[310px] rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950 space-y-3",
+        className
+      )}
+    >
       {/* Cabeçalho */}
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">

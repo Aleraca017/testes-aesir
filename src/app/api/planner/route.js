@@ -4,6 +4,11 @@ import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import {
+  enviarEntradaAoForum,
+  getForumConfig,
+  validarTelaOuLinkForum,
+} from "@/lib/forum-demandas";
 
 const DEMANDAS_COLLECTION = "planner_demandas";
 
@@ -90,6 +95,119 @@ function gerarProtocolo() {
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const rand = Math.floor(1000 + Math.random() * 9000);
   return `PLN-${yy}${mm}-${rand}`;
+}
+
+async function gerarProtocoloUnico() {
+  for (let tentativa = 0; tentativa < 4; tentativa++) {
+    const candidato = gerarProtocolo();
+    if (!adminDb) return candidato;
+    const snap = await adminDb
+      .collection(DEMANDAS_COLLECTION)
+      .where("protocolo", "==", candidato)
+      .limit(1)
+      .get();
+    if (snap.empty) return candidato;
+  }
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  return `PLN-${yy}${mm}-${Date.now().toString().slice(-6)}`;
+}
+
+function createInitialForumState(idExterno) {
+  return {
+    idExterno,
+    statusEnvio: "nao_enviado",
+    entradaNumero: null,
+    demandaNumero: null,
+    estado: "",
+    ultimoEvento: "",
+    motivoRecusa: "",
+    repetida: false,
+    tentativasEnvio: 0,
+    enviadoEm: null,
+    ultimaTentativaEm: null,
+    proximaTentativaEm: null,
+    ultimoRetornoEm: null,
+    ultimoRetornoId: "",
+    ultimoHttpStatus: null,
+    ultimoErro: "",
+  };
+}
+
+function serializeForum(rawForum, fallbackIdExterno = "") {
+  const f = rawForum && typeof rawForum === "object" ? rawForum : {};
+  return {
+    idExterno:
+      typeof f.idExterno === "string" && f.idExterno.trim()
+        ? f.idExterno.trim()
+        : fallbackIdExterno,
+    statusEnvio:
+      typeof f.statusEnvio === "string" && f.statusEnvio.trim()
+        ? f.statusEnvio.trim()
+        : "nao_enviado",
+    entradaNumero:
+      typeof f.entradaNumero === "number" ? f.entradaNumero : null,
+    demandaNumero:
+      typeof f.demandaNumero === "number" ? f.demandaNumero : null,
+    estado: typeof f.estado === "string" ? f.estado : "",
+    ultimoEvento: typeof f.ultimoEvento === "string" ? f.ultimoEvento : "",
+    motivoRecusa: typeof f.motivoRecusa === "string" ? f.motivoRecusa : "",
+    repetida: Boolean(f.repetida),
+    tentativasEnvio:
+      typeof f.tentativasEnvio === "number" ? f.tentativasEnvio : 0,
+    enviadoEm: serializeTimestamp(f.enviadoEm),
+    ultimaTentativaEm: serializeTimestamp(f.ultimaTentativaEm),
+    proximaTentativaEm: serializeTimestamp(f.proximaTentativaEm),
+    ultimoRetornoEm: serializeTimestamp(f.ultimoRetornoEm),
+    ultimoHttpStatus:
+      typeof f.ultimoHttpStatus === "number" ? f.ultimoHttpStatus : null,
+    ultimoErro: typeof f.ultimoErro === "string" ? f.ultimoErro : "",
+  };
+}
+
+function buildForumUpdateFromSendResult(forumAtual, resultado, agora) {
+  const base =
+    forumAtual && typeof forumAtual === "object"
+      ? forumAtual
+      : createInitialForumState(resultado.idExterno || "");
+
+  const proximaTentativaTimestamp = resultado.proximaTentativaEm
+    ? Timestamp.fromDate(new Date(resultado.proximaTentativaEm))
+    : null;
+
+  if (resultado.ok) {
+    return {
+      ...base,
+      idExterno: resultado.idExterno || base.idExterno || "",
+      statusEnvio: "enviado",
+      entradaNumero:
+        typeof resultado.entradaNumero === "number"
+          ? resultado.entradaNumero
+          : base.entradaNumero ?? null,
+      estado: base.ultimoEvento
+        ? base.estado || resultado.estado || "Nova"
+        : resultado.estado || "Nova",
+      repetida: Boolean(resultado.repetida),
+      tentativasEnvio: resultado.tentativasEnvio ?? (base.tentativasEnvio || 0) + 1,
+      enviadoEm: base.enviadoEm || agora,
+      ultimaTentativaEm: agora,
+      proximaTentativaEm: null,
+      ultimoHttpStatus: resultado.httpStatus ?? 202,
+      ultimoErro: "",
+    };
+  }
+
+  return {
+    ...base,
+    idExterno: resultado.idExterno || base.idExterno || "",
+    statusEnvio: resultado.statusEnvio || "aguardando_reenvio",
+    tentativasEnvio: resultado.tentativasEnvio ?? base.tentativasEnvio ?? 0,
+    ultimaTentativaEm: agora,
+    proximaTentativaEm: proximaTentativaTimestamp,
+    ultimoHttpStatus: resultado.httpStatus ?? null,
+    ultimoErro: resultado.erro || "Falha ao enviar demanda ao Fórum.",
+  };
 }
 
 function gerarEventoId() {
@@ -204,6 +322,8 @@ function serializeDemanda(id, data = {}, creatorProfile = null) {
   const historico = rawHistorico.map((item, idx) => ({
     id: item?.id || `hist_${idx}`,
     tipo: item?.tipo || "alteracao",
+    forumEvento:
+      typeof item?.forumEvento === "string" ? item.forumEvento : null,
     deStatus: item?.deStatus || null,
     paraStatus: item?.paraStatus || null,
     revisaoAprovada:
@@ -235,11 +355,16 @@ function serializeDemanda(id, data = {}, creatorProfile = null) {
       ? "recusada"
       : null;
 
+  const protocolo =
+    data.protocolo || `PLN-${String(id).slice(0, 6).toUpperCase()}`;
+
   return {
     id,
-    protocolo: data.protocolo || `PLN-${String(id).slice(0, 6).toUpperCase()}`,
+    protocolo,
     titulo: data.titulo || "",
     descricao: data.descricao || "",
+    telaOuLink:
+      typeof data.telaOuLink === "string" ? data.telaOuLink : "",
     prioridade: PRIORIDADES_VALIDAS.includes(data.prioridade)
       ? data.prioridade
       : "media",
@@ -280,6 +405,7 @@ function serializeDemanda(id, data = {}, creatorProfile = null) {
     dataFinalizacao: serializeTimestamp(data.dataFinalizacao),
     ultimaMensagemDev:
       typeof data.ultimaMensagemDev === "string" ? data.ultimaMensagemDev : "",
+    forum: serializeForum(data.forum, protocolo),
     historico,
   };
 }
@@ -529,6 +655,9 @@ export async function GET(request) {
       demandas,
       permissoes,
       usuarioAtual,
+      forumIntegracao: {
+        configurado: getForumConfig().configured,
+      },
     });
   } catch (error) {
     console.error("[PLANNER_GET]", error?.code || error?.message);
@@ -595,12 +724,24 @@ export async function POST(request) {
       typeof body?.modulo === "string" && body.modulo.trim()
         ? body.modulo.trim().slice(0, 80)
         : "Geral / Plataforma";
+    const telaLinkCheck = validarTelaOuLinkForum(body?.telaOuLink);
 
-    if (titulo.length < 3 || titulo.length > 160) {
+    if (!telaLinkCheck.ok) {
       return NextResponse.json(
         {
           code: "INVALID_INPUT",
-          error: "O título da demanda deve ter entre 3 e 160 caracteres.",
+          error: telaLinkCheck.error,
+        },
+        { status: 400 }
+      );
+    }
+    const telaOuLink = telaLinkCheck.value;
+
+    if (titulo.length < 5 || titulo.length > 160) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          error: "O título da demanda deve ter entre 5 e 160 caracteres.",
         },
         { status: 400 }
       );
@@ -617,18 +758,21 @@ export async function POST(request) {
       );
     }
 
-    const solicitante = await resolveActorInfo(uid, auth.access.role);
+    const [solicitante, protocolo] = await Promise.all([
+      resolveActorInfo(uid, auth.access.role),
+      gerarProtocoloUnico(),
+    ]);
     const agora = Timestamp.now();
 
     // Se o solicitante também tiver pode_aprovar_demandas, entra direto como aprovada
     const autoAprovada = permissoes.podeAprovar === true;
     const statusInicial = autoAprovada ? "aprovadas" : "pendentes";
-    const protocolo = gerarProtocolo();
 
     const novoDoc = {
       protocolo,
       titulo,
       descricao,
+      telaOuLink,
       prioridade,
       tipoDemanda,
       modulo,
@@ -657,6 +801,7 @@ export async function POST(request) {
       revisadoPorUid: "",
       revisadoPorNome: "",
       revisadoEm: null,
+      forum: createInitialForumState(protocolo),
       historico: [
         {
           id: gerarEventoId(),
@@ -675,7 +820,7 @@ export async function POST(request) {
     };
 
     const docRef = await adminDb.collection(DEMANDAS_COLLECTION).add(novoDoc);
-    const demandaSerializada = serializeDemanda(docRef.id, novoDoc);
+    const demandaInicial = serializeDemanda(docRef.id, novoDoc);
 
     await auditLog("PLANNER_DEMANDA_CRIADA", {
       ip,
@@ -686,18 +831,75 @@ export async function POST(request) {
       autoAprovada,
     });
 
-    const webhookResult = await notificarPowerAutomateDemanda({
-      demanda: demandaSerializada,
-      tipo: "abertura",
-      emailDev: "",
-      nomeDev: "",
-      mensagem: "",
+    const [webhookResult, forumResult] = await Promise.all([
+      notificarPowerAutomateDemanda({
+        demanda: demandaInicial,
+        tipo: "abertura",
+        emailDev: "",
+        nomeDev: "",
+        mensagem: "",
+      }),
+      enviarEntradaAoForum(demandaInicial, { tentativasAnteriores: 0 }),
+    ]);
+
+    const agoraEnvio = Timestamp.now();
+    const forumAtualizado = buildForumUpdateFromSendResult(
+      novoDoc.forum,
+      forumResult,
+      agoraEnvio
+    );
+
+    const historicoComEnvio = forumResult.ok
+      ? [
+          ...novoDoc.historico,
+          {
+            id: gerarEventoId(),
+            tipo: "forum_envio",
+            deStatus: statusInicial,
+            paraStatus: statusInicial,
+            autorUid: "forum_demandas",
+            autorNome: "Fórum de Demandas",
+            autorEmail: "",
+            mensagem:
+              typeof forumResult.entradaNumero === "number"
+                ? `Enviada automaticamente ao Fórum (Entrada #${forumResult.entradaNumero}).`
+                : "Enviada automaticamente ao Fórum de Demandas.",
+            data: agoraEnvio,
+          },
+        ]
+      : novoDoc.historico;
+
+    await docRef.update({
+      forum: forumAtualizado,
+      historico: historicoComEnvio,
+      atualizadoEm: agoraEnvio,
+    });
+
+    await auditLog("PLANNER_FORUM_ENVIO", {
+      ip,
+      uid,
+      demandaId: docRef.id,
+      protocolo,
+      ok: forumResult.ok,
+      statusEnvio: forumResult.statusEnvio,
+      httpStatus: forumResult.httpStatus ?? null,
+      entradaNumero: forumResult.entradaNumero ?? null,
+    });
+
+    const demandaSerializada = serializeDemanda(docRef.id, {
+      ...novoDoc,
+      forum: forumAtualizado,
+      historico: historicoComEnvio,
+      atualizadoEm: agoraEnvio,
     });
 
     return NextResponse.json(
       {
         demanda: demandaSerializada,
         webhookEnviado: webhookResult.sent,
+        forumEnviado: forumResult.ok,
+        forumStatusEnvio: forumResult.statusEnvio,
+        forumErro: forumResult.ok ? "" : forumResult.erro || "",
       },
       { status: 201 }
     );
@@ -918,11 +1120,30 @@ export async function PATCH(request) {
           ? body.modulo.trim().slice(0, 80)
           : docData.modulo || "Geral / Plataforma";
 
-      if (titulo.length < 3 || titulo.length > 160) {
+      const hasTelaOuLink = Object.prototype.hasOwnProperty.call(
+        body || {},
+        "telaOuLink"
+      );
+      const telaLinkCheck = hasTelaOuLink
+        ? validarTelaOuLinkForum(body?.telaOuLink)
+        : { ok: true, value: docData.telaOuLink || "" };
+
+      if (!telaLinkCheck.ok) {
         return NextResponse.json(
           {
             code: "INVALID_INPUT",
-            error: "O título da demanda deve ter entre 3 e 160 caracteres.",
+            error: telaLinkCheck.error,
+          },
+          { status: 400 }
+        );
+      }
+      const telaOuLink = telaLinkCheck.value;
+
+      if (titulo.length < 5 || titulo.length > 160) {
+        return NextResponse.json(
+          {
+            code: "INVALID_INPUT",
+            error: "O título da demanda deve ter entre 5 e 160 caracteres.",
           },
           { status: 400 }
         );
@@ -942,6 +1163,7 @@ export async function PATCH(request) {
       const updates = {
         titulo,
         descricao,
+        telaOuLink,
         prioridade,
         tipoDemanda,
         modulo,
@@ -968,6 +1190,138 @@ export async function PATCH(request) {
       });
 
       return NextResponse.json({ demanda: demandaSerializada });
+    }
+
+    // Ação 2.5: Enviar ou reenviar demanda manualmente ao Fórum de Demandas
+    if (action === "reenviar_forum") {
+      const podeReenviar =
+        (docData.solicitanteUid === uid && permissoes.podeSolicitar) ||
+        permissoes.podeAprovar ||
+        permissoes.podeDesenvolver;
+
+      if (!podeReenviar) {
+        return NextResponse.json(
+          {
+            code: "FORBIDDEN",
+            error:
+              "Você não possui permissão para enviar ou reenviar esta demanda ao Fórum.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const forumAtual =
+        docData.forum && typeof docData.forum === "object" ? docData.forum : {};
+
+      if (forumAtual.statusEnvio === "enviado") {
+        const refEntrada =
+          typeof forumAtual.entradaNumero === "number"
+            ? ` (Entrada #${forumAtual.entradaNumero})`
+            : "";
+        return NextResponse.json(
+          {
+            code: "INVALID_STATE",
+            error: `Esta demanda já foi recebida pelo Fórum${refEntrada}. A v1 do Fórum não aceita atualização de entradas já enviadas.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      // Respeita janela Retry-After de 429 (seção 2.5)
+      if (
+        forumAtual.ultimoHttpStatus === 429 &&
+        forumAtual.proximaTentativaEm
+      ) {
+        const proxIso = serializeTimestamp(forumAtual.proximaTentativaEm);
+        const proxMs = proxIso ? new Date(proxIso).getTime() : 0;
+        const restanteSeg = Math.ceil((proxMs - Date.now()) / 1000);
+        if (restanteSeg > 0) {
+          return NextResponse.json(
+            {
+              code: "RATE_LIMITED",
+              error: `Limite de envios do Fórum atingido recentemente. Aguarde ${restanteSeg}s antes de tentar novamente.`,
+              retryAfterSeconds: restanteSeg,
+            },
+            { status: 429 }
+          );
+        }
+      }
+
+      const demandaBase = serializeDemanda(id, docData, creatorProfile);
+      const tentativasAnteriores = Number(forumAtual.tentativasEnvio) || 0;
+
+      const forumResult = await enviarEntradaAoForum(demandaBase, {
+        tentativasAnteriores,
+      });
+
+      const agoraEnvio = Timestamp.now();
+      const forumAtualizado = buildForumUpdateFromSendResult(
+        forumAtual,
+        forumResult,
+        agoraEnvio
+      );
+
+      const historicoAtual = Array.isArray(docData.historico)
+        ? docData.historico
+        : [];
+
+      const novoHistorico = forumResult.ok
+        ? [
+            ...historicoAtual,
+            {
+              id: gerarEventoId(),
+              tipo: "forum_envio",
+              deStatus: docData.status || "pendentes",
+              paraStatus: docData.status || "pendentes",
+              autorUid: uid,
+              autorNome: actor.nome,
+              autorEmail: actor.email,
+              mensagem:
+                typeof forumResult.entradaNumero === "number"
+                  ? `${actor.nome} enviou a demanda ao Fórum (Entrada #${forumResult.entradaNumero}${
+                      forumResult.repetida ? " — já recebida anteriormente" : ""
+                    }).`
+                  : `${actor.nome} enviou a demanda ao Fórum de Demandas.`,
+              data: agoraEnvio,
+            },
+          ]
+        : historicoAtual;
+
+      const updates = {
+        forum: forumAtualizado,
+        historico: novoHistorico,
+        atualizadoEm: agoraEnvio,
+        ...orgBackfill,
+      };
+
+      await docRef.update(updates);
+
+      const demandaSerializada = serializeDemanda(
+        id,
+        {
+          ...docData,
+          ...updates,
+        },
+        creatorProfile
+      );
+
+      await auditLog("PLANNER_FORUM_REENVIO", {
+        ip,
+        uid,
+        demandaId: id,
+        protocolo: demandaSerializada.protocolo,
+        ok: forumResult.ok,
+        statusEnvio: forumResult.statusEnvio,
+        httpStatus: forumResult.httpStatus ?? null,
+        entradaNumero: forumResult.entradaNumero ?? null,
+      });
+
+      return NextResponse.json({
+        demanda: demandaSerializada,
+        forumEnviado: forumResult.ok,
+        forumStatusEnvio: forumResult.statusEnvio,
+        forumErro: forumResult.ok ? "" : forumResult.erro || "",
+      });
     }
 
     // Ação 3: Aprovar ou recusar testes em homologação (quando em "em_revisao")

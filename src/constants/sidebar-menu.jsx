@@ -54,6 +54,8 @@ import {
   DoorClosedCog,
   SquareKanban,
   MessageSquare,
+  Wallet,
+  Receipt,
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -305,6 +307,26 @@ export const SIDEBAR_MENU = [
             icon: Settings2
           },
         ]
+      },
+      {
+        id: "inteligencia-financeiro",
+        label: "Financeiro",
+        href: "/inteligencia/financeiro",
+        icon: Coins,
+        children: [
+          {
+            id: "inteligencia-financeiro-lancamentos",
+            label: "Lançamentos",
+            href: "/inteligencia/financeiro/lancamentos",
+            icon: Wallet,
+          },
+          {
+            id: "inteligencia-financeiro-faturamento",
+            label: "Faturamento",
+            href: "/inteligencia/financeiro/faturamento",
+            icon: Receipt,
+          },
+        ],
       },
     ],
   },

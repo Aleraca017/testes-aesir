@@ -45,13 +45,34 @@ import {
   UserX,
   RotateCcw,
   Lock,
+  PauseCircle,
+  GitBranch,
+  SkipForward,
+  Coins,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
+import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import {
+  computeTicketTrilhaState,
+  resolveTicketStatusDisplay,
+  getTrilhaColorConfig,
+  getStatusMacroConfig,
+  doesOptionRequireConclusao,
+  getTiposConclusaoForOption,
+} from "@/lib/solicitacao-trilha";
 
 const MARCO_CORES = [
   {
@@ -444,131 +465,29 @@ function CustomChatAudioPlayer({ src, tamanho }) {
   );
 }
 
-const STEPPER_FLOW_STEPS = [
+const GLOBAL_EXCEPTION_ACTIONS = [
   {
-    id: "pendente",
-    label: "Pendente",
-    order: 0,
-    icon: Clock,
-  },
-  {
-    id: "análise",
-    label: "Análise",
-    order: 1,
-    icon: Search,
-  },
-  {
-    id: "campo",
-    label: "Campo",
-    order: 2,
-    icon: MapPin,
-  },
-];
-
-const STEPPER_OUTCOMES = [
-  {
-    id: "concluído",
-    label: "Concluído",
-    shortLabel: "Concluído",
-    icon: CheckCircle2,
+    id: "suspenso",
+    label: "Suspenso",
+    shortLabel: "Suspenso",
+    icon: PauseCircle,
+    cor: "orange",
   },
   {
     id: "cancelado interno",
     label: "Cancelado Interno",
     shortLabel: "Cancel. Interno",
     icon: Ban,
+    cor: "red",
   },
   {
     id: "cancelado cliente",
     label: "Cancelado Cliente",
     shortLabel: "Cancel. Cliente",
     icon: UserX,
+    cor: "red",
   },
 ];
-
-function normalizeTicketStatus(rawStatus) {
-  const norm = String(rawStatus || "pendente")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (!norm || norm === "pendente" || norm === "aberto") {
-    return "pendente";
-  }
-  if (
-    norm.includes("analise") ||
-    norm.includes("tratativa") ||
-    norm.includes("andamento")
-  ) {
-    return "análise";
-  }
-  if (norm.includes("campo")) {
-    return "campo";
-  }
-  if (
-    norm === "concluido" ||
-    norm === "concluida" ||
-    norm === "finalizado"
-  ) {
-    return "concluído";
-  }
-  if (norm.includes("cancelad") && norm.includes("cliente")) {
-    return "cancelado cliente";
-  }
-  if (norm.includes("cancelad") && norm.includes("interno")) {
-    return "cancelado interno";
-  }
-  if (norm.includes("cancelad")) {
-    return "cancelado interno";
-  }
-  return "pendente";
-}
-
-function getStatusBadgeInfo(ticket) {
-  const rawStatus = (ticket?.statusTicket || "pendente").trim();
-  const normalized = normalizeTicketStatus(rawStatus);
-  const rawConclusao = (ticket?.statusConclusao || "").trim();
-
-  if (normalized === "concluído") {
-    const label = rawConclusao ? `Concluído - ${rawConclusao}` : "Concluído";
-    return {
-      label,
-      className:
-        "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    };
-  }
-
-  if (normalized === "cancelado interno" || normalized === "cancelado cliente") {
-    return {
-      label: rawStatus,
-      className:
-        "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
-    };
-  }
-
-  if (normalized === "campo") {
-    return {
-      label: "Campo",
-      className:
-        "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
-    };
-  }
-
-  if (normalized === "análise") {
-    return {
-      label: "Análise",
-      className:
-        "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
-    };
-  }
-
-  return {
-    label: rawStatus || "Pendente",
-    className:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  };
-}
 
 export default function TratativaDetalheTicketPage() {
   const params = useParams();
@@ -585,9 +504,11 @@ export default function TratativaDetalheTicketPage() {
   // Controle de exibição dos dados preenchidos pelo cliente e anexos (na coluna esquerda, inicia expandido em sua área dedicada)
   const [dadosClienteExpandidos, setDadosClienteExpandidos] = useState(true);
 
-  // Bloco de notas interno e Painel de Marcos (retráteis na coluna esquerda; no mobile sobrepõem em modal)
+  // Bloco de notas interno, Marcos e Sheet de Pagamentos
   const [marcosOpen, setMarcosOpen] = useState(false);
   const [notepadOpen, setNotepadOpen] = useState(false);
+  const [pagamentosOpen, setPagamentosOpen] = useState(false);
+  const [pagamentosCount, setPagamentosCount] = useState(0);
   const [notepadText, setNotepadText] = useState("");
   const [savingNotepad, setSavingNotepad] = useState(false);
   const [notepadSavedAt, setNotepadSavedAt] = useState(null);
@@ -595,9 +516,9 @@ export default function TratativaDetalheTicketPage() {
   // Menu de contexto do botão direito nas mensagens (Copiar texto, Copiar imagem, Responder, Criar/Editar Marco)
   const [contextMenu, setContextMenu] = useState(null); // { x, y, checkpoint }
 
-  // Atualização de status / assumir ticket
+  // Atualização de status / assumir ticket (suporta trilha personalizada e fluxo padrão)
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState("pendente");
+  const [selectedTarget, setSelectedTarget] = useState(null); // null | { kind: "option", optionId, etapaIndex, nome, statusMacro, ticketStatusValue, cor } | { kind: "global", status }
   const [selectedConclusao, setSelectedConclusao] = useState("");
 
   // Estados do Chat (SSE Checkpoints)
@@ -711,9 +632,14 @@ export default function TratativaDetalheTicketPage() {
         }
 
         setTicket(data.ticket || null);
+        setPagamentosCount(
+          typeof data.ticket?.pagamentosCount === "number"
+            ? data.ticket.pagamentosCount
+            : 0
+        );
         setUsuarioAtual(data.usuario || null);
         setNotepadText(data.ticket?.blocoNotasInterno || "");
-        setSelectedStatus(normalizeTicketStatus(data.ticket?.statusTicket));
+        setSelectedTarget(null);
         setSelectedConclusao(data.ticket?.statusConclusao || "");
         setErrorMsg("");
       } catch {
@@ -937,29 +863,46 @@ export default function TratativaDetalheTicketPage() {
     }
   };
 
-  // Assumir tratativa ou atualizar status via Stepper
-  const handleUpdateTicketStatus = async ({
-    assumir = false,
-    statusOverride = null,
-  } = {}) => {
-    if (!ticketId || updatingStatus) return;
+  // Assumir tratativa ou atualizar status/substatus via Trilha/Stepper
+  const handleUpdateTicketStatus = async ({ assumir = false } = {}) => {
+    if (!ticketId || updatingStatus || !ticket) return;
 
-    const targetStatusRaw =
-      statusOverride ||
-      (assumir && normalizeTicketStatus(selectedStatus) === "pendente"
-        ? "análise"
-        : selectedStatus);
+    const trilhaStateAtual = computeTicketTrilhaState({
+      trilhaStatus: ticket.trilhaStatusModelo,
+      ticket,
+    });
 
-    const normalizedNext = normalizeTicketStatus(targetStatusRaw);
-    const isConcluido = normalizedNext === "concluído";
     const hasTipos =
       Array.isArray(ticket?.tiposConclusaoModelo) &&
       ticket.tiposConclusaoModelo.length > 0;
 
+    if (!assumir && !selectedTarget) return;
+
+    const tiposPermitidosTarget = !assumir && selectedTarget
+      ? selectedTarget.kind === "option"
+        ? getTiposConclusaoForOption({
+            tiposConclusao: ticket?.tiposConclusaoModelo,
+            tiposConclusaoSubstatus: ticket?.tiposConclusaoSubstatusModelo,
+            opcao: {
+              id: selectedTarget.optionId,
+              statusMacro: selectedTarget.statusMacro,
+              exigeTipoConclusao: selectedTarget.exigeTipoConclusao,
+            },
+            isPersonalizada: trilhaStateAtual.isPersonalizada,
+          })
+        : selectedTarget.kind === "global" &&
+          selectedTarget.status === "concluído" &&
+          hasTipos
+        ? ticket.tiposConclusaoModelo
+        : []
+      : [];
+
+    const isTargetRequiresConclusao =
+      !assumir && tiposPermitidosTarget.length > 0;
+
     if (
       !assumir &&
-      isConcluido &&
-      hasTipos &&
+      isTargetRequiresConclusao &&
       !(selectedConclusao || "").trim()
     ) {
       showToast("Selecione o tipo de conclusão antes de confirmar.");
@@ -968,11 +911,39 @@ export default function TratativaDetalheTicketPage() {
 
     setUpdatingStatus(true);
     try {
-      const payload = {
-        statusTicket: normalizedNext,
-        statusConclusao: isConcluido && hasTipos ? selectedConclusao : null,
-        assumirTratativa: assumir,
-      };
+      let payload = { assumirTratativa: assumir };
+
+      if (!assumir && selectedTarget) {
+        if (selectedTarget.kind === "option") {
+          if (trilhaStateAtual.isPersonalizada) {
+            payload = {
+              assumirTratativa: false,
+              substatusId: selectedTarget.optionId,
+              statusTicket: selectedTarget.statusMacro,
+              statusConclusao: isTargetRequiresConclusao
+                ? selectedConclusao
+                : null,
+            };
+          } else {
+            payload = {
+              assumirTratativa: false,
+              statusTicket:
+                selectedTarget.ticketStatusValue || selectedTarget.statusMacro,
+              statusConclusao: isTargetRequiresConclusao
+                ? selectedConclusao
+                : null,
+            };
+          }
+        } else if (selectedTarget.kind === "global") {
+          payload = {
+            assumirTratativa: false,
+            statusTicket: selectedTarget.status,
+            statusConclusao: isTargetRequiresConclusao
+              ? selectedConclusao
+              : null,
+          };
+        }
+      }
 
       const res = await apiFetch(
         `/api/tickets/interno/tratativas/${encodeURIComponent(ticketId)}`,
@@ -983,26 +954,52 @@ export default function TratativaDetalheTicketPage() {
       );
       const data = await res.json();
       if (res.ok) {
-        const finalStatus = data.statusTicket || normalizedNext;
         setTicket((prev) => {
           if (!prev) return prev;
           return {
             ...prev,
-            statusTicket: finalStatus,
+            statusTicket:
+              data.statusTicket !== undefined
+                ? data.statusTicket
+                : prev.statusTicket,
+            substatusId:
+              data.substatusId !== undefined
+                ? data.substatusId
+                : prev.substatusId,
+            substatusNome:
+              data.substatusNome !== undefined
+                ? data.substatusNome
+                : prev.substatusNome,
+            substatusCor:
+              data.substatusCor !== undefined
+                ? data.substatusCor
+                : prev.substatusCor,
+            substatusEtapaId:
+              data.substatusEtapaId !== undefined
+                ? data.substatusEtapaId
+                : prev.substatusEtapaId,
+            statusAntesSuspensao:
+              data.statusAntesSuspensao !== undefined
+                ? data.statusAntesSuspensao
+                : prev.statusAntesSuspensao,
+            substatusAntesSuspensao:
+              data.substatusAntesSuspensao !== undefined
+                ? data.substatusAntesSuspensao
+                : prev.substatusAntesSuspensao,
             statusConclusao:
               data.statusConclusao !== undefined
                 ? data.statusConclusao
-                : isConcluido
+                : isTargetConcluido
                 ? selectedConclusao || null
-                : null,
+                : prev.statusConclusao,
             tratadoPorUid: data.tratadoPorUid || prev.tratadoPorUid,
             tratadoPorNome: data.tratadoPorNome || prev.tratadoPorNome,
             ultimaAtualizacao:
               data.ultimaAtualizacao || prev.ultimaAtualizacao,
           };
         });
-        setSelectedStatus(normalizeTicketStatus(finalStatus));
-        if (!isConcluido) {
+        setSelectedTarget(null);
+        if (!isTargetConcluido && !assumir) {
           setSelectedConclusao("");
         }
         showToast(
@@ -1278,22 +1275,35 @@ export default function TratativaDetalheTicketPage() {
         });
       }
 
-      // Sincroniza estado local caso o backend tenha promovido de Pendente para Análise no primeiro checkpoint
-      if (ticket && normalizeTicketStatus(ticket.statusTicket) === "pendente") {
+      // Sincroniza estado local caso o backend tenha assumido/promovido status no primeiro checkpoint
+      if (data.ticketStatusUpdate && typeof data.ticketStatusUpdate === "object") {
+        const upd = data.ticketStatusUpdate;
         setTicket((prev) =>
           prev
             ? {
                 ...prev,
-                statusTicket: "análise",
-                tratadoPorUid: prev.tratadoPorUid || usuarioAtual?.uid || null,
-                tratadoPorNome:
-                  prev.tratadoPorNome || usuarioAtual?.nome || null,
+                tratadoPorUid: upd.tratadoPorUid || prev.tratadoPorUid,
+                tratadoPorNome: upd.tratadoPorNome || prev.tratadoPorNome,
+                statusTicket: upd.statusTicket || prev.statusTicket,
+                substatusId:
+                  upd.substatusId !== undefined
+                    ? upd.substatusId
+                    : prev.substatusId,
+                substatusNome:
+                  upd.substatusNome !== undefined
+                    ? upd.substatusNome
+                    : prev.substatusNome,
+                substatusCor:
+                  upd.substatusCor !== undefined
+                    ? upd.substatusCor
+                    : prev.substatusCor,
+                substatusEtapaId:
+                  upd.substatusEtapaId !== undefined
+                    ? upd.substatusEtapaId
+                    : prev.substatusEtapaId,
               }
             : prev
         );
-        if (normalizeTicketStatus(selectedStatus) === "pendente") {
-          setSelectedStatus("análise");
-        }
       }
 
       setTimeout(() => {
@@ -1501,32 +1511,76 @@ export default function TratativaDetalheTicketPage() {
     );
   }
 
-  const statusInfo = getStatusBadgeInfo(ticket);
-  const savedNormalizedStatus = normalizeTicketStatus(ticket.statusTicket);
-  const currentSelectedNorm = normalizeTicketStatus(selectedStatus);
-  const isConcluidoSelect = currentSelectedNorm === "concluído";
+  const trilhaState = computeTicketTrilhaState({
+    trilhaStatus: ticket.trilhaStatusModelo,
+    ticket,
+  });
+  const statusInfo = resolveTicketStatusDisplay(
+    ticket,
+    ticket.trilhaStatusModelo
+  );
   const hasTiposConclusao =
     Array.isArray(ticket.tiposConclusaoModelo) &&
     ticket.tiposConclusaoModelo.length > 0;
-  const isMissingRequiredConclusao =
-    isConcluidoSelect && hasTiposConclusao && !(selectedConclusao || "").trim();
-  const activeFlowIndex = STEPPER_FLOW_STEPS.findIndex(
-    (s) => s.id === currentSelectedNorm
-  );
-  const savedFlowIndex = STEPPER_FLOW_STEPS.findIndex(
-    (s) => s.id === savedNormalizedStatus
-  );
-  const isSavedFinalOutcome = STEPPER_OUTCOMES.some(
-    (o) => o.id === savedNormalizedStatus
-  );
-  const isStepperLockedForAssume =
-    !ticket.tratadoPorUid || savedNormalizedStatus === "pendente";
   const savedConclusao = ticket.statusConclusao || "";
-  const hasPendingStatusChange =
-    currentSelectedNorm !== savedNormalizedStatus ||
-    (isConcluidoSelect &&
-      hasTiposConclusao &&
-      (selectedConclusao || "") !== savedConclusao);
+  const isSavedFinalOutcome = trilhaState.isTerminal;
+  const isStepperLockedForAssume = trilhaState.isLockedForAssume;
+
+  const tiposConclusaoParaTarget =
+    selectedTarget?.kind === "option"
+      ? getTiposConclusaoForOption({
+          tiposConclusao: ticket.tiposConclusaoModelo,
+          tiposConclusaoSubstatus: ticket.tiposConclusaoSubstatusModelo,
+          opcao: {
+            id: selectedTarget.optionId,
+            statusMacro: selectedTarget.statusMacro,
+            exigeTipoConclusao: selectedTarget.exigeTipoConclusao,
+          },
+          isPersonalizada: trilhaState.isPersonalizada,
+        })
+      : selectedTarget?.kind === "global"
+      ? selectedTarget.status === "concluído" && hasTiposConclusao
+        ? ticket.tiposConclusaoModelo
+        : []
+      : getTiposConclusaoForOption({
+          tiposConclusao: ticket.tiposConclusaoModelo,
+          tiposConclusaoSubstatus: ticket.tiposConclusaoSubstatusModelo,
+          opcao: trilhaState.activeMatch?.opcao,
+          isPersonalizada: trilhaState.isPersonalizada,
+        });
+
+  const isConclusaoRequiredSelect = tiposConclusaoParaTarget.length > 0;
+
+  const isMissingRequiredConclusao =
+    isConclusaoRequiredSelect && !(selectedConclusao || "").trim();
+
+  const hasPendingStatusChange = Boolean(selectedTarget);
+
+  const effectiveActiveOptionId =
+    selectedTarget?.kind === "option"
+      ? selectedTarget.optionId
+      : !selectedTarget && !trilhaState.isSuspenso && !trilhaState.isCancelled
+      ? trilhaState.activeMatch?.opcao?.id || null
+      : null;
+
+  const effectiveActiveStageIdx =
+    selectedTarget?.kind === "option"
+      ? selectedTarget.etapaIndex
+      : !selectedTarget && !trilhaState.isSuspenso && !trilhaState.isCancelled
+      ? trilhaState.baseEtapaIndex
+      : trilhaState.isSuspenso
+      ? trilhaState.baseEtapaIndex
+      : -1;
+
+  const effectiveGlobalActive =
+    selectedTarget?.kind === "global"
+      ? selectedTarget.status
+      : !selectedTarget &&
+        (trilhaState.isSuspenso ||
+          trilhaState.isCancelled ||
+          (trilhaState.isConcluido && !trilhaState.hasConcluidoInEtapas))
+      ? trilhaState.globalStatus
+      : null;
 
   return (
     <div className="min-h-full lg:h-full w-full flex flex-col lg:overflow-hidden overflow-x-hidden bg-zinc-50 dark:bg-zinc-950">
@@ -1613,6 +1667,28 @@ export default function TratativaDetalheTicketPage() {
                       <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                     )}
                   </Button>
+
+                  <Button
+                    type="button"
+                    variant={pagamentosOpen ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPagamentosOpen(true)}
+                    className={
+                      pagamentosOpen
+                        ? "h-8 px-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-500/30"
+                        : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs"
+                    }
+                    title="Gerenciar e solicitar pagamentos deste ticket"
+                  >
+                    <Coins className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                    Pagamentos ({pagamentosCount})
+                    {ticket.pagamentoLiberado && isSavedFinalOutcome && (
+                      <span
+                        className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse"
+                        title="Liberação excepcional de 1 pagamento ativa"
+                      />
+                    )}
+                  </Button>
                 </div>
               </div>
 
@@ -1690,12 +1766,24 @@ export default function TratativaDetalheTicketPage() {
                       <AlertCircle className="w-3 h-3 text-amber-500 shrink-0" />{" "}
                       Status atual
                     </span>
-                    <span
-                      className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${statusInfo.className}`}
-                    >
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                      <span className="truncate">{statusInfo.label}</span>
-                    </span>
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span
+                        className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusInfo.className}`}
+                        title={statusInfo.label}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            statusInfo.colorCfg?.dotClass || "bg-current"
+                          }`}
+                        />
+                        <span className="truncate">{statusInfo.label}</span>
+                      </span>
+                      {statusInfo.macroLabel && (
+                        <span className="text-[9px] text-zinc-500 dark:text-zinc-400 truncate pl-0.5">
+                          {statusInfo.macroLabel}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="bg-zinc-50/70 dark:bg-zinc-950/60 px-2.5 py-2">
@@ -2093,7 +2181,7 @@ export default function TratativaDetalheTicketPage() {
                           }`}
                         />
                         {sseConnected
-                          ? "Tempo Real (SSE Ativo)"
+                          ? "Tempo Real"
                           : sseError || "Conectando SSE..."}
                       </span>
                     </div>
@@ -2139,12 +2227,20 @@ export default function TratativaDetalheTicketPage() {
                     </div>
                   </div>
 
-                  {/* Stepper de Fluxo de Status integrado ao Header do Chat */}
+                  {/* Stepper de Fluxo de Status integrado ao Header do Chat (Trilha Personalizada ou Fluxo Padrão) */}
                   <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Etapa da tratativa
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Etapa da tratativa
+                        </span>
+                        {trilhaState.isPersonalizada && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                            <GitBranch className="h-2.5 w-2.5" />
+                            Trilha personalizada
+                          </span>
+                        )}
+                      </div>
                       {isStepperLockedForAssume ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                           <Lock className="h-3 w-3" />
@@ -2159,6 +2255,11 @@ export default function TratativaDetalheTicketPage() {
                         <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                           Alteração pendente de confirmação
                         </span>
+                      ) : trilhaState.isSuspenso ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-600 dark:text-orange-400">
+                          <PauseCircle className="h-3 w-3" />
+                          Solicitação suspensa &bull; selecione uma etapa para retomar
+                        </span>
                       ) : (
                         <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
                           Fluxo sequencial (não permite retroceder)
@@ -2166,70 +2267,159 @@ export default function TratativaDetalheTicketPage() {
                       )}
                     </div>
 
-                    <div className="flex flex-col xl:flex-row xl:items-center gap-2">
-                      {/* Trilha principal: Pendente > Análise > Campo */}
-                      <div className="flex-1 flex items-center gap-1 min-w-0">
-                        {STEPPER_FLOW_STEPS.map((step, idx) => {
-                          const StepIcon = step.icon;
-                          const isActive = currentSelectedNorm === step.id;
-                          const isCompletedByProgress =
-                            (activeFlowIndex > idx && activeFlowIndex !== -1) ||
-                            (currentSelectedNorm === "concluído" && idx < 2);
+                    <div className="flex flex-col gap-2">
+                      {/* Trilha principal (Personalizada ou Padrão: Pendente > Em Tratativa > Campo (pulável) > Concluído) */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {trilhaState.etapas.map((etapa, etapaIdx) => {
+                          const hasMultiple = (etapa.opcoes?.length || 0) > 1;
+                          const isStagePassed =
+                            effectiveActiveStageIdx > etapaIdx &&
+                            effectiveActiveStageIdx !== -1 &&
+                            !(trilhaState.isSuspenso && !selectedTarget);
 
-                          const isStepDisabled =
-                            updatingStatus ||
-                            isStepperLockedForAssume ||
-                            isSavedFinalOutcome ||
-                            (savedFlowIndex !== -1 && idx < savedFlowIndex);
+                          const renderOptionButton = (opt) => {
+                            const corCfg = getTrilhaColorConfig(opt.cor);
+                            const isActive = effectiveActiveOptionId === opt.id;
+                            const isSavedCurrent =
+                              !trilhaState.isSuspenso &&
+                              !trilhaState.isCancelled &&
+                              trilhaState.activeMatch?.opcao?.id === opt.id;
+                            const isAllowed =
+                              !updatingStatus &&
+                              !isStepperLockedForAssume &&
+                              !isSavedFinalOutcome &&
+                              (isSavedCurrent ||
+                                trilhaState.allowedOptionIds.has(opt.id));
+                            const isDisabled = !isAllowed;
 
-                          let stepClass =
-                            "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-200";
+                            let btnClass = `border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 ${corCfg.hoverStepClass} hover:text-zinc-900 dark:hover:text-zinc-100`;
 
-                          if (isActive && step.id === "pendente") {
-                            stepClass =
-                              "border-amber-500/60 bg-amber-500/15 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/30 font-semibold";
-                          } else if (isActive && step.id === "análise") {
-                            stepClass =
-                              "border-blue-500/60 bg-blue-500/15 text-blue-800 dark:text-blue-300 ring-1 ring-blue-500/30 font-semibold";
-                          } else if (isActive && step.id === "campo") {
-                            stepClass =
-                              "border-indigo-500/60 bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 ring-1 ring-indigo-500/30 font-semibold";
-                          } else if (isCompletedByProgress) {
-                            stepClass =
-                              "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-                          }
+                            if (isActive) {
+                              btnClass = corCfg.activeStepClass;
+                            } else if (isStagePassed) {
+                              btnClass =
+                                "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+                            }
+
+                            const macroInfo = getStatusMacroConfig(
+                              opt.statusMacro
+                            );
+                            const tooltipText = isStepperLockedForAssume
+                              ? "Clique em Assumir Tratativa para liberar"
+                              : isSavedFinalOutcome
+                              ? "Solicitação finalizada"
+                              : isDisabled
+                              ? etapaIdx < trilhaState.baseEtapaIndex
+                                ? "Não é possível voltar para uma etapa anterior"
+                                : "Complete a etapa obrigatória anterior antes de avançar"
+                              : `${opt.nome} (Status principal: ${macroInfo.label})`;
+
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={isDisabled}
+                                title={tooltipText}
+                                onClick={() => {
+                                  if (isSavedCurrent) {
+                                    setSelectedTarget(null);
+                                    setSelectedConclusao(savedConclusao);
+                                    return;
+                                  }
+                                  const nextTarget = {
+                                    kind: "option",
+                                    optionId: opt.id,
+                                    etapaIndex: etapaIdx,
+                                    nome: opt.nome,
+                                    statusMacro: opt.statusMacro,
+                                    ticketStatusValue:
+                                      opt.ticketStatusValue || null,
+                                    cor: opt.cor,
+                                    exigeTipoConclusao:
+                                      doesOptionRequireConclusao(
+                                        opt,
+                                        trilhaState.isPersonalizada
+                                      ),
+                                  };
+                                  setSelectedTarget(nextTarget);
+                                  const nextTipos = getTiposConclusaoForOption({
+                                    tiposConclusao: ticket.tiposConclusaoModelo,
+                                    tiposConclusaoSubstatus:
+                                      ticket.tiposConclusaoSubstatusModelo,
+                                    opcao: opt,
+                                    isPersonalizada: trilhaState.isPersonalizada,
+                                  });
+                                  if (
+                                    selectedConclusao &&
+                                    !nextTipos.includes(selectedConclusao)
+                                  ) {
+                                    setSelectedConclusao("");
+                                  }
+                                }}
+                                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition ${
+                                  isDisabled
+                                    ? "cursor-not-allowed opacity-55"
+                                    : "cursor-pointer"
+                                } ${btnClass}`}
+                              >
+                                {isStagePassed && !isActive ? (
+                                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                                ) : opt.statusMacro === "concluído" ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <span
+                                    className={`h-2 w-2 rounded-full shrink-0 ${corCfg.dotClass}`}
+                                  />
+                                )}
+                                <span className="truncate max-w-[160px]">
+                                  {opt.nome}
+                                </span>
+                                {etapa.pulavel && !hasMultiple && (
+                                  <span
+                                    title="Etapa pulável"
+                                    className="inline-flex items-center text-[9px] opacity-70"
+                                  >
+                                    <SkipForward className="h-3 w-3" />
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          };
 
                           return (
-                            <React.Fragment key={step.id}>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedStatus(step.id)}
-                                disabled={isStepDisabled}
-                                title={
-                                  isStepperLockedForAssume
-                                    ? "Clique em Assumir Tratativa para liberar"
-                                    : isStepDisabled
-                                    ? "Não é possível voltar para uma etapa anterior"
-                                    : `Selecionar ${step.label}`
-                                }
-                                className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition ${
-                                  isStepDisabled
-                                    ? "cursor-not-allowed opacity-65"
-                                    : "cursor-pointer"
-                                } ${stepClass}`}
-                              >
-                                {isCompletedByProgress ? (
-                                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                                ) : (
-                                  <StepIcon className="h-3.5 w-3.5 shrink-0" />
-                                )}
-                                <span className="truncate">{step.label}</span>
-                              </button>
+                            <React.Fragment key={etapa.id || etapaIdx}>
+                              {hasMultiple ? (
+                                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-950/30 p-1">
+                                  {(etapa.opcoes || []).map((opt, oIdx) => (
+                                    <React.Fragment key={opt.id || oIdx}>
+                                      {renderOptionButton(opt)}
+                                      {oIdx < etapa.opcoes.length - 1 && (
+                                        <span className="px-1 text-[9px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                                          OU
+                                        </span>
+                                      )}
+                                    </React.Fragment>
+                                  ))}
+                                  {etapa.pulavel && (
+                                    <span
+                                      title="Esta etapa é pulável"
+                                      className="inline-flex items-center gap-0.5 rounded-md bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300"
+                                    >
+                                      <SkipForward className="h-2.5 w-2.5" />
+                                      Pulável
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                (etapa.opcoes || []).map((opt) =>
+                                  renderOptionButton(opt)
+                                )
+                              )}
 
-                              {idx < STEPPER_FLOW_STEPS.length - 1 && (
+                              {etapaIdx < trilhaState.etapas.length - 1 && (
                                 <ChevronRight
                                   className={`h-3.5 w-3.5 shrink-0 ${
-                                    isCompletedByProgress
+                                    isStagePassed
                                       ? "text-emerald-500"
                                       : "text-zinc-300 dark:text-zinc-700"
                                   }`}
@@ -2240,60 +2430,103 @@ export default function TratativaDetalheTicketPage() {
                         })}
                       </div>
 
-                      {/* Separador OU */}
-                      <div className="flex items-center gap-2 xl:px-1 shrink-0">
-                        <span className="h-px flex-1 xl:hidden bg-zinc-200 dark:bg-zinc-800" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                          OU
+                      {/* Ações globais disponíveis a qualquer momento: Suspenso | Cancelado Interno | Cancelado Cliente (+ Concluído fallback se trilha não tiver etapa Concluído) */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-dashed border-zinc-200/70 dark:border-zinc-800/70">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mr-1">
+                          A qualquer momento:
                         </span>
-                        <span className="h-px flex-1 xl:hidden bg-zinc-200 dark:bg-zinc-800" />
-                      </div>
 
-                      {/* Desfechos finais: Concluído | Cancelado Interno | Cancelado Cliente */}
-                      <div className="grid grid-cols-3 gap-1.5 shrink-0">
-                        {STEPPER_OUTCOMES.map((outcome) => {
-                          const OutcomeIcon = outcome.icon;
-                          const isActive = currentSelectedNorm === outcome.id;
-                          const isOutcomeDisabled =
+                        {!trilhaState.hasConcluidoInEtapas && (
+                          <button
+                            type="button"
+                            disabled={
+                              updatingStatus ||
+                              isStepperLockedForAssume ||
+                              isSavedFinalOutcome ||
+                              !trilhaState.canReachGlobalConcluido
+                            }
+                            onClick={() =>
+                              setSelectedTarget({
+                                kind: "global",
+                                status: "concluído",
+                              })
+                            }
+                            title={
+                              trilhaState.canReachGlobalConcluido
+                                ? "Finalizar solicitação como Concluído"
+                                : "Complete as etapas obrigatórias da trilha antes de concluir"
+                            }
+                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                              updatingStatus ||
+                              isStepperLockedForAssume ||
+                              isSavedFinalOutcome ||
+                              !trilhaState.canReachGlobalConcluido
+                                ? "cursor-not-allowed opacity-55"
+                                : "cursor-pointer"
+                            } ${
+                              effectiveGlobalActive === "concluído"
+                                ? getTrilhaColorConfig("emerald")
+                                    .activeStepClass
+                                : "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 hover:border-emerald-500/40 hover:text-emerald-700 dark:hover:text-emerald-300"
+                            }`}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                            <span>Concluído</span>
+                          </button>
+                        )}
+
+                        {GLOBAL_EXCEPTION_ACTIONS.map((action) => {
+                          const ActionIcon = action.icon;
+                          const isSuspAction = action.id === "suspenso";
+                          const isActive = effectiveGlobalActive === action.id;
+                          const isSavedThis =
+                            trilhaState.globalStatus === action.id;
+                          const canSelectAction = isSuspAction
+                            ? trilhaState.canSuspend || isSavedThis
+                            : trilhaState.canCancel;
+                          const isDisabled =
                             updatingStatus ||
                             isStepperLockedForAssume ||
-                            (isSavedFinalOutcome &&
-                              savedNormalizedStatus !== outcome.id);
-
-                          let outcomeClass =
-                            "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-200";
-
-                          if (isActive && outcome.id === "concluído") {
-                            outcomeClass =
-                              "border-emerald-500/60 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-500/30 font-semibold";
-                          } else if (isActive) {
-                            outcomeClass =
-                              "border-red-500/60 bg-red-500/15 text-red-700 dark:text-red-300 ring-1 ring-red-500/30 font-semibold";
-                          }
+                            (isSavedFinalOutcome && !isSavedThis) ||
+                            !canSelectAction;
+                          const colorCfg = getTrilhaColorConfig(action.cor);
 
                           return (
                             <button
-                              key={outcome.id}
+                              key={action.id}
                               type="button"
-                              onClick={() => setSelectedStatus(outcome.id)}
-                              disabled={isOutcomeDisabled}
+                              disabled={isDisabled}
+                              onClick={() => {
+                                if (isSavedThis) {
+                                  setSelectedTarget(null);
+                                  return;
+                                }
+                                setSelectedTarget({
+                                  kind: "global",
+                                  status: action.id,
+                                });
+                              }}
                               title={
                                 isStepperLockedForAssume
                                   ? "Clique em Assumir Tratativa para liberar"
-                                  : outcome.label
+                                  : action.label
                               }
-                              className={`flex items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] leading-tight text-center transition whitespace-nowrap ${
-                                isOutcomeDisabled
-                                  ? "cursor-not-allowed opacity-60"
+                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] leading-tight transition whitespace-nowrap ${
+                                isDisabled
+                                  ? "cursor-not-allowed opacity-55"
                                   : "cursor-pointer"
-                              } ${outcomeClass}`}
+                              } ${
+                                isActive
+                                  ? colorCfg.activeStepClass
+                                  : `border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 ${colorCfg.hoverStepClass} hover:text-zinc-900 dark:hover:text-zinc-100`
+                              }`}
                             >
-                              <OutcomeIcon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="hidden sm:inline xl:hidden 2xl:inline">
-                                {outcome.label}
+                              <ActionIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="hidden sm:inline">
+                                {action.label}
                               </span>
-                              <span className="sm:hidden xl:inline 2xl:hidden">
-                                {outcome.shortLabel}
+                              <span className="sm:hidden">
+                                {action.shortLabel}
                               </span>
                             </button>
                           );
@@ -2302,17 +2535,17 @@ export default function TratativaDetalheTicketPage() {
                     </div>
 
                     {/* Linha condicional: Tipo de conclusão (obrigatório quando houver opções configuradas) + Botões de confirmação */}
-                    {((isConcluidoSelect && hasTiposConclusao) ||
+                    {(isConclusaoRequiredSelect ||
                       hasPendingStatusChange) && (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                        {isConcluidoSelect && hasTiposConclusao ? (
+                        {isConclusaoRequiredSelect ? (
                           <div className="w-full sm:max-w-xs space-y-1">
                             <SearchableSelect
                               value={selectedConclusao}
                               onValueChange={(val) =>
                                 setSelectedConclusao(val || "")
                               }
-                              options={ticket.tiposConclusaoModelo.map(
+                              options={tiposConclusaoParaTarget.map(
                                 (tipo) => ({
                                   value: tipo,
                                   label: tipo,
@@ -2335,6 +2568,22 @@ export default function TratativaDetalheTicketPage() {
                               </p>
                             )}
                           </div>
+                        ) : selectedTarget?.kind === "option" &&
+                          trilhaState.isPersonalizada ? (
+                          <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <span>Altera status principal para:</span>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                getStatusMacroConfig(selectedTarget.statusMacro)
+                                  .badgeClass
+                              }`}
+                            >
+                              {
+                                getStatusMacroConfig(selectedTarget.statusMacro)
+                                  .label
+                              }
+                            </span>
+                          </div>
                         ) : (
                           <div />
                         )}
@@ -2347,7 +2596,7 @@ export default function TratativaDetalheTicketPage() {
                               size="sm"
                               disabled={updatingStatus}
                               onClick={() => {
-                                setSelectedStatus(savedNormalizedStatus);
+                                setSelectedTarget(null);
                                 setSelectedConclusao(savedConclusao);
                               }}
                               className="h-8 px-2.5 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
@@ -3271,6 +3520,58 @@ export default function TratativaDetalheTicketPage() {
             );
           })()}
       </AnimatePresence>
+
+      {/* Sheet de Pagamentos do Ticket */}
+      <Sheet open={pagamentosOpen} onOpenChange={setPagamentosOpen}>
+        <SheetContent
+          onClose={() => setPagamentosOpen(false)}
+          className="w-full sm:max-w-2xl lg:w-[min(92vw,48rem)] lg:max-w-3xl overflow-y-auto"
+        >
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              Pagamentos — {ticket.protocolo || `#${ticket.id}`}
+            </SheetTitle>
+            <SheetDescription>
+              {ticket.clienteNome} • {ticket.solicitacaoNome}
+              {ticket.uenNome ? ` • UEN ${ticket.uenNome}` : ""}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 py-5">
+            <PagamentosPanel
+              key={ticket.id}
+              origem={PAGAMENTO_ORIGENS.TICKET}
+              referenciaId={ticket.id}
+              statusKey={`${ticket.statusTicket || ""}-${
+                ticket.pagamentoLiberado ? "1" : "0"
+              }`}
+              title="Solicitações de Pagamento"
+              onCountChange={setPagamentosCount}
+              onPaymentCreated={(_pag, meta) => {
+                if (meta?.liberacaoConsumida) {
+                  setTicket((prev) =>
+                    prev ? { ...prev, pagamentoLiberado: false } : prev
+                  );
+                }
+              }}
+              onLiberacaoChanged={(info) => {
+                setTicket((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        pagamentoLiberado: Boolean(info?.pagamentoLiberado),
+                        pagamentoLiberadoPorNome:
+                          info?.pagamentoLiberadoPorNome || null,
+                        pagamentoLiberadoEm: info?.pagamentoLiberadoEm || null,
+                      }
+                    : prev
+                );
+              }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

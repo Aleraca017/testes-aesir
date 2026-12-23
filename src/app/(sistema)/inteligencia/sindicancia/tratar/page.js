@@ -69,6 +69,8 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tooltip } from "@/components/ui/tooltip";
+import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
+import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import { cn } from "@/lib/utils";
 import { BRASIL_UFS } from "@/constants/brasil-ufs";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
@@ -946,6 +948,13 @@ export default function TratarSindicanciasPage() {
   const [agentesLoaded, setAgentesLoaded] = useState(false);
   const [loadingAgentes, setLoadingAgentes] = useState(false);
 
+  // Pareceres do SCI2 (carregamento sob demanda ao abrir modal de finalização)
+  const [pareceres, setPareceres] = useState([]);
+  const [pareceresLoaded, setPareceresLoaded] = useState(false);
+  const [loadingPareceres, setLoadingPareceres] = useState(false);
+  const [finalizarModalOpen, setFinalizarModalOpen] = useState(false);
+  const [selectedParecerId, setSelectedParecerId] = useState("");
+
   // Opções sob demanda para edição de dados (editar_dados_sind)
   const [opcoesEdicao, setOpcoesEdicao] = useState({
     tiposServico: [],
@@ -1762,6 +1771,41 @@ export default function TratarSindicanciasPage() {
     sindicancias.length,
   ]);
 
+  const loadPareceresIfNeeded = useCallback(
+    async ({ force = false } = {}) => {
+      if (loadingPareceres) return;
+      if (pareceresLoaded && !force) return;
+
+      setLoadingPareceres(true);
+      try {
+        const response = await apiFetch(`${API_ENDPOINT}?scope=pareceres`, {
+          method: "GET",
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          toast.error("Erro ao carregar pareceres", {
+            description:
+              data?.error ||
+              "Não foi possível consultar a lista de pareceres no SCI2.",
+          });
+          return;
+        }
+
+        setPareceres(Array.isArray(data?.pareceres) ? data.pareceres : []);
+        setPareceresLoaded(true);
+      } catch {
+        toast.error("Falha de conexão", {
+          description: "Não foi possível consultar os pareceres no servidor.",
+        });
+      } finally {
+        setLoadingPareceres(false);
+      }
+    },
+    [apiFetch, loadingPareceres, pareceresLoaded]
+  );
+
   const loadAgentesIfNeeded = useCallback(
     async ({ force = false } = {}) => {
       if (loadingAgentes) return;
@@ -1998,8 +2042,46 @@ export default function TratarSindicanciasPage() {
     });
   }, [agentes, activeItem]);
 
-  const handleConfirmStatusUpdate = async () => {
+  const parecerSelectOptions = useMemo(
+    () =>
+      pareceres.map((p) => ({
+        value: String(p.value),
+        label: p.label,
+        description: `Parecer #${p.value}`,
+      })),
+    [pareceres]
+  );
+
+  const selectedParecerObj = useMemo(
+    () =>
+      pareceres.find((p) => String(p.value) === String(selectedParecerId)) ||
+      null,
+    [pareceres, selectedParecerId]
+  );
+
+  const handleOpenFinalizarModal = useCallback(() => {
+    if (!activeItem || !isFinalizadoStatus(selectedNextStatus)) return;
+    setSelectedParecerId("");
+    setFinalizarModalOpen(true);
+    loadPareceresIfNeeded();
+  }, [activeItem, selectedNextStatus, loadPareceresIfNeeded]);
+
+  const handleCloseFinalizarModal = useCallback(() => {
+    if (savingUpdate) return;
+    setFinalizarModalOpen(false);
+    setSelectedParecerId("");
+  }, [savingUpdate]);
+
+  const handleConfirmStatusUpdate = async ({
+    ismId: overrideIsmId = null,
+    parecerLabel: overrideParecerLabel = "",
+  } = {}) => {
     if (!activeItem || !selectedNextStatus) return;
+
+    if (isFinalizadoStatus(selectedNextStatus) && overrideIsmId === null) {
+      handleOpenFinalizarModal();
+      return;
+    }
 
     if (isCampoStatus(selectedNextStatus) && !selectedAgenteId) {
       toast.warning("Agente obrigatório", {
@@ -2023,6 +2105,14 @@ export default function TratarSindicanciasPage() {
             : {}),
           ...(isCampoStatus(selectedNextStatus)
             ? { agenteId: selectedAgenteId }
+            : {}),
+          ...(isFinalizadoStatus(selectedNextStatus) && overrideIsmId !== null
+            ? {
+                ismId: overrideIsmId,
+                ...(overrideParecerLabel
+                  ? { parecerLabel: overrideParecerLabel }
+                  : {}),
+              }
             : {}),
           ...(observacao.trim() ? { observacao: observacao.trim() } : {}),
         }),
@@ -2102,6 +2192,8 @@ export default function TratarSindicanciasPage() {
         setSelectedNextStatus(nextDefault);
         setSelectedAgenteId(updated.agenteId || "");
         setObservacao("");
+        setFinalizarModalOpen(false);
+        setSelectedParecerId("");
 
         if (isCampoStatus(nextDefault)) {
           loadAgentesIfNeeded();
@@ -4961,6 +5053,18 @@ export default function TratarSindicanciasPage() {
                   </div>
                 )}
 
+                {/* Pagamentos da Sindicância */}
+                <PagamentosPanel
+                  key={activeItem.id}
+                  origem={PAGAMENTO_ORIGENS.SINDICANCIA}
+                  referenciaId={activeItem.id}
+                  statusKey={`${activeItem.status || ""}-${
+                    activeItem.pagamentoLiberado ? "1" : "0"
+                  }`}
+                  defaultApoioId={activeItem.agenteId || ""}
+                  title="Pagamentos da Sindicância"
+                />
+
                 {/* Histórico de Alterações */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -5077,7 +5181,7 @@ export default function TratarSindicanciasPage() {
                 {activeTransitions?.canUpdate && (
                   <Button
                     type="button"
-                    onClick={handleConfirmStatusUpdate}
+                    onClick={() => handleConfirmStatusUpdate()}
                     disabled={
                       savingUpdate ||
                       savingDados ||
@@ -5119,6 +5223,178 @@ export default function TratarSindicanciasPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Modal de seleção de parecer ao finalizar sindicância */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {finalizarModalOpen && activeItem && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                onClick={handleCloseFinalizarModal}
+                className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl overflow-visible"
+                >
+                  <div className="p-5 border-b border-zinc-100 dark:border-zinc-800/90 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                          Finalizar Sindicância #{activeItem.numeroSindicancia}
+                        </h3>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          Selecione o parecer para concluir e sincronizar com o
+                          SCI2.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCloseFinalizarModal}
+                      disabled={savingUpdate}
+                      aria-label="Fechar modal de parecer"
+                      className="rounded-lg p-1.5 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-4">
+                    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 p-3 text-xs space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-500 dark:text-zinc-400">
+                          Cliente
+                        </span>
+                        <span className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                          {activeItem.nomeCliente || "—"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-500 dark:text-zinc-400">
+                          Analista
+                        </span>
+                        <span className="font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                          {activeItem.nomeAnalista || "Não atribuído"}
+                        </span>
+                      </div>
+                      {finalizacaoPreview && (
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-200/70 dark:border-zinc-800">
+                          <span className="text-zinc-500 dark:text-zinc-400">
+                            Entrega
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium",
+                              finalizacaoPreview.entregueNoPrazo
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                                : "bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/25"
+                            )}
+                          >
+                            {finalizacaoPreview.entregueNoPrazo
+                              ? "No prazo"
+                              : "Fora do prazo"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label
+                          htmlFor="campo-parecer-finalizacao"
+                          className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                        >
+                          Parecer <span className="text-red-600">*</span>
+                        </Label>
+                        <button
+                          type="button"
+                          onClick={() => loadPareceresIfNeeded({ force: true })}
+                          disabled={loadingPareceres || savingUpdate}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 disabled:opacity-50 cursor-pointer"
+                        >
+                          <RefreshCw
+                            className={cn(
+                              "h-3 w-3",
+                              loadingPareceres && "animate-spin"
+                            )}
+                          />
+                          Atualizar lista
+                        </button>
+                      </div>
+
+                      <SearchableSelect
+                        id="campo-parecer-finalizacao"
+                        value={selectedParecerId}
+                        onValueChange={setSelectedParecerId}
+                        options={parecerSelectOptions}
+                        loading={loadingPareceres}
+                        disabled={savingUpdate}
+                        placeholder={
+                          loadingPareceres
+                            ? "Carregando pareceres do SCI2..."
+                            : "Selecione o parecer..."
+                        }
+                        searchPlaceholder="Buscar parecer..."
+                        emptyMessage="Nenhum parecer encontrado."
+                        className="focus-visible:ring-red-500"
+                        popoverClassName="max-h-48"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 border-t border-zinc-100 dark:border-zinc-800/90 flex items-center justify-end gap-2 bg-zinc-50/50 dark:bg-zinc-900/40 rounded-b-2xl">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleCloseFinalizarModal}
+                      disabled={savingUpdate}
+                      className="border-zinc-200 dark:border-zinc-800"
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={savingUpdate || !selectedParecerId}
+                      onClick={() =>
+                        handleConfirmStatusUpdate({
+                          ismId: Number.parseInt(selectedParecerId, 10),
+                          parecerLabel: selectedParecerObj?.label || "",
+                        })
+                      }
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      {savingUpdate ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Finalizando...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4 mr-2" />
+                          Confirmar Finalização
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

@@ -34,7 +34,24 @@ import {
   ShieldAlert,
   FolderPlus,
   Settings2,
+  GitBranch,
+  SkipForward,
+  ChevronRight,
+  Lock,
+  Palette,
+  RotateCcw,
 } from "lucide-react";
+import {
+  STATUS_MACRO_OPCOES,
+  TRILHA_CORES,
+  INITIAL_TRILHA_STATUS,
+  createStarterTrilhaEtapas,
+  getTrilhaColorConfig,
+  getStatusMacroConfig,
+  isTrilhaPersonalizadaAtiva,
+  sanitizeTrilhaStatus,
+  sanitizeTiposConclusaoSubstatus,
+} from "@/lib/solicitacao-trilha";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +72,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
@@ -154,6 +172,11 @@ const CRITICIDADES_OPCOES = [
   },
 ];
 
+const CONSIDERACAO_FINANCEIRA_OPCOES = [
+  { value: "inicio", label: "Início" },
+  { value: "fim", label: "Fim" },
+];
+
 export default function GerenciaSolicitacoesPage() {
   const { apiFetch } = useApiAuth();
   const [solicitacoes, setSolicitacoes] = useState([]);
@@ -177,12 +200,16 @@ export default function GerenciaSolicitacoesPage() {
   const [descricao, setDescricao] = useState("");
   const [slaPadrao, setSlaPadrao] = useState("24");
   const [valorPadrao, setValorPadrao] = useState("0");
+  const [consideracaoFinanceira, setConsideracaoFinanceira] = useState("inicio");
   const [perguntas, setPerguntas] = useState([]);
   const [tiposConclusao, setTiposConclusao] = useState([]);
+  const [tiposConclusaoSubstatus, setTiposConclusaoSubstatus] = useState({});
   const [novoTipoConclusaoInput, setNovoTipoConclusaoInput] = useState("");
   const [resources, setResources] = useState({ ...INITIAL_RESOURCES });
   const [checklist, setChecklist] = useState([]);
   const [checklistSheetOpen, setChecklistSheetOpen] = useState(false);
+  const [trilhaStatus, setTrilhaStatus] = useState({ ...INITIAL_TRILHA_STATUS });
+  const [trilhaSheetOpen, setTrilhaSheetOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Dialog de Nova Pergunta da Solicitação (com rascunho persistido se clicar fora)
@@ -299,12 +326,16 @@ export default function GerenciaSolicitacoesPage() {
     setDescricao("");
     setSlaPadrao("24");
     setValorPadrao("0");
+    setConsideracaoFinanceira("inicio");
     setPerguntas([]);
     setTiposConclusao([]);
+    setTiposConclusaoSubstatus({});
     setNovoTipoConclusaoInput("");
     setResources({ ...INITIAL_RESOURCES });
     setChecklist([]);
     setChecklistSheetOpen(false);
+    setTrilhaStatus({ ...INITIAL_TRILHA_STATUS });
+    setTrilhaSheetOpen(false);
     setSolicPerguntaDialogOpen(false);
     setDraftSolicPergunta({
       titulo: "",
@@ -336,6 +367,9 @@ export default function GerenciaSolicitacoesPage() {
     setDescricao(item.descricao || "");
     setSlaPadrao(String(item.slaPadrao ?? 0));
     setValorPadrao(String(item.valorPadrao ?? 0));
+    setConsideracaoFinanceira(
+      item.consideracaoFinanceira === "fim" ? "fim" : "inicio"
+    );
     setPerguntas(
       Array.isArray(item.perguntas)
         ? item.perguntas.map((p) => ({
@@ -347,6 +381,12 @@ export default function GerenciaSolicitacoesPage() {
     );
     setTiposConclusao(
       Array.isArray(item.tiposConclusao) ? [...item.tiposConclusao] : []
+    );
+    setTiposConclusaoSubstatus(
+      item.tiposConclusaoSubstatus &&
+        typeof item.tiposConclusaoSubstatus === "object"
+        ? item.tiposConclusaoSubstatus
+        : {}
     );
     setNovoTipoConclusaoInput("");
     setResources({
@@ -373,6 +413,8 @@ export default function GerenciaSolicitacoesPage() {
         : []
     );
     setChecklistSheetOpen(false);
+    setTrilhaStatus(sanitizeTrilhaStatus(item.trilhaStatus));
+    setTrilhaSheetOpen(false);
     setSolicPerguntaDialogOpen(false);
     setDraftSolicPergunta({
       titulo: "",
@@ -569,6 +611,177 @@ export default function GerenciaSolicitacoesPage() {
     });
   };
 
+  // Gerenciamento da Trilha Personalizável de Status
+  const handleToggleTrilhaAtiva = () => {
+    if (!podeGerenciarSolicitacoes) {
+      toast.error("Ação bloqueada", {
+        description:
+          "Você não possui a permissão 'gerenciar_solicitacoes' habilitada.",
+      });
+      return;
+    }
+
+    setTrilhaStatus((prev) => {
+      const nextAtiva = !prev.ativa;
+      if (nextAtiva) {
+        const etapasBase =
+          Array.isArray(prev.etapas) && prev.etapas.length >= 2
+            ? prev.etapas
+            : createStarterTrilhaEtapas();
+        setChecklistSheetOpen(false);
+        setTrilhaSheetOpen(true);
+        return {
+          ativa: true,
+          etapas: etapasBase,
+        };
+      }
+      setTrilhaSheetOpen(false);
+      return {
+        ...prev,
+        ativa: false,
+      };
+    });
+  };
+
+  const handleAddEtapaTrilha = () => {
+    if (!podeGerenciarSolicitacoes) return;
+    setTrilhaStatus((prev) => {
+      const etapasAtuais =
+        Array.isArray(prev.etapas) && prev.etapas.length > 0
+          ? prev.etapas
+          : createStarterTrilhaEtapas();
+      const now = Date.now();
+      const colorCycle = ["blue", "indigo", "purple", "cyan", "teal", "orange", "emerald"];
+      const corSugerida =
+        colorCycle[(etapasAtuais.length - 1) % colorCycle.length] || "blue";
+
+      const novaEtapa = {
+        id: `etapa_${now}_${etapasAtuais.length + 1}`,
+        ordem: etapasAtuais.length + 1,
+        inicial: false,
+        pulavel: false,
+        opcoes: [
+          {
+            id: `opt_${now}_${etapasAtuais.length + 1}_1`,
+            nome: "",
+            statusMacro: "em andamento",
+            cor: corSugerida,
+            exigeTipoConclusao: false,
+          },
+        ],
+      };
+
+      return {
+        ...prev,
+        ativa: true,
+        etapas: [...etapasAtuais, novaEtapa],
+      };
+    });
+  };
+
+  const handleRemoveEtapaTrilha = (etapaIdx) => {
+    if (!podeGerenciarSolicitacoes || etapaIdx <= 0) return;
+    setTrilhaStatus((prev) => ({
+      ...prev,
+      etapas: prev.etapas
+        .filter((_, idx) => idx !== etapaIdx)
+        .map((et, idx) => ({ ...et, ordem: idx + 1 })),
+    }));
+  };
+
+  const handleMoveEtapaTrilha = (etapaIdx, direction) => {
+    if (!podeGerenciarSolicitacoes || etapaIdx <= 0) return;
+    setTrilhaStatus((prev) => {
+      const targetIdx = direction === "up" ? etapaIdx - 1 : etapaIdx + 1;
+      // Etapa 0 (Pendente) é sempre fixa como inicial
+      if (targetIdx < 1 || targetIdx >= prev.etapas.length) return prev;
+      const updated = [...prev.etapas];
+      const temp = updated[etapaIdx];
+      updated[etapaIdx] = updated[targetIdx];
+      updated[targetIdx] = temp;
+      return {
+        ...prev,
+        etapas: updated.map((et, idx) => ({ ...et, ordem: idx + 1 })),
+      };
+    });
+  };
+
+  const handleToggleEtapaPulavel = (etapaIdx) => {
+    if (!podeGerenciarSolicitacoes || etapaIdx <= 0) return;
+    setTrilhaStatus((prev) => {
+      const updated = [...prev.etapas];
+      if (!updated[etapaIdx]) return prev;
+      updated[etapaIdx] = {
+        ...updated[etapaIdx],
+        pulavel: !updated[etapaIdx].pulavel,
+      };
+      return { ...prev, etapas: updated };
+    });
+  };
+
+  const handleAddOpcaoTrilha = (etapaIdx) => {
+    if (!podeGerenciarSolicitacoes || etapaIdx <= 0) return;
+    setTrilhaStatus((prev) => {
+      const updated = [...prev.etapas];
+      const etapa = updated[etapaIdx];
+      if (!etapa) return prev;
+      const now = Date.now();
+      const opcoesAtuais = Array.isArray(etapa.opcoes) ? etapa.opcoes : [];
+      const fallbackMacro = opcoesAtuais[0]?.statusMacro || "em andamento";
+      const usedColors = new Set(opcoesAtuais.map((o) => o.cor));
+      const nextColor =
+        TRILHA_CORES.find((c) => !usedColors.has(c.id))?.id || "purple";
+
+      updated[etapaIdx] = {
+        ...etapa,
+        opcoes: [
+          ...opcoesAtuais,
+          {
+            id: `opt_${now}_${etapaIdx + 1}_${opcoesAtuais.length + 1}`,
+            nome: "",
+            statusMacro: fallbackMacro,
+            cor: nextColor,
+            exigeTipoConclusao: fallbackMacro === "concluído",
+          },
+        ],
+      };
+      return { ...prev, etapas: updated };
+    });
+  };
+
+  const handleUpdateOpcaoTrilha = (etapaIdx, opcaoIdx, field, value) => {
+    if (!podeGerenciarSolicitacoes) return;
+    // Na etapa inicial (Pendente), apenas a cor pode ser personalizada
+    if (etapaIdx === 0 && field !== "cor") return;
+    setTrilhaStatus((prev) => {
+      const updated = [...prev.etapas];
+      const etapa = updated[etapaIdx];
+      if (!etapa) return prev;
+      const opcoesAtualizadas = [...(etapa.opcoes || [])];
+      if (!opcoesAtualizadas[opcaoIdx]) return prev;
+      opcoesAtualizadas[opcaoIdx] = {
+        ...opcoesAtualizadas[opcaoIdx],
+        [field]: value,
+      };
+      updated[etapaIdx] = { ...etapa, opcoes: opcoesAtualizadas };
+      return { ...prev, etapas: updated };
+    });
+  };
+
+  const handleRemoveOpcaoTrilha = (etapaIdx, opcaoIdx) => {
+    if (!podeGerenciarSolicitacoes || etapaIdx <= 0) return;
+    setTrilhaStatus((prev) => {
+      const updated = [...prev.etapas];
+      const etapa = updated[etapaIdx];
+      if (!etapa || (etapa.opcoes?.length || 0) <= 1) return prev;
+      updated[etapaIdx] = {
+        ...etapa,
+        opcoes: etapa.opcoes.filter((_, idx) => idx !== opcaoIdx),
+      };
+      return { ...prev, etapas: updated };
+    });
+  };
+
   // Gerenciamento de Tipos de Conclusão (Array de Strings)
   const handleAddTipoConclusao = () => {
     if (!podeGerenciarSolicitacoes) {
@@ -596,7 +809,30 @@ export default function GerenciaSolicitacoesPage() {
       });
       return;
     }
+    const removed = tiposConclusao[index];
     setTiposConclusao((prev) => prev.filter((_, i) => i !== index));
+    if (removed) {
+      setTiposConclusaoSubstatus((prev) => {
+        const next = { ...prev };
+        delete next[removed];
+        return next;
+      });
+    }
+  };
+
+  const handleToggleTipoConclusaoSubstatus = (tipo, substatusId) => {
+    if (!podeGerenciarSolicitacoes) return;
+    setTiposConclusaoSubstatus((prev) => {
+      const current = Array.isArray(prev[tipo]) ? prev[tipo] : [];
+      const exists = current.includes(substatusId);
+      const updated = exists
+        ? current.filter((id) => id !== substatusId)
+        : [...current, substatusId];
+      return {
+        ...prev,
+        [tipo]: updated,
+      };
+    });
   };
 
   // Abrir Dialog para adicionar pergunta dinâmica na Solicitação (preservando rascunho caso tenha fechado clicando fora)
@@ -684,15 +920,55 @@ export default function GerenciaSolicitacoesPage() {
       listaConclusoesFinal.push(pendingInput);
     }
 
+    // Valida trilha personalizada quando ativa
+    let trilhaFinal = { ativa: false, etapas: [] };
+    if (trilhaStatus.ativa) {
+      const etapasNaoIniciais = (trilhaStatus.etapas || []).slice(1);
+      if (etapasNaoIniciais.length === 0) {
+        toast.error("Trilha incompleta", {
+          description:
+            "Adicione pelo menos uma etapa após 'Pendente' ou volte para o fluxo padrão.",
+        });
+        setChecklistSheetOpen(false);
+        setTrilhaSheetOpen(true);
+        setSubmitting(false);
+        return;
+      }
+
+      const temOpcaoVazia = etapasNaoIniciais.some((et) =>
+        (et.opcoes || []).some((op) => !String(op.nome || "").trim())
+      );
+      if (temOpcaoVazia) {
+        toast.error("Substatus sem nome na trilha", {
+          description:
+            "Preencha o nome de todas as opções de substatus na trilha personalizada antes de salvar.",
+        });
+        setChecklistSheetOpen(false);
+        setTrilhaSheetOpen(true);
+        setSubmitting(false);
+        return;
+      }
+
+      trilhaFinal = sanitizeTrilhaStatus(trilhaStatus);
+    }
+
     const payload = {
       nome,
       descricao,
       slaPadrao: parseInt(slaPadrao, 10) || 0,
       valorPadrao: parseInt(valorPadrao, 10) || 0,
+      consideracaoFinanceira:
+        consideracaoFinanceira === "fim" ? "fim" : "inicio",
       perguntas,
       tiposConclusao: listaConclusoesFinal,
+      tiposConclusaoSubstatus: sanitizeTiposConclusaoSubstatus(
+        tiposConclusaoSubstatus,
+        listaConclusoesFinal,
+        trilhaFinal
+      ),
       resources,
       checklist: resources.checklistInicial ? checklist : [],
+      trilhaStatus: trilhaFinal,
     };
 
     try {
@@ -769,7 +1045,11 @@ export default function GerenciaSolicitacoesPage() {
                       (p) => p.titulo.trim().length > 0
                     ),
                     tiposConclusao: listaConclusoesFinal,
+                    tiposConclusaoSubstatus:
+                      data.tiposConclusaoSubstatus ||
+                      payload.tiposConclusaoSubstatus,
                     resources,
+                    trilhaStatus: data.trilhaStatus || payload.trilhaStatus,
                     checklist: resources.checklistInicial
                       ? checklist
                           .map((b) => ({
@@ -966,6 +1246,7 @@ export default function GerenciaSolicitacoesPage() {
                       <TableHead className="w-24">SLA</TableHead>
                       <TableHead className="w-28">Valor</TableHead>
                       <TableHead className="w-40">Recursos</TableHead>
+                      <TableHead className="w-36">Trilha</TableHead>
                       <TableHead className="w-36">Conclusões</TableHead>
                       <TableHead className="w-24 text-center">Perguntas</TableHead>
                       <TableHead className="text-right w-40">Ações</TableHead>
@@ -1015,10 +1296,17 @@ export default function GerenciaSolicitacoesPage() {
 
                           {/* Valor Padrão */}
                           <TableCell className="text-xs align-top">
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                              <Coins className="h-3 w-3 text-amber-500" />
-                              R$ {s.valorPadrao.toLocaleString("pt-BR")}
-                            </span>
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                                <Coins className="h-3 w-3 text-amber-500" />
+                                R$ {s.valorPadrao.toLocaleString("pt-BR")}
+                              </span>
+                              <span className="inline-flex items-center rounded-md border border-zinc-200/80 bg-zinc-100/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400">
+                                {s.consideracaoFinanceira === "fim"
+                                  ? "Fim"
+                                  : "Início"}
+                              </span>
+                            </div>
                           </TableCell>
 
                           {/* Recursos (Resources Map) */}
@@ -1042,6 +1330,39 @@ export default function GerenciaSolicitacoesPage() {
                                   );
                                 })}
                               </div>
+                            )}
+                          </TableCell>
+
+                          {/* Trilha de Status */}
+                          <TableCell className="text-xs align-top">
+                            {isTrilhaPersonalizadaAtiva(s.trilhaStatus) ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                  <GitBranch className="h-3 w-3 shrink-0" />
+                                  Personalizada ({s.trilhaStatus.etapas.length})
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {s.trilhaStatus.etapas.slice(0, 4).map((et) =>
+                                    (et.opcoes || []).slice(0, 2).map((op) => {
+                                      const c = getTrilhaColorConfig(op.cor);
+                                      return (
+                                        <span
+                                          key={op.id}
+                                          title={`${op.nome} (${getStatusMacroConfig(op.statusMacro).label})`}
+                                          className={cn(
+                                            "h-2 w-2 rounded-full",
+                                            c.dotClass
+                                          )}
+                                        />
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                                Padrão
+                              </span>
                             )}
                           </TableCell>
 
@@ -1140,6 +1461,7 @@ export default function GerenciaSolicitacoesPage() {
           setSheetOpen(open);
           if (!open) {
             setChecklistSheetOpen(false);
+            setTrilhaSheetOpen(false);
             setSolicPerguntaDialogOpen(false);
             setChecklistPerguntaDialogOpen(false);
           }
@@ -1593,22 +1915,26 @@ export default function GerenciaSolicitacoesPage() {
                         {checklist.length > 1 && (
                           <div className="space-y-1.5">
                             <Label className="text-xs">Bloco de Destino</Label>
-                            <select
-                              value={draftChecklistPergunta.blocoIdx}
-                              onChange={(e) =>
+                            <SearchableSelect
+                              value={String(draftChecklistPergunta.blocoIdx)}
+                              onValueChange={(val) =>
                                 setDraftChecklistPergunta((prev) => ({
                                   ...prev,
-                                  blocoIdx: Number(e.target.value),
+                                  blocoIdx: Number(val),
                                 }))
                               }
-                              className="flex h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
-                            >
-                              {checklist.map((b, idx) => (
-                                <option key={b.id || idx} value={idx}>
-                                  #{idx + 1} - {b.titulo || `Bloco ${idx + 1}`}
-                                </option>
-                              ))}
-                            </select>
+                              options={checklist.map((b, idx) => ({
+                                value: String(idx),
+                                label: `#${idx + 1} - ${
+                                  b.titulo || `Bloco ${idx + 1}`
+                                }`,
+                              }))}
+                              placeholder="Selecione o bloco..."
+                              searchPlaceholder="Buscar bloco..."
+                              emptyMessage="Nenhum bloco encontrado."
+                              icon={Layers}
+                              className="h-9 text-xs"
+                            />
                           </div>
                         )}
 
@@ -1719,6 +2045,511 @@ export default function GerenciaSolicitacoesPage() {
           )}
         </AnimatePresence>
 
+        {/* Sheet Lateral de Configuração da Trilha Personalizável de Status */}
+        <AnimatePresence>
+          {trilhaStatus.ativa && trilhaSheetOpen && (
+            <motion.div
+              key="trilha-side-sheet"
+              initial={{ x: "100%", opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: "100%", opacity: 0 }}
+              transition={{ type: "spring", damping: 28, stiffness: 260 }}
+              role="dialog"
+              aria-label="Configuração da Trilha de Status"
+              className="fixed inset-y-0 left-0 lg:right-1/2 z-50 flex h-full w-full lg:w-1/2 flex-col justify-between border-r border-zinc-200 bg-zinc-50/95 p-6 sm:p-8 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-50 overflow-y-auto backdrop-blur-md"
+            >
+              <button
+                type="button"
+                onClick={() => setTrilhaSheetOpen(false)}
+                aria-label="Fechar configuração da trilha"
+                className="absolute top-6 right-6 flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="space-y-5">
+                <SheetHeader className="pr-12">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                      <GitBranch className="h-3.5 w-3.5" />
+                      Trilha Personalizada &bull; Fluxo de Substatus
+                    </div>
+                    <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                      {trilhaStatus.etapas.length} etapa(s) &bull;{" "}
+                      {trilhaStatus.etapas.reduce(
+                        (acc, et) => acc + (et.opcoes?.length || 0),
+                        0
+                      )}{" "}
+                      substatus
+                    </span>
+                  </div>
+                  <SheetTitle>Configurar Trilha de Status</SheetTitle>
+                  <SheetDescription>
+                    &ldquo;Pendente&rdquo; é sempre o ponto de partida. Configure livremente as etapas seguintes, defina para qual status macro cada substatus altera, adicione alternativas com &ldquo;OU&rdquo;, marque etapas puláveis e escolha as cores exibidas na tratativa.
+                  </SheetDescription>
+                </SheetHeader>
+
+                {/* Pré-visualização ao vivo do fluxo configurado */}
+                <div className="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Pré-visualização na Tratativa
+                    </span>
+                    <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                      Suspenso e Cancelado disponíveis a qualquer momento
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {trilhaStatus.etapas.map((etapa, eIdx) => (
+                      <React.Fragment key={etapa.id || eIdx}>
+                        <div
+                          className={cn(
+                            "inline-flex flex-wrap items-center gap-1 rounded-lg px-1.5 py-1",
+                            (etapa.opcoes?.length || 0) > 1
+                              ? "border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-950/60"
+                              : ""
+                          )}
+                        >
+                          {(etapa.opcoes || []).map((opt, oIdx) => {
+                            const c = getTrilhaColorConfig(opt.cor);
+                            return (
+                              <React.Fragment key={opt.id || oIdx}>
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+                                    c.badgeClass
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full shrink-0",
+                                      c.dotClass
+                                    )}
+                                  />
+                                  <span>
+                                    {opt.nome?.trim() || "Sem nome"}
+                                  </span>
+                                </span>
+                                {oIdx < (etapa.opcoes?.length || 0) - 1 && (
+                                  <span className="text-[9px] font-bold uppercase text-zinc-400 px-0.5">
+                                    OU
+                                  </span>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                          {etapa.pulavel && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300">
+                              <SkipForward className="h-2.5 w-2.5" />
+                              Pulável
+                            </span>
+                          )}
+                        </div>
+                        {eIdx < trilhaStatus.etapas.length - 1 && (
+                          <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Barra de Ação: Nova Etapa */}
+                <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-3.5 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Etapas da Trilha
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Adicione etapas sequenciais e, dentro delas, uma ou mais opções (OU).
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleAddEtapaTrilha}
+                    disabled={!podeGerenciarSolicitacoes}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Nova Etapa
+                  </Button>
+                </div>
+
+                {/* Lista de Etapas */}
+                <div className="space-y-3.5 pb-6">
+                  {trilhaStatus.etapas.map((etapa, etapaIdx) => {
+                    const isInicial = etapaIdx === 0 || Boolean(etapa.inicial);
+                    const hasOrOptions = (etapa.opcoes?.length || 0) > 1;
+                    const isLastEtapa =
+                      etapaIdx === trilhaStatus.etapas.length - 1;
+
+                    return (
+                      <div
+                        key={etapa.id || etapaIdx}
+                        className={cn(
+                          "rounded-xl border p-4 shadow-xs space-y-3.5",
+                          isInicial
+                            ? "border-amber-500/35 bg-amber-500/[0.04] dark:border-amber-500/25 dark:bg-amber-500/[0.06]"
+                            : "border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                        )}
+                      >
+                        {/* Cabeçalho da Etapa */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3 dark:border-zinc-800/80">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
+                              #{etapaIdx + 1}
+                            </span>
+
+                            {isInicial ? (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                <Lock className="h-3 w-3" />
+                                Status Inicial Fixo
+                              </span>
+                            ) : (
+                              <>
+                                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                  Etapa {etapaIdx + 1}
+                                </span>
+                                {hasOrOptions && (
+                                  <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                    Opções &ldquo;OU&rdquo; (
+                                    {etapa.opcoes.length})
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
+
+                          {/* Controles da Etapa (Pulável, Mover, Excluir) */}
+                          {!isInicial && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={!podeGerenciarSolicitacoes}
+                                onClick={() =>
+                                  handleToggleEtapaPulavel(etapaIdx)
+                                }
+                                title={
+                                  etapa.pulavel
+                                    ? "Esta etapa pode ser pulada na tratativa (clique para tornar obrigatória)"
+                                    : "Esta etapa é obrigatória na sequência (clique para permitir pular)"
+                                }
+                                className={cn(
+                                  "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-all cursor-pointer",
+                                  etapa.pulavel
+                                    ? "border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                )}
+                              >
+                                <SkipForward className="h-3 w-3" />
+                                {etapa.pulavel ? "Pulável: Sim" : "Pulável: Não"}
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={
+                                  etapaIdx <= 1 || !podeGerenciarSolicitacoes
+                                }
+                                onClick={() =>
+                                  handleMoveEtapaTrilha(etapaIdx, "up")
+                                }
+                                title="Mover etapa para cima"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  isLastEtapa || !podeGerenciarSolicitacoes
+                                }
+                                onClick={() =>
+                                  handleMoveEtapaTrilha(etapaIdx, "down")
+                                }
+                                title="Mover etapa para baixo"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!podeGerenciarSolicitacoes}
+                                onClick={() =>
+                                  handleRemoveEtapaTrilha(etapaIdx)
+                                }
+                                title="Remover etapa"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Opções (Substatus) da Etapa */}
+                        <div className="space-y-2.5">
+                          {(etapa.opcoes || []).map((opcao, opcaoIdx) => {
+                            const corCfg = getTrilhaColorConfig(opcao.cor);
+                            const macroCfg = getStatusMacroConfig(
+                              opcao.statusMacro
+                            );
+
+                            return (
+                              <React.Fragment key={opcao.id || opcaoIdx}>
+                                {opcaoIdx > 0 && (
+                                  <div className="flex items-center gap-2 py-0.5">
+                                    <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                    <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                      OU
+                                    </span>
+                                    <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                  </div>
+                                )}
+
+                                <div className="rounded-lg border border-zinc-200/90 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60 space-y-3">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span
+                                        className={cn(
+                                          "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                                          corCfg.badgeClass
+                                        )}
+                                      >
+                                        <span
+                                          className={cn(
+                                            "h-1.5 w-1.5 rounded-full shrink-0",
+                                            corCfg.dotClass
+                                          )}
+                                        />
+                                        <span className="truncate max-w-[140px]">
+                                          {opcao.nome?.trim() || "Novo Substatus"}
+                                        </span>
+                                      </span>
+                                      <span className="text-[10px] text-zinc-400">
+                                        &rarr; {macroCfg.label}
+                                      </span>
+                                      {!isInicial &&
+                                        (typeof opcao.exigeTipoConclusao ===
+                                        "boolean"
+                                          ? opcao.exigeTipoConclusao
+                                          : opcao.statusMacro ===
+                                            "concluído") && (
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
+                                            Tipo de conclusão
+                                          </span>
+                                        )}
+                                    </div>
+
+                                    {!isInicial &&
+                                      (etapa.opcoes?.length || 0) > 1 && (
+                                        <button
+                                          type="button"
+                                          disabled={!podeGerenciarSolicitacoes}
+                                          onClick={() =>
+                                            handleRemoveOpcaoTrilha(
+                                              etapaIdx,
+                                              opcaoIdx
+                                            )
+                                          }
+                                          title="Remover opção"
+                                          className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400 cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                      )}
+                                  </div>
+
+                                  {/* Nome e Status Macro */}
+                                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                    <div className="sm:col-span-6 space-y-1">
+                                      <Label className="text-[11px] text-zinc-500">
+                                        Nome do Substatus
+                                      </Label>
+                                      <Input
+                                        type="text"
+                                        disabled={isInicial}
+                                        placeholder="Ex.: Em Tratativa, Em Campo, Guincho..."
+                                        value={opcao.nome}
+                                        onChange={(e) =>
+                                          handleUpdateOpcaoTrilha(
+                                            etapaIdx,
+                                            opcaoIdx,
+                                            "nome",
+                                            e.target.value
+                                          )
+                                        }
+                                        className={cn(
+                                          "h-8 text-xs bg-white dark:bg-zinc-900",
+                                          isInicial &&
+                                            "opacity-75 cursor-not-allowed"
+                                        )}
+                                      />
+                                    </div>
+
+                                    <div className="sm:col-span-6 space-y-1">
+                                      <Label className="text-[11px] text-zinc-500">
+                                        Altera status principal para
+                                      </Label>
+                                      <div className="grid grid-cols-3 gap-1">
+                                        {STATUS_MACRO_OPCOES.map((macro) => {
+                                          const active =
+                                            opcao.statusMacro === macro.value;
+                                          return (
+                                            <button
+                                              key={macro.value}
+                                              type="button"
+                                              disabled={
+                                                isInicial ||
+                                                !podeGerenciarSolicitacoes
+                                              }
+                                              onClick={() =>
+                                                handleUpdateOpcaoTrilha(
+                                                  etapaIdx,
+                                                  opcaoIdx,
+                                                  "statusMacro",
+                                                  macro.value
+                                                )
+                                              }
+                                              title={macro.description}
+                                              className={cn(
+                                                "h-8 rounded-md border px-1.5 text-[10px] font-semibold transition-all truncate",
+                                                isInicial
+                                                  ? "cursor-not-allowed opacity-75"
+                                                  : "cursor-pointer",
+                                                active
+                                                  ? macro.activeClass
+                                                  : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                              )}
+                                            >
+                                              {macro.shortLabel}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Seletor de Cor do Substatus */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                                      <Palette className="h-3 w-3" />
+                                      Cor na tratativa:
+                                      <strong className="text-zinc-700 dark:text-zinc-200">
+                                        {corCfg.label}
+                                      </strong>
+                                    </span>
+
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      {TRILHA_CORES.map((cor) => {
+                                        const isSelected = opcao.cor === cor.id;
+                                        return (
+                                          <button
+                                            key={cor.id}
+                                            type="button"
+                                            disabled={!podeGerenciarSolicitacoes}
+                                            onClick={() =>
+                                              handleUpdateOpcaoTrilha(
+                                                etapaIdx,
+                                                opcaoIdx,
+                                                "cor",
+                                                cor.id
+                                              )
+                                            }
+                                            title={cor.label}
+                                            className={cn(
+                                              "h-5 w-5 rounded-full flex items-center justify-center transition-all cursor-pointer border",
+                                              isSelected
+                                                ? "ring-2 ring-zinc-900 dark:ring-white scale-110 border-white dark:border-zinc-900"
+                                                : "border-transparent opacity-70 hover:opacity-100 hover:scale-105"
+                                            )}
+                                            style={{ backgroundColor: cor.hex }}
+                                          >
+                                            {isSelected && (
+                                              <Check className="h-3 w-3 text-white drop-shadow-xs" />
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* Exigir tipo de conclusão ao selecionar este substatus */}
+                                  {!isInicial && (() => {
+                                    const exigeConclusao =
+                                      typeof opcao.exigeTipoConclusao === "boolean"
+                                        ? opcao.exigeTipoConclusao
+                                        : opcao.statusMacro === "concluído";
+                                    return (
+                                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-200/70 dark:border-zinc-800/70">
+                                        <label className="inline-flex items-center gap-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
+                                          <input
+                                            type="checkbox"
+                                            disabled={!podeGerenciarSolicitacoes}
+                                            checked={exigeConclusao}
+                                            onChange={(e) =>
+                                              handleUpdateOpcaoTrilha(
+                                                etapaIdx,
+                                                opcaoIdx,
+                                                "exigeTipoConclusao",
+                                                e.target.checked
+                                              )
+                                            }
+                                            className="h-3.5 w-3.5 rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 dark:border-zinc-700 dark:bg-zinc-900"
+                                          />
+                                          <span>
+                                            Exigir tipo de conclusão ao selecionar este substatus
+                                          </span>
+                                        </label>
+                                      </div>
+                                    );
+                                  })()}
+                                </div>
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+
+                        {/* Botão para adicionar alternativa "OU" dentro desta etapa */}
+                        {!isInicial && (
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                              {etapa.pulavel
+                                ? "Analista poderá avançar para esta etapa ou pular para a próxima."
+                                : "Etapa obrigatória antes de avançar para etapas posteriores."}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={!podeGerenciarSolicitacoes}
+                              onClick={() => handleAddOpcaoTrilha(etapaIdx)}
+                              className="h-7 px-2.5 text-[11px] shrink-0"
+                            >
+                              <Plus className="h-3 w-3" />
+                              Adicionar opção (OU)
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleAddEtapaTrilha}
+                    disabled={!podeGerenciarSolicitacoes}
+                    className="w-full border-dashed h-10 text-xs"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Adicionar Nova Etapa à Trilha
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <SheetContent onClose={() => setSheetOpen(false)}>
           <div className="space-y-6">
             <SheetHeader>
@@ -1818,6 +2649,29 @@ export default function GerenciaSolicitacoesPage() {
                 </div>
               </div>
 
+              {/* Consideração Financeira */}
+              <div className="space-y-2">
+                <Label htmlFor="sheet-solic-consideracao-financeira">
+                  Consideração Financeira
+                </Label>
+                <SearchableSelect
+                  id="sheet-solic-consideracao-financeira"
+                  name="consideracaoFinanceira"
+                  value={consideracaoFinanceira}
+                  onValueChange={(val) =>
+                    setConsideracaoFinanceira(val || "inicio")
+                  }
+                  options={CONSIDERACAO_FINANCEIRA_OPCOES}
+                  placeholder="Selecione o momento..."
+                  searchPlaceholder="Buscar opção..."
+                  emptyMessage="Nenhuma opção encontrada."
+                  icon={Coins}
+                />
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Define no faturamento se a solicitação é considerada quando é aberta ou quando é concluída
+                </p>
+              </div>
+
               {/* Seção de Tipos de Conclusão (Array de Strings) */}
               <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
                 <div className="space-y-0.5">
@@ -1874,39 +2728,287 @@ export default function GerenciaSolicitacoesPage() {
                 </div>
 
                 {tiposConclusao.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {tiposConclusao.map((conclusao, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 shadow-2xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                      >
-                        <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>{conclusao}</span>
-                        <button
-                          type="button"
-                          disabled={!podeGerenciarSolicitacoes}
-                          onClick={() => handleRemoveTipoConclusao(idx)}
-                          className={cn(
-                            "ml-1 rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-500 dark:hover:bg-zinc-800",
-                            !podeGerenciarSolicitacoes
-                              ? "opacity-50 cursor-not-allowed pointer-events-auto"
-                              : "cursor-pointer"
-                          )}
-                          title={
-                            !podeGerenciarSolicitacoes
-                              ? "Sem permissão (gerenciar_solicitacoes = true)"
-                              : "Remover"
-                          }
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                  (() => {
+                    const substatusDisponiveis = trilhaStatus.ativa
+                      ? (trilhaStatus.etapas || [])
+                          .filter((et) => !et.inicial)
+                          .flatMap((et) => et.opcoes || [])
+                          .filter(
+                            (op) =>
+                              op.id &&
+                              op.nome?.trim() &&
+                              op.statusMacro === "concluído"
+                          )
+                      : [];
+
+                    if (substatusDisponiveis.length === 0) {
+                      return (
+                        <div className="space-y-2 pt-1">
+                          <div className="flex flex-wrap gap-2">
+                            {tiposConclusao.map((conclusao, idx) => (
+                              <span
+                                key={idx}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 shadow-2xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                              >
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                <span>{conclusao}</span>
+                                <button
+                                  type="button"
+                                  disabled={!podeGerenciarSolicitacoes}
+                                  onClick={() => handleRemoveTipoConclusao(idx)}
+                                  className={cn(
+                                    "ml-1 rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-500 dark:hover:bg-zinc-800",
+                                    !podeGerenciarSolicitacoes
+                                      ? "opacity-50 cursor-not-allowed pointer-events-auto"
+                                      : "cursor-pointer"
+                                  )}
+                                  title={
+                                    !podeGerenciarSolicitacoes
+                                      ? "Sem permissão (gerenciar_solicitacoes = true)"
+                                      : "Remover"
+                                  }
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {trilhaStatus.ativa
+                              ? "Nenhum substatus com status principal \"Concluído\" na trilha: estes tipos de conclusão serão solicitados ao finalizar como \"Concluído\"."
+                              : "Trilha padrão ativa: estes tipos de conclusão serão solicitados ao finalizar como \"Concluído\"."}
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-2.5 pt-1">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          Selecione em quais substatus da trilha personalizada cada tipo de conclusão estará disponível:
+                        </p>
+                        {tiposConclusao.map((conclusao, idx) => {
+                          const selecionados = Array.isArray(
+                            tiposConclusaoSubstatus[conclusao]
+                          )
+                            ? tiposConclusaoSubstatus[conclusao]
+                            : [];
+                          return (
+                            <div
+                              key={idx}
+                              className="rounded-lg border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  <span>{conclusao}</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={!podeGerenciarSolicitacoes}
+                                  onClick={() => handleRemoveTipoConclusao(idx)}
+                                  className={cn(
+                                    "rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-500 dark:hover:bg-zinc-800",
+                                    !podeGerenciarSolicitacoes
+                                      ? "opacity-50 cursor-not-allowed pointer-events-auto"
+                                      : "cursor-pointer"
+                                  )}
+                                  title={
+                                    !podeGerenciarSolicitacoes
+                                      ? "Sem permissão (gerenciar_solicitacoes = true)"
+                                      : "Remover"
+                                  }
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="flex flex-wrap gap-1.5">
+                                {substatusDisponiveis.map((op) => {
+                                  const isLinked = selecionados.includes(op.id);
+                                  const corCfg = getTrilhaColorConfig(op.cor);
+                                  return (
+                                    <button
+                                      key={op.id}
+                                      type="button"
+                                      disabled={!podeGerenciarSolicitacoes}
+                                      onClick={() =>
+                                        handleToggleTipoConclusaoSubstatus(
+                                          conclusao,
+                                          op.id
+                                        )
+                                      }
+                                      className={cn(
+                                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-all",
+                                        !podeGerenciarSolicitacoes
+                                          ? "opacity-60 cursor-not-allowed"
+                                          : "cursor-pointer",
+                                        isLinked
+                                          ? corCfg.activeStepClass
+                                          : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700"
+                                      )}
+                                    >
+                                      <span
+                                        className={cn(
+                                          "h-1.5 w-1.5 rounded-full shrink-0",
+                                          corCfg.dotClass
+                                        )}
+                                      />
+                                      <span>{op.nome}</span>
+                                      {isLinked && (
+                                        <Check className="h-3 w-3 shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()
                 ) : (
                   <p className="text-[11px] italic text-zinc-400 pt-1">
                     Nenhum tipo de conclusão adicionado ainda.
                   </p>
+                )}
+              </div>
+
+              {/* Seção de Trilha Personalizável de Status */}
+              <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-0.5 flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <GitBranch className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <Label className="text-sm font-semibold">
+                        Trilha de Status (Personalizável)
+                      </Label>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                          trilhaStatus.ativa
+                            ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30"
+                            : "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                        )}
+                      >
+                        {trilhaStatus.ativa
+                          ? `Ativa (${trilhaStatus.etapas.length} etapas)`
+                          : "Fluxo Padrão"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Defina substatus personalizados, alternativas &ldquo;OU&rdquo;, etapas puláveis e cores para a tela de tratativa.
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={trilhaStatus.ativa ? "outline" : "secondary"}
+                    disabled={!podeGerenciarSolicitacoes}
+                    onClick={handleToggleTrilhaAtiva}
+                    className="h-8 px-3 text-xs shrink-0"
+                  >
+                    {trilhaStatus.ativa ? (
+                      <>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Usar Padrão
+                      </>
+                    ) : (
+                      <>
+                        <GitBranch className="h-3.5 w-3.5" />
+                        Personalizar Trilha
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {trilhaStatus.ativa ? (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+                      {trilhaStatus.etapas.map((etapa, eIdx) => (
+                        <React.Fragment key={etapa.id || eIdx}>
+                          <div
+                            className={cn(
+                              "inline-flex flex-wrap items-center gap-1 rounded-md",
+                              (etapa.opcoes?.length || 0) > 1
+                                ? "border border-dashed border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5"
+                                : ""
+                            )}
+                          >
+                            {(etapa.opcoes || []).map((opt, oIdx) => {
+                              const c = getTrilhaColorConfig(opt.cor);
+                              return (
+                                <React.Fragment key={opt.id || oIdx}>
+                                  <span
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium",
+                                      c.badgeClass
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "h-1.5 w-1.5 rounded-full shrink-0",
+                                        c.dotClass
+                                      )}
+                                    />
+                                    {opt.nome?.trim() || "Sem nome"}
+                                  </span>
+                                  {oIdx < (etapa.opcoes?.length || 0) - 1 && (
+                                    <span className="text-[9px] font-bold uppercase text-zinc-400">
+                                      OU
+                                    </span>
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
+                            {etapa.pulavel && (
+                              <span
+                                title="Etapa pulável"
+                                className="inline-flex items-center text-[9px] font-semibold text-zinc-500 dark:text-zinc-400"
+                              >
+                                <SkipForward className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                          </div>
+                          {eIdx < trilhaStatus.etapas.length - 1 && (
+                            <ChevronRight className="h-3 w-3 text-zinc-400 shrink-0" />
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Suspenso e Cancelado permanecem disponíveis a qualquer momento.
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={trilhaSheetOpen ? "default" : "outline"}
+                        onClick={() => {
+                          setTrilhaSheetOpen((prev) => {
+                            const next = !prev;
+                            if (next) setChecklistSheetOpen(false);
+                            return next;
+                          });
+                        }}
+                        className="h-7 px-2.5 text-[11px] shrink-0"
+                      >
+                        <Settings2 className="h-3 w-3" />
+                        {trilhaSheetOpen ? "Ocultar Trilha" : "Configurar Trilha"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-zinc-200 bg-white/60 px-3 py-2.5 text-[11px] text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400">
+                    Fluxo padrão ativo:{" "}
+                    <strong className="text-zinc-700 dark:text-zinc-300">
+                      Pendente &rarr; Em Tratativa &rarr; Campo (opcional) &rarr; Concluído
+                    </strong>{" "}
+                    (Suspenso ou Cancelado a qualquer momento).
+                  </div>
                 )}
               </div>
 
@@ -2009,7 +3111,11 @@ export default function GerenciaSolicitacoesPage() {
                                 checklistSheetOpen ? "default" : "outline"
                               }
                               onClick={() =>
-                                setChecklistSheetOpen((prev) => !prev)
+                                setChecklistSheetOpen((prev) => {
+                                  const next = !prev;
+                                  if (next) setTrilhaSheetOpen(false);
+                                  return next;
+                                })
                               }
                               className="h-7 px-2.5 text-[11px]"
                             >

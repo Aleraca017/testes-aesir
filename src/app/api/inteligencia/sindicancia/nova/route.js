@@ -23,6 +23,153 @@ import {
 
 const ROTA_PERMISSAO = "inteligencia-sindicancia-nova";
 const SCI2_POST_TIMEOUT_MS = 25_000;
+const CONFIG_COLLECTION = "config_sindicancias";
+const DISTRIBUICAO_DOC_ID = "distribuicao";
+
+function sanitizeUidList(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const list = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const uid = item.trim();
+    if (!uid || seen.has(uid)) continue;
+    seen.add(uid);
+    list.push(uid);
+  }
+  return list;
+}
+
+/**
+ * Seleciona atomicamente o próximo analista elegível na fila circular (round-robin).
+ * - Considera apenas usuários ativos, não-clientes, com sindicante === true e sindicanteIdSci2 válido.
+ * - Garante que, havendo 2 ou mais analistas, nunca repete o analista da última distribuição.
+ * - Move o analista escolhido para o final da fila em config_sindicancias/distribuicao.
+ */
+async function reservarProximoAnalista() {
+  const usuariosSnap = await adminDb
+    .collection("usuarios")
+    .where("sindicante", "==", true)
+    .select("nome", "email", "ativo", "clienteId", "role", "sindicanteIdSci2")
+    .get();
+
+  const elegiveis = [];
+  usuariosSnap.forEach((doc) => {
+    const data = doc.data() || {};
+    if (data.ativo === false) return;
+    if (data.clienteId || data.role === "cliente") return;
+    const sindicanteIdSci2 = toPositiveInt(data.sindicanteIdSci2);
+    if (sindicanteIdSci2 === null) return;
+
+    const nome =
+      toTrimmedString(data.nome) ||
+      toTrimmedString(data.email) ||
+      "Analista sem nome";
+
+    elegiveis.push({
+      uid: doc.id,
+      nome,
+      sindicanteIdSci2,
+    });
+  });
+
+  if (elegiveis.length === 0) {
+    return null;
+  }
+
+  elegiveis.sort((a, b) => {
+    const byName = a.nome.localeCompare(b.nome, "pt-BR");
+    return byName !== 0 ? byName : a.uid.localeCompare(b.uid);
+  });
+
+  const elegiveisMap = new Map(elegiveis.map((a) => [a.uid, a]));
+  const distRef = adminDb.collection(CONFIG_COLLECTION).doc(DISTRIBUICAO_DOC_ID);
+
+  return await adminDb.runTransaction(async (tx) => {
+    const distSnap = await tx.get(distRef);
+    const distData = distSnap.exists ? distSnap.data() || {} : {};
+    const filaSalva = sanitizeUidList(distData.fila);
+    const ultimoAnalistaUid = toTrimmedString(distData.ultimoAnalistaUid);
+
+    const filaExistente = filaSalva.filter((uid) => elegiveisMap.has(uid));
+    const filaExistenteSet = new Set(filaExistente);
+    const novosUids = elegiveis
+      .map((a) => a.uid)
+      .filter((uid) => !filaExistenteSet.has(uid));
+
+    const filaReconciliada = [...novosUids, ...filaExistente];
+
+    if (
+      filaReconciliada.length >= 2 &&
+      ultimoAnalistaUid &&
+      filaReconciliada[0] === ultimoAnalistaUid
+    ) {
+      filaReconciliada.push(filaReconciliada.shift());
+    }
+
+    const escolhidoUid = filaReconciliada[0];
+    const escolhido = elegiveisMap.get(escolhidoUid);
+    const novaFila = [...filaReconciliada.slice(1), escolhidoUid];
+
+    tx.set(
+      distRef,
+      {
+        fila: novaFila,
+        ultimoAnalistaUid: escolhido.uid,
+        ultimoAnalistaNome: escolhido.nome,
+        ultimoAnalistaSci2Id: escolhido.sindicanteIdSci2,
+        ultimaDistribuicaoEm: Timestamp.now(),
+      },
+      { merge: true }
+    );
+
+    return {
+      analista: escolhido,
+      previousState: {
+        fila: filaSalva,
+        ultimoAnalistaUid,
+        ultimoAnalistaNome: toTrimmedString(distData.ultimoAnalistaNome),
+        ultimoAnalistaSci2Id: toPositiveInt(distData.ultimoAnalistaSci2Id),
+      },
+    };
+  });
+}
+
+/**
+ * Em caso de falha ao criar a sindicância no SCI2, devolve o analista reservado
+ * para a frente da fila (best-effort) para que ele não perca a vez.
+ */
+async function reverterReservaAnalista(escolhidoUid, previousState) {
+  try {
+    const distRef = adminDb
+      .collection(CONFIG_COLLECTION)
+      .doc(DISTRIBUICAO_DOC_ID);
+    await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(distRef);
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      const filaAtual = sanitizeUidList(data.fila).filter(
+        (uid) => uid !== escolhidoUid
+      );
+      const novaFila = [escolhidoUid, ...filaAtual];
+
+      const patch = { fila: novaFila };
+      if (toTrimmedString(data.ultimoAnalistaUid) === escolhidoUid) {
+        patch.ultimoAnalistaUid = previousState?.ultimoAnalistaUid || "";
+        patch.ultimoAnalistaNome = previousState?.ultimoAnalistaNome || "";
+        patch.ultimoAnalistaSci2Id =
+          previousState?.ultimoAnalistaSci2Id ?? null;
+      }
+
+      tx.set(distRef, patch, { merge: true });
+    });
+  } catch (err) {
+    console.error(
+      "[SINDICANCIA_NOVA_ROLLBACK_FILA_WARN]",
+      err?.code || err?.message
+    );
+  }
+}
 
 function stripUndefinedDeep(value) {
   if (value === undefined) return null;
@@ -331,6 +478,46 @@ export async function POST(request) {
       placaCheck.normalized
     );
 
+    // Valida que o cliente selecionado existe no banco com sci2_cliId válido
+    const clienteSnap = await adminDb
+      .collection(CLIENTES_COLLECTION)
+      .where("sci2_cliId", "==", cliId)
+      .limit(1)
+      .select("nome")
+      .get();
+
+    if (clienteSnap.empty) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          field: "cliId",
+          error:
+            "Cliente não encontrado ou sem vínculo SCI2 válido no cadastro de clientes.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const matchedClienteDocId = clienteSnap.docs[0].id;
+    const matchedClienteNome = toTrimmedString(
+      clienteSnap.docs[0].data()?.nome
+    );
+
+    // Distribuição automática em fila circular (obrigatório ter analista ativo com vínculo SCI2)
+    const reservaAnalista = await reservarProximoAnalista();
+    if (!reservaAnalista?.analista) {
+      return NextResponse.json(
+        {
+          code: "NO_ANALYST_AVAILABLE",
+          error:
+            "Nenhum analista de sindicância ativo com vínculo no SCI2 está configurado. Configure ao menos um analista em Configurações de Sindicância antes de abrir novas sindicâncias.",
+        },
+        { status: 422 }
+      );
+    }
+
+    const analistaDistribuido = reservaAnalista.analista;
+
     const sci2RequestPayload = {
       cliId,
       itpId,
@@ -344,6 +531,7 @@ export async function POST(request) {
       inqBrand,
       inqModel,
       inqDescription,
+      usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
       solicitante: {
         nome: solicitanteNome,
         email: solicitanteEmailCheck.value,
@@ -351,23 +539,37 @@ export async function POST(request) {
       referenciaExterna,
     };
 
-    const sci2Response = await fetch(`${baseUrl}/sindicancias`, {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(sci2RequestPayload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(SCI2_POST_TIMEOUT_MS),
-    });
+    let sci2Response;
+    try {
+      sci2Response = await fetch(`${baseUrl}/sindicancias`, {
+        method: "POST",
+        headers: {
+          "x-api-key": apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(sci2RequestPayload),
+        cache: "no-store",
+        signal: AbortSignal.timeout(SCI2_POST_TIMEOUT_MS),
+      });
+    } catch (fetchErr) {
+      await reverterReservaAnalista(
+        analistaDistribuido.uid,
+        reservaAnalista.previousState
+      );
+      throw fetchErr;
+    }
 
     const sci2RawBody = await sci2Response
       .json()
       .catch(async () => await sci2Response.text().catch(() => null));
 
     if (!sci2Response.ok) {
+      await reverterReservaAnalista(
+        analistaDistribuido.uid,
+        reservaAnalista.previousState
+      );
+
       const upstreamError = extractSci2ErrorMessage(
         sci2RawBody,
         sci2Response.status
@@ -378,6 +580,7 @@ export async function POST(request) {
           status: sci2Response.status,
           cliId,
           placa: placaCheck.normalized,
+          usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
           message: upstreamError,
         })
       );
@@ -397,32 +600,16 @@ export async function POST(request) {
     const parsedSci2 = parseSci2CreationResponse(sci2RawBody);
     const uid = auth.access.uid;
 
-    // Só lê usuário e cliente no Firestore após confirmação de criação no SCI2 (economia de leituras)
+    // Só lê usuário no Firestore após confirmação de criação no SCI2 (economia de leituras)
     let criadorNome = "Usuário";
-    let matchedClienteDocId = null;
-    let matchedClienteNome = "";
 
     try {
-      const [userSnap, clienteSnap] = await Promise.all([
-        adminDb.collection("usuarios").doc(uid).get(),
-        adminDb
-          .collection(CLIENTES_COLLECTION)
-          .where("sci2_cliId", "==", cliId)
-          .limit(1)
-          .select("nome")
-          .get(),
-      ]);
+      const userSnap = await adminDb.collection("usuarios").doc(uid).get();
 
       if (userSnap.exists) {
         const u = userSnap.data() || {};
         criadorNome =
           toTrimmedString(u.nome) || toTrimmedString(u.email) || "Usuário";
-      }
-
-      if (!clienteSnap.empty) {
-        const cDoc = clienteSnap.docs[0];
-        matchedClienteDocId = cDoc.id;
-        matchedClienteNome = toTrimmedString(cDoc.data()?.nome);
       }
     } catch (lookupErr) {
       console.error(
@@ -448,7 +635,9 @@ export async function POST(request) {
       nomeCliente: clienteNome || matchedClienteNome || "",
       clienteId: cliId,
       ...(matchedClienteDocId ? { clienteDocId: matchedClienteDocId } : {}),
-      nomeAnalista: "",
+      nomeAnalista: analistaDistribuido.nome,
+      analistaUid: analistaDistribuido.uid,
+      usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
       nomeTipoSindicancia: tipoEventoLabel,
       itpId,
       nomeTipoVeiculo: tipoVeiculoLabel,
@@ -482,8 +671,8 @@ export async function POST(request) {
           status: "Pendente",
           observacao:
             parsedSci2.inqReportNumber !== null
-              ? `Sindicância aberta via AESIR e criada no SCi2 (#${parsedSci2.inqReportNumber}).`
-              : "Sindicância aberta via AESIR e criada no SCi2.",
+              ? `Sindicância aberta via AESIR, criada no SCi2 (#${parsedSci2.inqReportNumber}) e distribuída para ${analistaDistribuido.nome}.`
+              : `Sindicância aberta via AESIR, criada no SCi2 e distribuída para ${analistaDistribuido.nome}.`,
         },
       ],
     });
@@ -532,6 +721,9 @@ export async function POST(request) {
       cliId,
       placa: placaCheck.normalized,
       referenciaExterna,
+      analistaUid: analistaDistribuido.uid,
+      nomeAnalista: analistaDistribuido.nome,
+      usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
     });
 
     return NextResponse.json(
@@ -545,6 +737,8 @@ export async function POST(request) {
         referenciaExterna,
         placa: placaCheck.normalized,
         clienteNome: clienteNome || matchedClienteNome || "",
+        nomeAnalista: analistaDistribuido.nome,
+        usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
         solicitante: {
           nome: solicitanteNome,
           email: solicitanteEmailCheck.value,

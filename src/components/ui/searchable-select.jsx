@@ -239,12 +239,12 @@ export function SearchableSelect({
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
             className={cn(
-              "absolute left-0 top-full z-50 mt-1.5 w-full rounded-xl border border-zinc-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95 dark:shadow-2xl",
+              "absolute left-0 top-full z-50 mt-1.5 flex w-full flex-col rounded-xl border border-zinc-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95 dark:shadow-2xl",
               popoverClassName
             )}
           >
             {/* Input de Busca Integrada */}
-            <div className="relative mb-1 flex items-center border-b border-zinc-100 px-2 pb-1.5 dark:border-zinc-800/80">
+            <div className="relative mb-1 flex shrink-0 items-center border-b border-zinc-100 px-2 pb-1.5 dark:border-zinc-800/80">
               <Search className="pointer-events-none h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
               <input
                 ref={searchInputRef}
@@ -269,7 +269,7 @@ export function SearchableSelect({
             <div
               id={listboxId}
               role="listbox"
-              className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5 scrollbar-thin"
+              className="min-h-0 flex-1 max-h-60 overflow-y-auto overscroll-contain space-y-0.5 pr-0.5 scrollbar-thin"
             >
               {/* Opção especial de Limpar / Reset (ex.: "Interno") */}
               {clearOptionLabel && (

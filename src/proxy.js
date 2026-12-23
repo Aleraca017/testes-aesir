@@ -48,7 +48,8 @@ export async function proxy(request) {
     pathname === "/" ||
     pathname.startsWith("/api/auth/") ||
     pathname === "/public/telecom/relatorios/preencher" ||
-    pathname === "/api/public/telecom/relatorios/preencher";
+    pathname === "/api/public/telecom/relatorios/preencher" ||
+    pathname === "/api/webhooks/forum";
 
   if (!isPublic) {
     const sessionCookie = readSessionCookieFromStore(request.cookies);

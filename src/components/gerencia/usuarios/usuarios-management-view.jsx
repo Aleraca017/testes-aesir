@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
+import { CLIENT_PORTAL_LEAF_ROUTE_IDS } from "@/lib/client-access-routes";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const INTERNAL_ROLE_OPTIONS = [
@@ -747,6 +748,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
         labels.push("Webmon Dashboards");
       if (perms.includes("webmonitoramento-feed"))
         labels.push("Webmon Feed (SSE)");
+      if (perms.includes("inteligencia-sindicancia-nova"))
+        labels.push("Nova Sindicância");
       return labels.length > 0
         ? labels.join(" • ")
         : "Sem rotas de portal habilitadas";
@@ -1136,14 +1139,16 @@ export function UsuariosManagementView({ mode = "interno" }) {
                                             Webmon Feed (SSE)
                                           </span>
                                         )}
+                                      {Array.isArray(u.grupoPermissoes) &&
+                                        u.grupoPermissoes.includes(
+                                          "inteligencia-sindicancia-nova"
+                                        ) && (
+                                          <span className="rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
+                                            Nova Sindicância
+                                          </span>
+                                        )}
                                       {(!Array.isArray(u.grupoPermissoes) ||
-                                        ![
-                                          "tickets-cliente-nova",
-                                          "tickets-cliente-historico",
-                                          "webmonitoramento-configuracao",
-                                          "webmonitoramento-dashboards",
-                                          "webmonitoramento-feed",
-                                        ].some((r) =>
+                                        !CLIENT_PORTAL_LEAF_ROUTE_IDS.some((r) =>
                                           u.grupoPermissoes.includes(r)
                                         )) && (
                                         <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">

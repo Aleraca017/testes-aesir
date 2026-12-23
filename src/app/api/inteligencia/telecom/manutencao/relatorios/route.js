@@ -49,6 +49,8 @@ export function formatRelatorioSummary(id, data = {}) {
     criadoEm: serializeTimestamp(data.criadoEm),
     atualizadoEm: serializeTimestamp(data.atualizadoEm),
     criadoPorNome: typeof data.criadoPorNome === "string" ? data.criadoPorNome : "",
+    clienteId: typeof data.clienteId === "string" ? data.clienteId : "",
+    clienteNome: typeof data.clienteNome === "string" ? data.clienteNome : "",
     dadosBasicos: {
       siteId: db.siteId || "",
       siteNome: db.siteNome || "",
@@ -104,6 +106,8 @@ export async function GET(request) {
           id: doc.id,
           nome: typeof d.nome === "string" ? d.nome : "",
           msan: typeof d.msan === "string" ? d.msan : "",
+          clienteId: typeof d.clienteId === "string" ? d.clienteId.trim() : "",
+          clienteNome: typeof d.clienteNome === "string" ? d.clienteNome.trim() : "",
           detentora: typeof d.detentora === "string" ? d.detentora : "",
           endereco: typeof end.extenso === "string" ? end.extenso : "",
           uf: typeof end.uf === "string" ? end.uf : "",
@@ -360,6 +364,34 @@ export async function POST(request) {
         ? siteData.endereco
         : {};
 
+    const clienteId =
+      typeof siteData.clienteId === "string" ? siteData.clienteId.trim() : "";
+    let clienteNome =
+      typeof siteData.clienteNome === "string" ? siteData.clienteNome.trim() : "";
+
+    if (!clienteId) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          error:
+            "O site selecionado não possui cliente vinculado. Vincule um cliente ao site antes de criar o relatório.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!clienteNome) {
+      const clienteSnap = await adminDb
+        .collection("clientes")
+        .doc(clienteId)
+        .get();
+      if (clienteSnap.exists) {
+        const cData = clienteSnap.data() || {};
+        clienteNome =
+          typeof cData.nome === "string" ? cData.nome.trim() : "";
+      }
+    }
+
     const prestadorId =
       typeof raw?.prestadorId === "string" ? raw.prestadorId.trim() : "";
     let prestadorNome =
@@ -463,6 +495,8 @@ export async function POST(request) {
       atualizadoEm: agora,
       criadoPorUid: auth.access.uid,
       criadoPorNome,
+      clienteId,
+      clienteNome,
       status: "Pendente",
       token: tokenHash,
       tokenValido: true,
@@ -500,6 +534,8 @@ export async function POST(request) {
       uid: auth.access.uid,
       relatorioId: docRef.id,
       siteId,
+      clienteId,
+      clienteNome,
       prestadorId,
       tipoServico,
     });

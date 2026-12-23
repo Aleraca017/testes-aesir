@@ -40,6 +40,20 @@ function parseTelefoneInt(rawValue) {
   return { ok: true, value: parsed };
 }
 
+function parseSci2Id(rawValue) {
+  if (rawValue === null || rawValue === undefined || rawValue === "") {
+    return null;
+  }
+  if (typeof rawValue === "number") {
+    return Number.isFinite(rawValue) ? rawValue : null;
+  }
+  if (typeof rawValue === "string") {
+    const trimmed = rawValue.trim();
+    return trimmed ? trimmed : null;
+  }
+  return null;
+}
+
 function serializeTimestamp(ts) {
   if (!ts) return null;
   if (typeof ts?.toDate === "function") return ts.toDate().toISOString();
@@ -64,6 +78,7 @@ function formatAgenteResponse(id, data = {}) {
     uf: typeof data.uf === "string" ? data.uf : "",
     pais: typeof data.pais === "string" ? data.pais : "",
     observacoes: typeof data.observacoes === "string" ? data.observacoes : "",
+    sci2Id: parseSci2Id(data.sci2Id),
     ativo: data.ativo !== false,
     criadoEm: serializeTimestamp(data.criadoEm),
     atualizadoEm: serializeTimestamp(data.atualizadoEm),
@@ -110,19 +125,28 @@ function validateAndBuildAgenteFields(body) {
   const observacoes =
     typeof body?.observacoes === "string" ? body.observacoes.trim() : "";
 
+  const fields = {
+    nome,
+    nomeGrupo,
+    telefone: telefoneParsed.value,
+    chavePix,
+    localizacao: geoParsed.value,
+    cidade,
+    uf,
+    pais,
+    observacoes,
+  };
+
+  if (body?.sci2Id !== undefined) {
+    const parsedSci2Id = parseSci2Id(body.sci2Id);
+    if (parsedSci2Id !== null) {
+      fields.sci2Id = parsedSci2Id;
+    }
+  }
+
   return {
     ok: true,
-    fields: {
-      nome,
-      nomeGrupo,
-      telefone: telefoneParsed.value,
-      chavePix,
-      localizacao: geoParsed.value,
-      cidade,
-      uf,
-      pais,
-      observacoes,
-    },
+    fields,
   };
 }
 
@@ -231,6 +255,7 @@ export async function POST(request) {
       uf: docData.uf,
       pais: docData.pais,
       possuiLocalizacao: Boolean(docData.localizacao),
+      sci2Id: docData.sci2Id ?? null,
     });
 
     return NextResponse.json(
@@ -316,7 +341,8 @@ export async function PATCH(request) {
       body?.cidade !== undefined ||
       body?.uf !== undefined ||
       body?.pais !== undefined ||
-      body?.observacoes !== undefined;
+      body?.observacoes !== undefined ||
+      body?.sci2Id !== undefined;
 
     if (!hasAtivoToggle && !isEditingFields) {
       return NextResponse.json(

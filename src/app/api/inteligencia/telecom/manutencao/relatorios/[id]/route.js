@@ -1,10 +1,22 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { centraisDb, Timestamp } from "@/lib/firebase";
+import { adminDb, centraisDb, FieldValue, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 import { loadActiveRelatorioSchema } from "@/lib/relatorio-campo-config";
+import {
+  ORIGEM_FINALIZACAO_OPCOES,
+  DUPLA_VALIDACAO_OPCOES,
+} from "@/constants/relatorio-campo-schema";
+import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
+import {
+  PAGAMENTOS_COLLECTION,
+  formatPagamentoResponse,
+  listPagamentosPorReferencia,
+  notificarPowerAutomatePagamento,
+  validateAndBuildPagamentoDocument,
+} from "@/lib/pagamentos-server";
 import { formatRelatorioSummary } from "../route";
 
 const COLLECTION_NAME = "relatorios_manutencao";
@@ -188,6 +200,13 @@ export async function PATCH(request, context) {
     }
 
     if (body?.action === "finalizar_internamente") {
+      if (!adminDb) {
+        return NextResponse.json(
+          { code: "SERVER_ERROR", error: "Banco 'interno' indisponível." },
+          { status: 503 }
+        );
+      }
+
       if (existing.status !== "campoPreenchido") {
         return NextResponse.json(
           {
@@ -196,6 +215,37 @@ export async function PATCH(request, context) {
               "O relatório só pode ser finalizado internamente após o preenchimento em campo.",
           },
           { status: 400 }
+        );
+      }
+
+      if (
+        !body?.pagamento ||
+        typeof body.pagamento !== "object" ||
+        Array.isArray(body.pagamento)
+      ) {
+        return NextResponse.json(
+          {
+            code: "PAGAMENTO_REQUIRED",
+            error:
+              "O preenchimento do pagamento é obrigatório para concluir o relatório de manutenção.",
+          },
+          { status: 400 }
+        );
+      }
+
+      // Garante limite de 1 pagamento por relatório de manutenção
+      const existingPagamentos = await listPagamentosPorReferencia({
+        origem: PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO,
+        referenciaId: id,
+      });
+      if (existingPagamentos.length >= 1 || existing.pagamentoId) {
+        return NextResponse.json(
+          {
+            code: "PAYMENT_LIMIT_REACHED",
+            error:
+              "Este relatório de manutenção já possui um pagamento registrado (limite de 1 por relatório).",
+          },
+          { status: 409 }
         );
       }
 
@@ -266,26 +316,160 @@ export async function PATCH(request, context) {
         finalizadoPorUid: auth.access.uid,
       };
 
+      // Valida integralmente o payload de pagamento já com relatorioDataFinal = finalizadoEm
+      const builtPagamento = await validateAndBuildPagamentoDocument({
+        origem: PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO,
+        referenciaId: id,
+        body: body.pagamento,
+        access: auth.access,
+        relatorioOverride: {
+          ...existing,
+          finalizacaoInterna,
+        },
+        nowTimestamp: agora,
+      });
+
+      if (!builtPagamento.ok) {
+        return NextResponse.json(
+          {
+            code: builtPagamento.code,
+            field: builtPagamento.field || null,
+            error: builtPagamento.error,
+          },
+          { status: builtPagamento.status }
+        );
+      }
+
+      const pagamentoRef = adminDb.collection(PAGAMENTOS_COLLECTION).doc();
+
       const updateData = {
         finalizacaoInterna,
         status: "Concluido",
         tokenValido: false,
+        pagamentoId: pagamentoRef.id,
         atualizadoEm: agora,
       };
 
-      await docRef.update(updateData);
-
-      await auditLog("relatorio_manutencao_concluido", {
-        ip,
-        uid: auth.access.uid,
-        relatorioId: id,
-        origem,
-        nota,
+      // Transação em centraisDb impede finalização concorrente/duplicada
+      const txResult = await centraisDb.runTransaction(async (tx) => {
+        const freshSnap = await tx.get(docRef);
+        if (!freshSnap.exists) {
+          return {
+            ok: false,
+            status: 404,
+            code: "NOT_FOUND",
+            error: "Relatório não encontrado.",
+          };
+        }
+        const freshData = freshSnap.data() || {};
+        if (freshData.status !== "campoPreenchido") {
+          return {
+            ok: false,
+            status: 409,
+            code: "INVALID_STATE",
+            error:
+              "Este relatório não está mais disponível para finalização interna.",
+          };
+        }
+        if (freshData.pagamentoId) {
+          return {
+            ok: false,
+            status: 409,
+            code: "PAYMENT_LIMIT_REACHED",
+            error:
+              "Este relatório já possui pagamento vinculado (limite de 1 por relatório).",
+          };
+        }
+        tx.update(docRef, updateData);
+        return { ok: true };
       });
+
+      if (!txResult.ok) {
+        return NextResponse.json(
+          { code: txResult.code, error: txResult.error },
+          { status: txResult.status }
+        );
+      }
+
+      // Grava o pagamento no banco 'interno'; em caso de falha, compensa revertendo a conclusão do relatório
+      try {
+        await pagamentoRef.set(builtPagamento.docData);
+      } catch (pagErr) {
+        console.error(
+          "[RELATORIO_PAGAMENTO_SET_ERR]",
+          pagErr?.code || pagErr?.message
+        );
+        await docRef
+          .update({
+            status: existing.status || "campoPreenchido",
+            tokenValido: Boolean(existing.tokenValido),
+            finalizacaoInterna: existing.finalizacaoInterna ?? FieldValue.delete(),
+            pagamentoId: FieldValue.delete(),
+            atualizadoEm: existing.atualizadoEm ?? Timestamp.now(),
+          })
+          .catch((rbErr) => {
+            console.error(
+              "[RELATORIO_PAGAMENTO_ROLLBACK_ERR]",
+              rbErr?.code || rbErr?.message
+            );
+          });
+
+        return NextResponse.json(
+          {
+            code: "SERVER_ERROR",
+            error:
+              "Falha ao registrar o pagamento no banco interno. A conclusão do relatório foi revertida; tente novamente.",
+          },
+          { status: 500 }
+        );
+      }
+
+      await Promise.all([
+        auditLog("relatorio_manutencao_concluido", {
+          ip,
+          uid: auth.access.uid,
+          relatorioId: id,
+          pagamentoId: pagamentoRef.id,
+          origem,
+          nota,
+        }),
+        auditLog("pagamento_solicitado", {
+          ip,
+          uid: auth.access.uid,
+          pagamentoId: pagamentoRef.id,
+          origem: PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO,
+          referenciaId: id,
+          apoioId: builtPagamento.docData.apoioId,
+          apoioNome: builtPagamento.docData.apoioNome,
+          valor: builtPagamento.docData.valor,
+          clienteId: builtPagamento.docData.clienteId,
+          diretoriaId: builtPagamento.docData.diretoriaId,
+          uenNome: builtPagamento.docData.uenNome,
+        }),
+      ]);
+
+      const pagamentoFormatado = formatPagamentoResponse(
+        pagamentoRef.id,
+        builtPagamento.docData
+      );
+
+      await notificarPowerAutomatePagamento(pagamentoFormatado);
+
+      const hasSchemaSnapshot =
+        Array.isArray(existing.preenchimentoCampo?.schemaSnapshot) &&
+        existing.preenchimentoCampo.schemaSnapshot.length > 0;
+      const activeSchemaFases = hasSchemaSnapshot
+        ? []
+        : (await loadActiveRelatorioSchema()).fases;
 
       return NextResponse.json({
         success: true,
-        relatorio: formatFullRelatorio(id, { ...existing, ...updateData }),
+        relatorio: formatFullRelatorio(
+          id,
+          { ...existing, ...updateData },
+          activeSchemaFases
+        ),
+        pagamento: pagamentoFormatado,
       });
     }
 

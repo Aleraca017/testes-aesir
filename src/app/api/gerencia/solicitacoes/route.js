@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import {
+  sanitizeTrilhaStatus,
+  sanitizeTiposConclusaoSubstatus,
+} from "@/lib/solicitacao-trilha";
 
 const TIPOS_RESPOSTA_VALIDOS = ["texto_curto", "texto_longo", "data", "link"];
 
 const CRITICIDADES_VALIDAS = ["baixa", "media", "alta", "critica"];
+
+const CONSIDERACAO_FINANCEIRA_OPCOES = ["inicio", "fim"];
+
+function sanitizeConsideracaoFinanceira(valor) {
+  return CONSIDERACAO_FINANCEIRA_OPCOES.includes(valor) ? valor : "inicio";
+}
 
 const RESOURCES_DISPONIVEIS = [
   "mapaInterativo",
@@ -127,18 +137,29 @@ export async function GET(request) {
 
     snap.forEach((doc) => {
       const data = doc.data();
+      const tiposConclusao = Array.isArray(data.tiposConclusao)
+        ? data.tiposConclusao
+        : [];
+      const trilhaStatus = sanitizeTrilhaStatus(data.trilhaStatus);
       solicitacoes.push({
         id: doc.id,
         nome: data.nome || "",
         descricao: data.descricao || "",
         perguntas: Array.isArray(data.perguntas) ? data.perguntas : [],
-        tiposConclusao: Array.isArray(data.tiposConclusao)
-          ? data.tiposConclusao
-          : [],
+        tiposConclusao,
+        tiposConclusaoSubstatus: sanitizeTiposConclusaoSubstatus(
+          data.tiposConclusaoSubstatus,
+          tiposConclusao,
+          trilhaStatus
+        ),
         resources: sanitizeResources(data.resources),
         checklist: sanitizeChecklist(data.checklist),
+        trilhaStatus,
         slaPadrao: typeof data.slaPadrao === "number" ? data.slaPadrao : 0,
         valorPadrao: typeof data.valorPadrao === "number" ? data.valorPadrao : 0,
+        consideracaoFinanceira: sanitizeConsideracaoFinanceira(
+          data.consideracaoFinanceira
+        ),
         criadoEm: data.criadoEm?.toDate
           ? data.criadoEm.toDate().toISOString()
           : null,
@@ -200,10 +221,13 @@ export async function POST(request) {
       descricao,
       perguntas,
       tiposConclusao,
+      tiposConclusaoSubstatus,
       resources,
       checklist,
+      trilhaStatus,
       slaPadrao,
       valorPadrao,
+      consideracaoFinanceira,
     } = body ?? {};
 
     if (typeof nome !== "string" || !nome.trim()) {
@@ -224,12 +248,33 @@ export async function POST(request) {
     const normalizedSla = isNaN(parsedSla) || parsedSla < 0 ? 0 : parsedSla;
     const parsedValor = parseInt(valorPadrao, 10);
     const normalizedValor = isNaN(parsedValor) || parsedValor < 0 ? 0 : parsedValor;
+    const normalizedConsideracaoFinanceira = sanitizeConsideracaoFinanceira(
+      consideracaoFinanceira
+    );
     const sanitizedPerguntas = sanitizePerguntas(perguntas);
     const sanitizedTiposConclusao = sanitizeTiposConclusao(tiposConclusao);
     const sanitizedResources = sanitizeResources(resources);
     const sanitizedChecklist = sanitizedResources.checklistInicial
       ? sanitizeChecklist(checklist)
       : [];
+    const sanitizedTrilhaStatus = sanitizeTrilhaStatus(trilhaStatus);
+    const sanitizedTiposConclusaoSubstatus = sanitizeTiposConclusaoSubstatus(
+      tiposConclusaoSubstatus,
+      sanitizedTiposConclusao,
+      sanitizedTrilhaStatus
+    );
+
+    if (Boolean(trilhaStatus?.ativa) && sanitizedTrilhaStatus.etapas.length < 2) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          title: "Trilha incompleta",
+          error:
+            "Para ativar a trilha personalizada, adicione pelo menos uma etapa com substatus preenchido após 'Pendente'.",
+        },
+        { status: 400 }
+      );
+    }
 
     const criadoEm = Timestamp.now();
     const docData = {
@@ -237,10 +282,13 @@ export async function POST(request) {
       descricao: normalizedDescricao,
       perguntas: sanitizedPerguntas,
       tiposConclusao: sanitizedTiposConclusao,
+      tiposConclusaoSubstatus: sanitizedTiposConclusaoSubstatus,
       resources: sanitizedResources,
       checklist: sanitizedChecklist,
+      trilhaStatus: sanitizedTrilhaStatus,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
+      consideracaoFinanceira: normalizedConsideracaoFinanceira,
       criadoEm,
     };
 
@@ -254,9 +302,12 @@ export async function POST(request) {
       qtdPerguntas: sanitizedPerguntas.length,
       qtdTiposConclusao: sanitizedTiposConclusao.length,
       qtdBlocosChecklist: sanitizedChecklist.length,
+      trilhaStatusAtiva: sanitizedTrilhaStatus.ativa,
+      qtdEtapasTrilha: sanitizedTrilhaStatus.etapas.length,
       resources: sanitizedResources,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
+      consideracaoFinanceira: normalizedConsideracaoFinanceira,
     });
 
     return NextResponse.json(
@@ -268,10 +319,13 @@ export async function POST(request) {
           descricao: normalizedDescricao,
           perguntas: sanitizedPerguntas,
           tiposConclusao: sanitizedTiposConclusao,
+          tiposConclusaoSubstatus: sanitizedTiposConclusaoSubstatus,
           resources: sanitizedResources,
           checklist: sanitizedChecklist,
+          trilhaStatus: sanitizedTrilhaStatus,
           slaPadrao: normalizedSla,
           valorPadrao: normalizedValor,
+          consideracaoFinanceira: normalizedConsideracaoFinanceira,
           criadoEm: criadoEm.toDate().toISOString(),
         },
       },
@@ -327,10 +381,13 @@ export async function PATCH(request) {
       descricao,
       perguntas,
       tiposConclusao,
+      tiposConclusaoSubstatus,
       resources,
       checklist,
+      trilhaStatus,
       slaPadrao,
       valorPadrao,
+      consideracaoFinanceira,
     } = body ?? {};
 
     if (!id || typeof id !== "string") {
@@ -355,22 +412,46 @@ export async function PATCH(request) {
     const normalizedSla = isNaN(parsedSla) || parsedSla < 0 ? 0 : parsedSla;
     const parsedValor = parseInt(valorPadrao, 10);
     const normalizedValor = isNaN(parsedValor) || parsedValor < 0 ? 0 : parsedValor;
+    const normalizedConsideracaoFinanceira = sanitizeConsideracaoFinanceira(
+      consideracaoFinanceira
+    );
     const sanitizedPerguntas = sanitizePerguntas(perguntas);
     const sanitizedTiposConclusao = sanitizeTiposConclusao(tiposConclusao);
     const sanitizedResources = sanitizeResources(resources);
     const sanitizedChecklist = sanitizedResources.checklistInicial
       ? sanitizeChecklist(checklist)
       : [];
+    const sanitizedTrilhaStatus = sanitizeTrilhaStatus(trilhaStatus);
+    const sanitizedTiposConclusaoSubstatus = sanitizeTiposConclusaoSubstatus(
+      tiposConclusaoSubstatus,
+      sanitizedTiposConclusao,
+      sanitizedTrilhaStatus
+    );
+
+    if (Boolean(trilhaStatus?.ativa) && sanitizedTrilhaStatus.etapas.length < 2) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          title: "Trilha incompleta",
+          error:
+            "Para ativar a trilha personalizada, adicione pelo menos uma etapa com substatus preenchido após 'Pendente'.",
+        },
+        { status: 400 }
+      );
+    }
 
     const updatePayload = {
       nome: nome.trim(),
       descricao: typeof descricao === "string" ? descricao.trim() : "",
       perguntas: sanitizedPerguntas,
       tiposConclusao: sanitizedTiposConclusao,
+      tiposConclusaoSubstatus: sanitizedTiposConclusaoSubstatus,
       resources: sanitizedResources,
       checklist: sanitizedChecklist,
+      trilhaStatus: sanitizedTrilhaStatus,
       slaPadrao: normalizedSla,
       valorPadrao: normalizedValor,
+      consideracaoFinanceira: normalizedConsideracaoFinanceira,
       atualizadoEm: Timestamp.now(),
     };
 
@@ -381,9 +462,15 @@ export async function PATCH(request) {
       atualizadoPorUid: auth.access.uid,
       solicitacaoId: id,
       nome: updatePayload.nome,
+      trilhaStatusAtiva: sanitizedTrilhaStatus.ativa,
+      qtdEtapasTrilha: sanitizedTrilhaStatus.etapas.length,
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      trilhaStatus: sanitizedTrilhaStatus,
+      tiposConclusaoSubstatus: sanitizedTiposConclusaoSubstatus,
+    });
   } catch (error) {
     console.error("[GERENCIA_SOLICITACOES_PATCH]", error?.code || error?.message);
     return NextResponse.json(

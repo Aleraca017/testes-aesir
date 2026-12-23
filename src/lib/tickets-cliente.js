@@ -27,6 +27,7 @@ export function normalizeTicketStatus(rawStatus) {
   const norm = normalizeText(String(rawStatus || "pendente"));
 
   if (!norm || norm === "pendente" || norm === "aberto") return "pendente";
+  if (norm.includes("suspens")) return "suspenso";
   if (
     norm.includes("analise") ||
     norm.includes("tratativa") ||
@@ -89,6 +90,16 @@ export function formatStatusForClient(rawStatus, rawConclusao = "") {
       isCancelado: false,
       isFinalizado: true,
       podeCancelar: false,
+    };
+  }
+
+  if (normalized === "suspenso") {
+    return {
+      statusCliente: "suspenso",
+      statusExibicao: "Suspenso",
+      isCancelado: false,
+      isFinalizado: false,
+      podeCancelar: true,
     };
   }
 

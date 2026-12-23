@@ -1798,7 +1798,7 @@ export default function GruposAcessoPage() {
                     </div>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       {tipo === "cliente"
-                        ? "Exibindo exclusivamente os módulos permitidos para contas de cliente (Portal de Tickets e Webmonitoramento). Rotas internas administrativas ficam bloqueadas automaticamente."
+                        ? "Exibindo exclusivamente os módulos permitidos para contas de cliente (Portal de Tickets, Webmonitoramento e Sindicâncias). Rotas internas administrativas ficam bloqueadas automaticamente."
                         : "Estrutura vertical com cascata: marque a rota principal para selecionar as subrotas automaticamente, ou ajuste-as individualmente."}
                     </p>
                   </div>

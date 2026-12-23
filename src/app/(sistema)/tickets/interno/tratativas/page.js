@@ -52,6 +52,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { resolveTicketStatusDisplay } from "@/lib/solicitacao-trilha";
 
 const DEFAULT_COLUMNS = [
   { id: "id", label: "ID", visible: true },
@@ -120,52 +121,11 @@ function formatarDataHoraBr(isoStr) {
 }
 
 function formatarStatusExibicao(ticket) {
-  const rawStatus =
-    typeof ticket?.statusTicket === "string" && ticket.statusTicket.trim()
-      ? ticket.statusTicket.trim()
-      : typeof ticket?.status === "string" && ticket.status.trim()
-      ? ticket.status.trim()
-      : "pendente";
-
-  const norm = rawStatus
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  const isConcluido = norm === "concluido" || norm === "concluida";
-  const conclusao =
-    typeof ticket?.statusConclusao === "string" &&
-    ticket.statusConclusao.trim()
-      ? ticket.statusConclusao.trim()
-      : "";
-
-  if (isConcluido && conclusao) {
-    return `${rawStatus} - ${conclusao}`;
-  }
-
-  return rawStatus || "pendente";
+  return resolveTicketStatusDisplay(ticket).label;
 }
 
 function getStatusBadgeStyle(ticket) {
-  const rawStatus = (ticket?.statusTicket || ticket?.status || "pendente")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (rawStatus === "concluido" || rawStatus === "concluida") {
-    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-  }
-  if (
-    rawStatus.includes("andamento") ||
-    rawStatus.includes("tratativa") ||
-    rawStatus === "em_tratativa"
-  ) {
-    return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300";
-  }
-  if (rawStatus.includes("cancelad")) {
-    return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400";
-  }
-  return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+  return resolveTicketStatusDisplay(ticket).className;
 }
 
 /**

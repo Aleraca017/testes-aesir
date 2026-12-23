@@ -96,6 +96,9 @@ export async function PATCH(request) {
       "alterar_status_sind",
       "editar_dados_sind",
       "gerenciar_metas_sind",
+      "pode_liberar_pagamentos",
+      "lancar_pagamentos_soft",
+      "lancar_pagamentos_sci2",
     ]);
     const idsValidos = new Set([
       ...catalogSnap.docs.map((d) => d.id),

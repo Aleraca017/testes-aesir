@@ -39,6 +39,92 @@ const DEFAULT_INITIAL_LIMIT = 40;
 const DEFAULT_MORE_LIMIT = 20;
 const MAX_QUERY_LIMIT = 500;
 const MAX_FIELD_LEN = 120;
+const SCI2_TIMEOUT_MS = 20_000;
+
+function getSci2Config() {
+  const baseUrl = (
+    process.env.SCI2_BASE_URL_APISCI2 ||
+    process.env.SCI2_BASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const apiKey = process.env.ALEXANDRE_KEY?.trim();
+  return { baseUrl, apiKey };
+}
+
+function toPositiveInt(value) {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number.parseInt(trimmed, 10);
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+  }
+  return null;
+}
+
+function extractRawArray(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.results)) return data.results;
+  return [];
+}
+
+function normalizePareceresList(rawList) {
+  const seen = new Set();
+  const list = [];
+
+  for (const item of rawList) {
+    const value = toPositiveInt(item?.value ?? item?.id ?? item?.ismId);
+    const label = toSafeString(item?.label ?? item?.nome ?? item?.name ?? "");
+    if (value === null || !label || seen.has(value)) continue;
+    seen.add(value);
+    list.push({ value, label });
+  }
+
+  return list.sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
+async function resolveUsuIdAnalystForSindicancia(existingData, currentUserData) {
+  const direct = toPositiveInt(existingData?.usuIdAnalyst);
+  if (direct !== null) return direct;
+
+  const analistaUid = toSafeString(existingData?.analistaUid);
+  if (analistaUid) {
+    const snap = await adminDb.collection("usuarios").doc(analistaUid).get();
+    if (snap.exists) {
+      const id = toPositiveInt(snap.data()?.sindicanteIdSci2);
+      if (id !== null) return id;
+    }
+  }
+
+  const nomeAnalista = toSafeString(existingData?.nomeAnalista);
+  if (nomeAnalista) {
+    const targetNorm = nomeAnalista.toLocaleLowerCase("pt-BR");
+    const sindicantesSnap = await adminDb
+      .collection("usuarios")
+      .where("sindicante", "==", true)
+      .select("nome", "sindicanteIdSci2")
+      .get();
+
+    let matchedId = null;
+    sindicantesSnap.forEach((doc) => {
+      if (matchedId !== null) return;
+      const d = doc.data() || {};
+      if (toSafeString(d.nome).toLocaleLowerCase("pt-BR") === targetNorm) {
+        matchedId = toPositiveInt(d.sindicanteIdSci2);
+      }
+    });
+    if (matchedId !== null) return matchedId;
+  }
+
+  return toPositiveInt(currentUserData?.sindicanteIdSci2);
+}
 
 const ALL_VALID_STATUS_KEYS = new Set(
   [...SINDICANCIA_SEQUENCIA_FIXA, STATUS_SUSPENSO, STATUS_CANCELADO].map((s) =>
@@ -82,6 +168,47 @@ export async function GET(request) {
 
     const { searchParams } = new URL(request.url);
     const scope = searchParams.get("scope")?.trim();
+
+    if (scope === "pareceres") {
+      const { baseUrl, apiKey } = getSci2Config();
+      if (!baseUrl || !apiKey) {
+        return NextResponse.json(
+          {
+            code: "SERVER_ERROR",
+            error:
+              "Integração com a API SCI2 não está configurada no servidor.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const response = await fetch(`${baseUrl}/sindicancias/pareceres`, {
+        method: "GET",
+        headers: {
+          "x-api-key": apiKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(SCI2_TIMEOUT_MS),
+      });
+
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        return NextResponse.json(
+          {
+            code: "UPSTREAM_ERROR",
+            error:
+              data?.message ||
+              data?.error ||
+              "A API SCI2 retornou um erro ao listar os pareceres.",
+          },
+          { status: 502 }
+        );
+      }
+
+      const pareceres = normalizePareceresList(extractRawArray(data));
+      return NextResponse.json({ pareceres });
+    }
 
     if (scope === "agentes") {
       const agentesSnap = await adminDb
@@ -563,6 +690,8 @@ export async function PATCH(request) {
     const agenteId = toSafeString(body.agenteId);
     const observacao = toSafeString(body.observacao);
     const expectedStatus = toSafeString(body.expectedStatus);
+    const ismId = toPositiveInt(body.ismId);
+    const parecerLabel = toSafeString(body.parecerLabel).slice(0, MAX_FIELD_LEN);
 
     if (!requestedStatus) {
       return NextResponse.json(
@@ -574,12 +703,161 @@ export async function PATCH(request) {
       );
     }
 
+    const isFinalizing = isFinalizadoStatus(requestedStatus);
+    if (isFinalizing && ismId === null) {
+      return NextResponse.json(
+        {
+          code: "MISSING_PARECER",
+          error: "Selecione um parecer válido para finalizar a sindicância.",
+        },
+        { status: 400 }
+      );
+    }
+
     // Permissão estrita 'alterar_status_sind': mesmo administradores precisam tê-la atribuída
     const canAlterarStatusLivre = hasPermission(
       auth.access,
       "alterar_status_sind",
       { strict: true }
     );
+
+    let resolvedUsuIdAnalyst = null;
+    let sci2Synced = false;
+
+    // Antes da transação do Firestore, sincroniza o parecer no SCI2 (PATCH /sindicancias/{inqId})
+    if (isFinalizing) {
+      const [preDocSnap, preUserSnap] = await Promise.all([
+        docRef.get(),
+        userRef.get(),
+      ]);
+
+      if (!preDocSnap.exists) {
+        return NextResponse.json(
+          { code: "NOT_FOUND", error: "Sindicância não encontrada." },
+          { status: 404 }
+        );
+      }
+
+      const preData = preDocSnap.data() || {};
+      const preCurrentStatus = toSafeString(preData.status) || "pendente";
+      const preUpdatedIso = toIsoOrNull(preData.atualizadoEm);
+
+      const preStatusConflict =
+        Boolean(expectedStatus) &&
+        normalizeStatusKey(expectedStatus) !==
+          normalizeStatusKey(preCurrentStatus);
+      const preUpdatedConflict =
+        Boolean(expectedUpdatedAt) &&
+        Boolean(preUpdatedIso) &&
+        expectedUpdatedAt !== preUpdatedIso;
+
+      if (preStatusConflict || preUpdatedConflict) {
+        const matchedCliente = await getMatchedCliente(preData, {
+          allowFullFallback: false,
+        });
+        return NextResponse.json(
+          {
+            code: "CONFLICT",
+            error: `Esta sindicância acabou de ser atualizada por outro usuário (${preCurrentStatus.toUpperCase()}). Os dados foram sincronizados.`,
+            sindicancia: formatSindicanciaResponse(
+              id,
+              preData,
+              matchedCliente,
+              Date.now()
+            ),
+          },
+          { status: 409 }
+        );
+      }
+
+      const inqIdRaw =
+        preData.inqId !== undefined && preData.inqId !== null
+          ? String(preData.inqId).trim()
+          : preData.sci2Retorno?.inqId !== undefined &&
+            preData.sci2Retorno?.inqId !== null
+          ? String(preData.sci2Retorno.inqId).trim()
+          : "";
+
+      if (inqIdRaw) {
+        const { baseUrl, apiKey } = getSci2Config();
+        if (!baseUrl || !apiKey) {
+          return NextResponse.json(
+            {
+              code: "SERVER_ERROR",
+              error:
+                "Integração com a API SCI2 não está configurada no servidor.",
+            },
+            { status: 503 }
+          );
+        }
+
+        resolvedUsuIdAnalyst = await resolveUsuIdAnalystForSindicancia(
+          preData,
+          preUserSnap.exists ? preUserSnap.data() || {} : {}
+        );
+
+        if (resolvedUsuIdAnalyst === null) {
+          return NextResponse.json(
+            {
+              code: "MISSING_SCI2_ANALYST",
+              error:
+                "Não foi possível identificar o vínculo SCI2 do analista (usuIdAnalyst) para finalizar no SCI2. Verifique o vínculo do analista em Configurações de Sindicância.",
+            },
+            { status: 422 }
+          );
+        }
+
+        const sci2PatchRes = await fetch(
+          `${baseUrl}/sindicancias/${encodeURIComponent(inqIdRaw)}`,
+          {
+            method: "PATCH",
+            headers: {
+              "x-api-key": apiKey,
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify({
+              usuIdAnalyst: resolvedUsuIdAnalyst,
+              ismId,
+            }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(SCI2_TIMEOUT_MS),
+          }
+        );
+
+        const sci2PatchBody = await sci2PatchRes.json().catch(() => null);
+        if (!sci2PatchRes.ok) {
+          const upstreamMsg =
+            sci2PatchBody?.message ||
+            sci2PatchBody?.error ||
+            `A API SCI2 retornou erro (HTTP ${sci2PatchRes.status}) ao finalizar a sindicância.`;
+          console.error(
+            "[SINDICANCIA_TRATAR_SCI2_PATCH_ERR]",
+            JSON.stringify({
+              status: sci2PatchRes.status,
+              inqId: inqIdRaw,
+              usuIdAnalyst: resolvedUsuIdAnalyst,
+              ismId,
+              message: upstreamMsg,
+            })
+          );
+          return NextResponse.json(
+            {
+              code: "SCI2_UPSTREAM_ERROR",
+              error: upstreamMsg,
+            },
+            {
+              status:
+                sci2PatchRes.status >= 400 && sci2PatchRes.status < 500
+                  ? 422
+                  : 502,
+            }
+          );
+        }
+
+        sci2Synced = true;
+      }
+    }
 
     const txResult = await adminDb.runTransaction(async (tx) => {
       const [docSnap, userSnap] = await Promise.all([
@@ -860,6 +1138,15 @@ export async function PATCH(request) {
         updatePayload.dataLimite = Timestamp.fromDate(
           brtDayEndDate(adjustedDueDay)
         );
+        if (ismId !== null) {
+          updatePayload.ismId = ismId;
+        }
+        if (parecerLabel) {
+          updatePayload.statusParecer = parecerLabel;
+        }
+        if (resolvedUsuIdAnalyst !== null) {
+          updatePayload.usuIdAnalyst = resolvedUsuIdAnalyst;
+        }
       }
 
       const historyEntry = {
@@ -874,6 +1161,12 @@ export async function PATCH(request) {
             }
           : {}),
         ...(entregueNoPrazo !== null ? { entregueNoPrazo } : {}),
+        ...(isFinalizadoStatus(targetStatus) && ismId !== null
+          ? {
+              ismId,
+              ...(parecerLabel ? { parecerLabel } : {}),
+            }
+          : {}),
         ...(observacao ? { observacao } : {}),
       };
 
@@ -929,10 +1222,18 @@ export async function PATCH(request) {
       ...(txResult.entregueNoPrazo !== null
         ? { entregueNoPrazo: txResult.entregueNoPrazo }
         : {}),
+      ...(isFinalizing && ismId !== null
+        ? {
+            ismId,
+            ...(parecerLabel ? { statusParecer: parecerLabel } : {}),
+            sci2Synced,
+          }
+        : {}),
     });
 
     return NextResponse.json({
       success: true,
+      ...(isFinalizing ? { sci2Synced } : {}),
       sindicancia: txResult.sindicancia,
     });
   } catch (error) {

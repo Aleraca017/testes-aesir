@@ -2,42 +2,16 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
-
-function normalizeTicketStatus(rawStatus) {
-  const norm = String(rawStatus || "pendente")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-
-  if (!norm || norm === "pendente" || norm === "aberto") return "pendente";
-  if (
-    norm.includes("analise") ||
-    norm.includes("tratativa") ||
-    norm.includes("andamento")
-  ) {
-    return "análise";
-  }
-  if (norm.includes("campo")) return "campo";
-  if (norm === "concluido" || norm === "concluida" || norm === "finalizado") {
-    return "concluído";
-  }
-  if (norm.includes("cancelad") && norm.includes("cliente")) {
-    return "cancelado cliente";
-  }
-  if (norm.includes("cancelad") && norm.includes("interno")) {
-    return "cancelado interno";
-  }
-  if (norm.includes("cancelad")) return "cancelado interno";
-  return "pendente";
-}
-
-function getStatusRank(normalizedStatus) {
-  if (normalizedStatus === "pendente") return 0;
-  if (normalizedStatus === "análise") return 1;
-  if (normalizedStatus === "campo") return 2;
-  return 3; // concluído, cancelado interno, cancelado cliente
-}
+import {
+  sanitizeTrilhaStatus,
+  sanitizeTiposConclusaoSubstatus,
+  computeTicketTrilhaState,
+  findOptionInEtapas,
+  normalizeGlobalStatus,
+  isGlobalCancelledStatus,
+  isGlobalSuspensoStatus,
+  getTiposConclusaoForOption,
+} from "@/lib/solicitacao-trilha";
 
 function toIsoStringOrNull(val) {
   if (!val) return null;
@@ -81,10 +55,17 @@ export async function GET(request, context) {
     }
 
     const uid = auth.access.uid;
-    const [ticketSnap, userSnap] = await Promise.all([
+    const [ticketSnap, userSnap, pagamentosCountSnap] = await Promise.all([
       adminDb.collection("tickets").doc(ticketId).get(),
       adminDb.collection("usuarios").doc(uid).get(),
+      adminDb
+        .collection("pagamentos")
+        .where("ticketId", "==", ticketId)
+        .count()
+        .get()
+        .catch(() => null),
     ]);
+    const pagamentosCount = pagamentosCountSnap?.data?.()?.count ?? 0;
 
     if (!ticketSnap.exists) {
       return NextResponse.json(
@@ -99,8 +80,10 @@ export async function GET(request, context) {
     const data = ticketSnap.data() || {};
     const userData = userSnap.exists ? userSnap.data() || {} : {};
 
-    // Busca os tiposConclusao e checklist do modelo de solicitação (caso exista solicitacaoId)
+    // Busca tiposConclusao e trilhaStatus do modelo de solicitação (caso exista solicitacaoId)
     let tiposConclusaoModelo = [];
+    let tiposConclusaoSubstatusModelo = {};
+    let trilhaStatusModelo = { ativa: false, etapas: [] };
     if (data.solicitacaoId) {
       const solicSnap = await adminDb
         .collection("config_solicitacoes")
@@ -111,6 +94,12 @@ export async function GET(request, context) {
         tiposConclusaoModelo = Array.isArray(sData.tiposConclusao)
           ? sData.tiposConclusao
           : [];
+        trilhaStatusModelo = sanitizeTrilhaStatus(sData.trilhaStatus);
+        tiposConclusaoSubstatusModelo = sanitizeTiposConclusaoSubstatus(
+          sData.tiposConclusaoSubstatus,
+          tiposConclusaoModelo,
+          trilhaStatusModelo
+        );
       }
     }
 
@@ -160,6 +149,12 @@ export async function GET(request, context) {
         dataAbertura: dataAberturaIso,
         ultimaAtualizacao: ultimaAtualizacaoIso,
         statusTicket: rawStatusTicket,
+        substatusId: data.substatusId || null,
+        substatusNome: data.substatusNome || null,
+        substatusCor: data.substatusCor || null,
+        substatusEtapaId: data.substatusEtapaId || null,
+        statusAntesSuspensao: data.statusAntesSuspensao || null,
+        substatusAntesSuspensao: data.substatusAntesSuspensao || null,
         statusConclusao: rawStatusConclusao || null,
         slaHoras: typeof data.slaHoras === "number" ? data.slaHoras : 24,
         valor: typeof data.valor === "number" ? data.valor : 0,
@@ -178,6 +173,15 @@ export async function GET(request, context) {
             ? data.blocoNotasInterno
             : "",
         tiposConclusaoModelo,
+        tiposConclusaoSubstatusModelo,
+        trilhaStatusModelo,
+        pagamentoLiberado: Boolean(data.pagamentoLiberado),
+        pagamentoLiberadoPorNome:
+          typeof data.pagamentoLiberadoPorNome === "string"
+            ? data.pagamentoLiberadoPorNome
+            : null,
+        pagamentoLiberadoEm: toIsoStringOrNull(data.pagamentoLiberadoEm),
+        pagamentosCount,
       },
       usuario: {
         uid,
@@ -199,7 +203,7 @@ export async function GET(request, context) {
   }
 }
 
-// PATCH /api/tickets/interno/tratativas/[id] -> Atualiza bloco de notas interno, status ou analista responsável
+// PATCH /api/tickets/interno/tratativas/[id] -> Atualiza bloco de notas interno, status/substatus ou analista responsável
 export async function PATCH(request, context) {
   const ip = getClientIp(request);
 
@@ -241,6 +245,7 @@ export async function PATCH(request, context) {
     const {
       blocoNotasInterno,
       statusTicket,
+      substatusId,
       statusConclusao,
       assumirTratativa,
     } = body ?? {};
@@ -263,12 +268,37 @@ export async function PATCH(request, context) {
     }
 
     const currentData = ticketSnap.data() || {};
-    const currentStatusNorm = normalizeTicketStatus(
-      currentData.statusTicket || currentData.status || "pendente"
-    );
-    const currentRank = getStatusRank(currentStatusNorm);
     const userData = userSnap.exists ? userSnap.data() || {} : {};
     const userName = userData.nome || userData.email || "Analista";
+
+    // Carrega configuração do modelo de solicitação (trilhaStatus e tiposConclusao)
+    let tiposConclusaoModelo = [];
+    let tiposConclusaoSubstatusModelo = {};
+    let trilhaStatusModelo = { ativa: false, etapas: [] };
+    if (currentData.solicitacaoId) {
+      const solicSnap = await adminDb
+        .collection("config_solicitacoes")
+        .doc(currentData.solicitacaoId)
+        .get();
+      if (solicSnap.exists) {
+        const sData = solicSnap.data() || {};
+        tiposConclusaoModelo = Array.isArray(sData.tiposConclusao)
+          ? sData.tiposConclusao
+          : [];
+        trilhaStatusModelo = sanitizeTrilhaStatus(sData.trilhaStatus);
+        tiposConclusaoSubstatusModelo = sanitizeTiposConclusaoSubstatus(
+          sData.tiposConclusaoSubstatus,
+          tiposConclusaoModelo,
+          trilhaStatusModelo
+        );
+      }
+    }
+
+    const hasTiposConclusao = tiposConclusaoModelo.length > 0;
+    const trilhaState = computeTicketTrilhaState({
+      trilhaStatus: trilhaStatusModelo,
+      ticket: currentData,
+    });
 
     const agora = Timestamp.now();
     const updatePayload = {
@@ -281,7 +311,7 @@ export async function PATCH(request, context) {
     }
 
     if (assumirTratativa === true) {
-      if (currentRank >= 3) {
+      if (trilhaState.isTerminal) {
         return NextResponse.json(
           {
             code: "INVALID_TRANSITION",
@@ -295,15 +325,31 @@ export async function PATCH(request, context) {
       updatePayload.tratadoPorUid = uid;
       updatePayload.tratadoPorNome = userName;
 
-      if (currentStatusNorm === "pendente") {
-        updatePayload.statusTicket = "análise";
-        updatePayload.status = "análise";
+      // Se estiver em pendente e a próxima etapa for única (sem bifurcação OU e não concluído), promove automaticamente
+      if (trilhaState.autoPromoteOnAssume) {
+        const { etapa, opcao } = trilhaState.autoPromoteOnAssume;
+        if (trilhaState.isPersonalizada) {
+          updatePayload.statusTicket = opcao.statusMacro;
+          updatePayload.status = opcao.statusMacro;
+          updatePayload.substatusId = opcao.id;
+          updatePayload.substatusNome = opcao.nome;
+          updatePayload.substatusCor = opcao.cor;
+          updatePayload.substatusEtapaId = etapa.id;
+        } else {
+          const nextVal = opcao.ticketStatusValue || "em tratativa";
+          updatePayload.statusTicket = nextVal;
+          updatePayload.status = nextVal;
+          updatePayload.substatusId = null;
+          updatePayload.substatusNome = null;
+          updatePayload.substatusCor = null;
+          updatePayload.substatusEtapaId = null;
+        }
       }
-    } else if (typeof statusTicket === "string" && statusTicket.trim()) {
-      const nextStatusNorm = normalizeTicketStatus(statusTicket);
-      const nextRank = getStatusRank(nextStatusNorm);
-
-      if (!currentData.tratadoPorUid || currentStatusNorm === "pendente") {
+    } else if (
+      (typeof substatusId === "string" && substatusId.trim()) ||
+      (typeof statusTicket === "string" && statusTicket.trim())
+    ) {
+      if (!currentData.tratadoPorUid) {
         return NextResponse.json(
           {
             code: "ASSUME_REQUIRED",
@@ -313,56 +359,203 @@ export async function PATCH(request, context) {
         );
       }
 
-      if (currentRank >= 3 && nextStatusNorm !== currentStatusNorm) {
+      if (trilhaState.isTerminal) {
         return NextResponse.json(
           {
             code: "INVALID_TRANSITION",
             error:
-              "Solicitações concluídas ou canceladas não podem ter o status revertido.",
+              "Solicitações concluídas ou canceladas não podem ter o status alterado.",
           },
           { status: 400 }
         );
       }
 
-      if (nextRank < currentRank) {
-        return NextResponse.json(
-          {
-            code: "INVALID_TRANSITION",
-            error: "Não é permitido voltar para um status anterior.",
-          },
-          { status: 400 }
-        );
+      const cleanSubstatusId =
+        typeof substatusId === "string" ? substatusId.trim() : "";
+      const cleanStatusTicket =
+        typeof statusTicket === "string" ? statusTicket.trim() : "";
+      const normGlobalTarget = cleanStatusTicket
+        ? normalizeGlobalStatus(cleanStatusTicket)
+        : "";
+
+      // Caso 1: Suspenso (disponível em qualquer etapa aberta)
+      if (!cleanSubstatusId && isGlobalSuspensoStatus(normGlobalTarget)) {
+        if (!trilhaState.canSuspend) {
+          return NextResponse.json(
+            {
+              code: "INVALID_TRANSITION",
+              error: "Esta solicitação já está suspensa ou não pode ser suspensa.",
+            },
+            { status: 400 }
+          );
+        }
+
+        const prevStatus =
+          currentData.statusTicket || currentData.status || "pendente";
+        const activeOpt = trilhaState.activeMatch?.opcao || null;
+        const activeEtapa = trilhaState.activeMatch?.etapa || null;
+
+        updatePayload.statusAntesSuspensao = prevStatus;
+        updatePayload.substatusAntesSuspensao = activeOpt
+          ? {
+              id: activeOpt.id,
+              nome: activeOpt.nome,
+              cor: activeOpt.cor,
+              etapaId: activeEtapa?.id || null,
+              statusMacro: activeOpt.statusMacro,
+            }
+          : null;
+        updatePayload.statusTicket = "suspenso";
+        updatePayload.status = "suspenso";
+        updatePayload.statusConclusao = null;
       }
+      // Caso 2: Cancelado Interno / Cancelado Cliente (disponível em qualquer etapa aberta)
+      else if (!cleanSubstatusId && isGlobalCancelledStatus(normGlobalTarget)) {
+        if (!trilhaState.canCancel) {
+          return NextResponse.json(
+            {
+              code: "INVALID_TRANSITION",
+              error: "Não é possível cancelar esta solicitação no estado atual.",
+            },
+            { status: 400 }
+          );
+        }
 
-      if (nextStatusNorm === "concluído" && currentData.solicitacaoId) {
-        const solicSnap = await adminDb
-          .collection("config_solicitacoes")
-          .doc(currentData.solicitacaoId)
-          .get();
-        const tiposConclusao = solicSnap.exists
-          ? solicSnap.data()?.tiposConclusao
-          : [];
-        const hasTipos =
-          Array.isArray(tiposConclusao) && tiposConclusao.length > 0;
+        updatePayload.statusTicket = normGlobalTarget;
+        updatePayload.status = normGlobalTarget;
+        updatePayload.substatusId = null;
+        updatePayload.substatusNome = null;
+        updatePayload.substatusCor = null;
+        updatePayload.substatusEtapaId = null;
+        updatePayload.statusAntesSuspensao = null;
+        updatePayload.substatusAntesSuspensao = null;
+        updatePayload.statusConclusao = null;
+      }
+      // Caso 3: Transição para uma opção/etapa da trilha (personalizada ou padrão)
+      else {
+        const targetMatch = findOptionInEtapas(trilhaState.etapas, {
+          substatusId: cleanSubstatusId || null,
+          statusTicket: !cleanSubstatusId ? cleanStatusTicket : null,
+        });
 
-        if (hasTipos) {
-          if (typeof statusConclusao !== "string" || !statusConclusao.trim()) {
+        if (targetMatch) {
+          const { etapa: targetEtapa, opcao: targetOpt } = targetMatch;
+          const isSameActiveOption =
+            !trilhaState.isSuspenso &&
+            trilhaState.activeMatch?.opcao?.id === targetOpt.id;
+
+          if (
+            !isSameActiveOption &&
+            !trilhaState.allowedOptionIds.has(targetOpt.id)
+          ) {
             return NextResponse.json(
               {
-                code: "CONCLUSAO_REQUIRED",
+                code: "INVALID_TRANSITION",
                 error:
-                  "Selecione o tipo de conclusão para finalizar esta solicitação.",
+                  "Transição não permitida pela trilha: não é possível retroceder ou pular uma etapa obrigatória.",
               },
               { status: 400 }
             );
           }
+
+          const tiposPermitidos = getTiposConclusaoForOption({
+            tiposConclusao: tiposConclusaoModelo,
+            tiposConclusaoSubstatus: tiposConclusaoSubstatusModelo,
+            opcao: targetOpt,
+            isPersonalizada: trilhaState.isPersonalizada,
+          });
+          if (tiposPermitidos.length > 0) {
+            if (
+              typeof statusConclusao !== "string" ||
+              !statusConclusao.trim()
+            ) {
+              return NextResponse.json(
+                {
+                  code: "CONCLUSAO_REQUIRED",
+                  error:
+                    "Selecione o tipo de conclusão para finalizar esta solicitação.",
+                },
+                { status: 400 }
+              );
+            }
+            if (!tiposPermitidos.includes(statusConclusao.trim())) {
+              return NextResponse.json(
+                {
+                  code: "CONCLUSAO_INVALID",
+                  error:
+                    "O tipo de conclusão selecionado não é válido para este substatus.",
+                },
+                { status: 400 }
+              );
+            }
+            updatePayload.statusConclusao = statusConclusao.trim();
+          } else {
+            updatePayload.statusConclusao = null;
+          }
+
+          if (trilhaState.isPersonalizada) {
+            updatePayload.statusTicket = targetOpt.statusMacro;
+            updatePayload.status = targetOpt.statusMacro;
+            updatePayload.substatusId = targetOpt.id;
+            updatePayload.substatusNome = targetOpt.nome;
+            updatePayload.substatusCor = targetOpt.cor;
+            updatePayload.substatusEtapaId = targetEtapa.id;
+          } else {
+            const nextVal = targetOpt.ticketStatusValue || targetOpt.statusMacro;
+            updatePayload.statusTicket = nextVal;
+            updatePayload.status = nextVal;
+            updatePayload.substatusId = null;
+            updatePayload.substatusNome = null;
+            updatePayload.substatusCor = null;
+            updatePayload.substatusEtapaId = null;
+          }
+
+          updatePayload.statusAntesSuspensao = null;
+          updatePayload.substatusAntesSuspensao = null;
+        }
+        // Caso 4: Fallback global 'concluído' (quando trilha personalizada não definiu etapa concluído)
+        else if (
+          normGlobalTarget === "concluído" &&
+          trilhaState.canReachGlobalConcluido
+        ) {
+          if (hasTiposConclusao) {
+            if (
+              typeof statusConclusao !== "string" ||
+              !statusConclusao.trim()
+            ) {
+              return NextResponse.json(
+                {
+                  code: "CONCLUSAO_REQUIRED",
+                  error:
+                    "Selecione o tipo de conclusão para finalizar esta solicitação.",
+                },
+                { status: 400 }
+              );
+            }
+            updatePayload.statusConclusao = statusConclusao.trim();
+          } else {
+            updatePayload.statusConclusao = null;
+          }
+
+          updatePayload.statusTicket = "concluído";
+          updatePayload.status = "concluído";
+          updatePayload.substatusId = null;
+          updatePayload.substatusNome = null;
+          updatePayload.substatusCor = null;
+          updatePayload.substatusEtapaId = null;
+          updatePayload.statusAntesSuspensao = null;
+          updatePayload.substatusAntesSuspensao = null;
         } else {
-          updatePayload.statusConclusao = null;
+          return NextResponse.json(
+            {
+              code: "INVALID_TRANSITION",
+              error:
+                "Status ou substatus inválido para a trilha configurada nesta solicitação.",
+            },
+            { status: 400 }
+          );
         }
       }
-
-      updatePayload.statusTicket = nextStatusNorm;
-      updatePayload.status = nextStatusNorm;
     }
 
     if (
@@ -383,6 +576,8 @@ export async function PATCH(request, context) {
       ticketId,
       assumirTratativa: Boolean(assumirTratativa),
       statusTicket: updatePayload.statusTicket,
+      substatusId: updatePayload.substatusId ?? null,
+      substatusNome: updatePayload.substatusNome ?? null,
       editouNotas: typeof blocoNotasInterno === "string",
     });
 
@@ -392,6 +587,12 @@ export async function PATCH(request, context) {
       tratadoPorUid: updatePayload.tratadoPorUid,
       tratadoPorNome: updatePayload.tratadoPorNome,
       statusTicket: updatePayload.statusTicket,
+      substatusId: updatePayload.substatusId,
+      substatusNome: updatePayload.substatusNome,
+      substatusCor: updatePayload.substatusCor,
+      substatusEtapaId: updatePayload.substatusEtapaId,
+      statusAntesSuspensao: updatePayload.statusAntesSuspensao,
+      substatusAntesSuspensao: updatePayload.substatusAntesSuspensao,
       statusConclusao: updatePayload.statusConclusao,
     });
   } catch (error) {

@@ -383,6 +383,45 @@ export async function GET(request) {
       }
     }
 
+    const permissoesPagamentos = [
+      {
+        id: "pode_liberar_pagamentos",
+        descricao:
+          "Liberar excepcionalmente 1 solicitação de pagamento em sindicâncias ou tickets já encerrados (necessário inclusive para administradores)",
+        categoria: "Pagamentos",
+      },
+      {
+        id: "lancar_pagamentos_soft",
+        descricao:
+          "Realizar lançamento soft de pagamentos no Financeiro, alterando o status para lançado sem integração SCi2 (necessário inclusive para administradores)",
+        categoria: "Pagamentos",
+      },
+      {
+        id: "lancar_pagamentos_sci2",
+        descricao:
+          "Realizar lançamento oficial de pagamentos no Financeiro com envio para o SCi2 (necessário inclusive para administradores)",
+        categoria: "Pagamentos",
+      },
+    ];
+
+    for (const permPag of permissoesPagamentos) {
+      if (!catalogoPermissoes.some((p) => p.id === permPag.id)) {
+        await adminDb
+          .collection("permissoes_sistema")
+          .doc(permPag.id)
+          .set(
+            {
+              ...permPag,
+              criadoEm: Timestamp.now(),
+              atualizadoEm: Timestamp.now(),
+            },
+            { merge: true }
+          )
+          .catch(() => {});
+        catalogoPermissoes.push(permPag);
+      }
+    }
+
     catalogoPermissoes.sort((a, b) => {
       const catComp = a.categoria.localeCompare(b.categoria, "pt-BR");
       if (catComp !== 0) return catComp;

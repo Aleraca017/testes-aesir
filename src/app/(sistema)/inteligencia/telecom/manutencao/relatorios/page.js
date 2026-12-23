@@ -155,6 +155,7 @@ export default function RelatoriosManutencaoListPage() {
       if (!termo) return true;
       const db = r.dadosBasicos || {};
       return (
+        r.clienteNome?.toLowerCase().includes(termo) ||
         db.siteNome?.toLowerCase().includes(termo) ||
         db.codigoMsan?.toLowerCase().includes(termo) ||
         db.prestadorNome?.toLowerCase().includes(termo) ||
@@ -423,7 +424,7 @@ export default function RelatoriosManutencaoListPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
               <Input
                 type="search"
-                placeholder="Buscar por site, MSAN, prestador, serviço..."
+                placeholder="Buscar por cliente, site, MSAN, prestador, serviço..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -490,6 +491,11 @@ export default function RelatoriosManutencaoListPage() {
                           <p className="font-mono text-blue-600 dark:text-blue-400">
                             {db.codigoMsan || "—"}
                           </p>
+                          {r.clienteNome && (
+                            <p className="text-[11px] text-zinc-500">
+                              {r.clienteNome}
+                            </p>
+                          )}
                         </TableCell>
                         <TableCell className="text-xs font-medium">
                           {db.prestadorNome || "—"}

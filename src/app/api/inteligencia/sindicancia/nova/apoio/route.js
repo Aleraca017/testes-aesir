@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/authorize";
+import { adminDb } from "@/lib/firebase";
 import { BRASIL_UF_SET, normalizeUf } from "@/constants/brasil-ufs";
 import { toPositiveInt, toTrimmedString } from "@/lib/sindicancia-nova";
 
@@ -72,6 +73,42 @@ async function fetchSci2Dropdown(path) {
   }
 
   return extractRawArray(data);
+}
+
+async function loadClientesVinculadosSci2() {
+  if (!adminDb) {
+    const err = new Error("Banco de dados indisponível.");
+    err.status = 503;
+    err.code = "SERVER_ERROR";
+    throw err;
+  }
+
+  const snap = await adminDb
+    .collection("clientes")
+    .where("sci2_cliId", ">", 0)
+    .select("nome", "corSistema", "sci2_cliId", "sci2_cliNome")
+    .get();
+
+  const seen = new Set();
+  const list = [];
+
+  snap.forEach((doc) => {
+    const data = doc.data() || {};
+    const cliId = toPositiveInt(data.sci2_cliId);
+    const nome = toTrimmedString(data.nome || data.sci2_cliNome || "");
+    if (cliId === null || !nome || seen.has(cliId)) return;
+    seen.add(cliId);
+    list.push({
+      value: cliId,
+      label: nome,
+      corSistema:
+        typeof data.corSistema === "string" && data.corSistema.trim()
+          ? data.corSistema.trim()
+          : "#3b82f6",
+    });
+  });
+
+  return list.sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
 function normalizeValueLabelList(rawList) {
@@ -350,8 +387,8 @@ export async function GET(request) {
       modalidadesRes,
       estadosRes,
     ] = await Promise.allSettled([
-      // Sempre consulta /cliente/dropdown atualizado no SCI2
-      fetchSci2Dropdown("/cliente/dropdown").then(normalizeValueLabelList),
+      // Busca clientes cadastrados no banco que possuem sci2_cliId válido
+      loadClientesVinculadosSci2(),
       loadCachedStaticDropdown(
         "tiposEvento",
         "/inquirytype/dropdown",

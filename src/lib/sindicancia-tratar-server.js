@@ -297,6 +297,9 @@ export function formatSindicanciaResponse(
     dataCancelamento: toIsoOrNull(data.dataCancelamento),
     suspensoEm: prazoInfo.suspensoEmIso,
     atualizadoEm: toIsoOrNull(data.atualizadoEm),
+    pagamentoLiberado: Boolean(data.pagamentoLiberado),
+    pagamentoLiberadoPorNome: toSafeString(data.pagamentoLiberadoPorNome) || null,
+    pagamentoLiberadoEm: toIsoOrNull(data.pagamentoLiberadoEm),
     historico: serializeHistorico(rawHistorico),
   };
 }

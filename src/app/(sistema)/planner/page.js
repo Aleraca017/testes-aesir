@@ -40,6 +40,12 @@ import {
   RotateCcw,
   Building2,
   Landmark,
+  Link2,
+  ExternalLink,
+  Copy,
+  Ban,
+  Globe,
+  CloudOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -295,6 +301,116 @@ function canReviewHomologacao(demanda, permissoes, usuarioAtual) {
   return Boolean(isSolicitante || permissoes?.podeAprovar);
 }
 
+function canResendToForum(demanda, permissoes, usuarioAtual) {
+  if (!demanda) return false;
+  if (demanda.forum?.statusEnvio === "enviado") return false;
+  const isSolicitante =
+    Boolean(usuarioAtual?.uid) &&
+    demanda.solicitanteUid === usuarioAtual.uid &&
+    Boolean(permissoes?.podeSolicitar);
+  return Boolean(
+    isSolicitante || permissoes?.podeAprovar || permissoes?.podeDesenvolver
+  );
+}
+
+const FORUM_EVENTO_BADGE = {
+  virou_demanda: {
+    label: "Virou demanda",
+    badgeClass:
+      "border-sky-500/35 bg-sky-500/10 text-sky-700 dark:border-sky-400/35 dark:bg-sky-500/15 dark:text-sky-300",
+  },
+  recusada: {
+    label: "Recusada no Fórum",
+    badgeClass:
+      "border-red-500/40 bg-red-500/10 text-red-700 dark:border-red-400/40 dark:bg-red-500/15 dark:text-red-300",
+  },
+  duplicada: {
+    label: "Duplicada no Fórum",
+    badgeClass:
+      "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300",
+  },
+  entregue: {
+    label: "Entregue no Fórum",
+    badgeClass:
+      "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300",
+  },
+  nao_vai_seguir: {
+    label: "Não vai seguir",
+    badgeClass:
+      "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:border-rose-400/40 dark:bg-rose-500/15 dark:text-rose-300",
+  },
+};
+
+function getForumBadgeInfo(forum) {
+  if (!forum) return null;
+
+  const evento = forum.ultimoEvento;
+  if (evento && FORUM_EVENTO_BADGE[evento]) {
+    const base = FORUM_EVENTO_BADGE[evento];
+    let text = base.label;
+    if (evento === "virou_demanda" && forum.demandaNumero !== null) {
+      text = `Fórum • Demanda #${forum.demandaNumero}`;
+    } else if (evento === "entregue" && forum.demandaNumero !== null) {
+      text = `Fórum • Entregue #${forum.demandaNumero}`;
+    } else if (evento === "duplicada" && forum.demandaNumero !== null) {
+      text = `Fórum • Duplicada (#${forum.demandaNumero})`;
+    } else if (evento === "recusada") {
+      text = "Fórum • Recusada";
+    } else if (evento === "nao_vai_seguir") {
+      text =
+        forum.demandaNumero !== null
+          ? `Fórum • Não vai seguir (#${forum.demandaNumero})`
+          : "Fórum • Não vai seguir";
+    }
+    return {
+      text,
+      badgeClass: base.badgeClass,
+      isError: evento === "recusada" || evento === "nao_vai_seguir",
+    };
+  }
+
+  if (forum.statusEnvio === "enviado") {
+    return {
+      text:
+        forum.entradaNumero !== null
+          ? `Fórum • Entrada #${forum.entradaNumero}`
+          : "Fórum • Enviada",
+      badgeClass:
+        "border-zinc-300 bg-zinc-100/90 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+      isError: false,
+    };
+  }
+
+  if (
+    [
+      "aguardando_reenvio",
+      "erro_autenticacao",
+      "erro_validacao",
+      "erro_tamanho",
+      "erro_formato",
+      "erro_configuracao",
+    ].includes(forum.statusEnvio)
+  ) {
+    return {
+      text: "Fórum • Reenvio pendente",
+      badgeClass:
+        "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:border-orange-400/40 dark:bg-orange-500/15 dark:text-orange-300",
+      isError: true,
+    };
+  }
+
+  if (forum.statusEnvio === "nao_configurado") {
+    return {
+      text: "Fórum não configurado",
+      badgeClass:
+        "border-zinc-300/80 bg-zinc-100/70 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400",
+      isError: false,
+    };
+  }
+
+  return null;
+}
+
 function formatShortDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -345,6 +461,7 @@ export default function PlannerPage() {
     nome: "",
     email: "",
   });
+  const [forumConfigurado, setForumConfigurado] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -379,6 +496,7 @@ export default function PlannerPage() {
   const [editingDemandaId, setEditingDemandaId] = useState(null);
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
+  const [telaOuLink, setTelaOuLink] = useState("");
   const [prioridade, setPrioridade] = useState("media");
   const [tipoDemanda, setTipoDemanda] = useState("melhoria");
   const [modulo, setModulo] = useState("Geral / Plataforma");
@@ -389,6 +507,7 @@ export default function PlannerPage() {
   const [selectedDemandaId, setSelectedDemandaId] = useState(null);
   const [assumingId, setAssumingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [resendingForumId, setResendingForumId] = useState(null);
 
   const selectedDemanda = useMemo(
     () => demandas.find((d) => d.id === selectedDemandaId) || null,
@@ -421,6 +540,9 @@ export default function PlannerPage() {
       }
       if (data.usuarioAtual) {
         setUsuarioAtual(data.usuarioAtual);
+      }
+      if (data.forumIntegracao) {
+        setForumConfigurado(Boolean(data.forumIntegracao.configurado));
       }
     } catch {
       toast.error("Falha de conexão", {
@@ -469,6 +591,9 @@ export default function PlannerPage() {
         }
         if (data.usuarioAtual) {
           setUsuarioAtual(data.usuarioAtual);
+        }
+        if (data.forumIntegracao) {
+          setForumConfigurado(Boolean(data.forumIntegracao.configurado));
         }
         setLoading(false);
       } catch {
@@ -588,7 +713,12 @@ export default function PlannerPage() {
         d.nomeSolicitante?.toLowerCase().includes(termo) ||
         d.uenSolicitanteNome?.toLowerCase().includes(termo) ||
         d.diretoriaSolicitanteNome?.toLowerCase().includes(termo) ||
-        d.nomeDev?.toLowerCase().includes(termo)
+        d.nomeDev?.toLowerCase().includes(termo) ||
+        d.forum?.estado?.toLowerCase().includes(termo) ||
+        (d.forum?.entradaNumero !== null &&
+          String(d.forum.entradaNumero).includes(termo)) ||
+        (d.forum?.demandaNumero !== null &&
+          String(d.forum.demandaNumero).includes(termo))
       );
     });
   }, [
@@ -645,6 +775,7 @@ export default function PlannerPage() {
     setEditingDemandaId(null);
     setTitulo("");
     setDescricao("");
+    setTelaOuLink("");
     setPrioridade("media");
     setTipoDemanda("melhoria");
     setModulo("Geral / Plataforma");
@@ -657,6 +788,7 @@ export default function PlannerPage() {
     setEditingDemandaId(demanda.id);
     setTitulo(demanda.titulo || "");
     setDescricao(demanda.descricao || "");
+    setTelaOuLink(demanda.telaOuLink || "");
     setPrioridade(demanda.prioridade || "media");
     setTipoDemanda(demanda.tipoDemanda || "melhoria");
     setModulo(demanda.modulo || "Geral / Plataforma");
@@ -677,6 +809,7 @@ export default function PlannerPage() {
           body: JSON.stringify({
             titulo,
             descricao,
+            telaOuLink,
             prioridade,
             tipoDemanda,
             modulo,
@@ -696,12 +829,31 @@ export default function PlannerPage() {
         setDemandas((prev) => [data.demanda, ...prev]);
         setFormSheetOpen(false);
 
+        const sufixoForum = data.forumEnviado
+          ? data.demanda?.forum?.entradaNumero !== null
+            ? ` Sincronizada com o Fórum (Entrada #${data.demanda.forum.entradaNumero}).`
+            : " Sincronizada com o Fórum."
+          : "";
+
         toast.success("Demanda registrada com sucesso", {
           description:
-            data.demanda.status === "aprovadas"
+            (data.demanda.status === "aprovadas"
               ? `${data.demanda.protocolo} foi criada e aprovada automaticamente.`
-              : `${data.demanda.protocolo} foi enviada para a aba Pendentes.`,
+              : `${data.demanda.protocolo} foi enviada para a aba Pendentes.`) +
+            sufixoForum,
         });
+
+        if (
+          !data.forumEnviado &&
+          data.forumStatusEnvio &&
+          data.forumStatusEnvio !== "nao_configurado"
+        ) {
+          toast.warning("Envio ao Fórum ficou pendente", {
+            description:
+              data.forumErro ||
+              "Você pode reenviar esta demanda ao Fórum abrindo os detalhes do card.",
+          });
+        }
       } else if (formMode === "edit" && editingDemandaId) {
         const response = await apiFetch("/api/planner", {
           method: "PATCH",
@@ -711,6 +863,7 @@ export default function PlannerPage() {
             action: "editar",
             titulo,
             descricao,
+            telaOuLink,
             prioridade,
             tipoDemanda,
             modulo,
@@ -926,6 +1079,59 @@ export default function PlannerPage() {
     }
   };
 
+  // Envia ou reenvia manualmente a demanda ao Fórum de Demandas
+  const handleReenviarForum = async (demanda) => {
+    if (!demanda?.id) return;
+    setResendingForumId(demanda.id);
+
+    try {
+      const response = await apiFetch("/api/planner", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: demanda.id,
+          action: "reenviar_forum",
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        toast.error("Não foi possível enviar ao Fórum", {
+          description: data.error || "Verifique os dados e tente novamente.",
+        });
+        return;
+      }
+
+      if (data.demanda) {
+        setDemandas((prev) =>
+          prev.map((d) => (d.id === data.demanda.id ? data.demanda : d))
+        );
+      }
+
+      if (data.forumEnviado) {
+        const entradaNum = data.demanda?.forum?.entradaNumero;
+        toast.success("Demanda enviada ao Fórum", {
+          description:
+            entradaNum !== null && entradaNum !== undefined
+              ? `${demanda.protocolo} registrada no Fórum como Entrada #${entradaNum}.`
+              : `${demanda.protocolo} recebida pelo Fórum com sucesso.`,
+        });
+      } else {
+        toast.warning("Envio ao Fórum não concluído", {
+          description:
+            data.forumErro ||
+            "A demanda permanece na fila para reenvio posterior.",
+        });
+      }
+    } catch {
+      toast.error("Falha de conexão", {
+        description: "Não foi possível comunicar com o servidor.",
+      });
+    } finally {
+      setResendingForumId(null);
+    }
+  };
+
   // Exclusão de demanda (autor enquanto pendente ou gestor completo)
   const handleExcluirDemanda = async (demanda) => {
     if (!demanda?.id) return;
@@ -1047,6 +1253,13 @@ export default function PlannerPage() {
     const isRevisaoRecusada = emRevisao && demanda.revisaoAprovada === false;
     const isRevisaoPendente = emRevisao && demanda.revisaoAprovada === null;
     const canReview = canReviewHomologacao(demanda, permissoes, usuarioAtual);
+    const forumInfo = getForumBadgeInfo(demanda.forum);
+    const forumEvento = demanda.forum?.ultimoEvento || "";
+    const forumEnvioFalhou =
+      demanda.forum?.statusEnvio &&
+      !["enviado", "nao_enviado", "nao_configurado"].includes(
+        demanda.forum.statusEnvio
+      );
 
     return (
       <div
@@ -1163,10 +1376,11 @@ export default function PlannerPage() {
             </p>
           </Tooltip>
 
-        {/* Tags de Módulo, UEN do Solicitante e Data de Finalização */}
+        {/* Tags de Módulo, UEN do Solicitante, Fórum e Data de Finalização */}
         {(demanda.modulo ||
           demanda.uenSolicitanteNome ||
-          demanda.diretoriaSolicitanteNome) && (
+          demanda.diretoriaSolicitanteNome ||
+          forumInfo) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {demanda.modulo && (
               <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
@@ -1196,12 +1410,75 @@ export default function PlannerPage() {
                 </span>
               </Tooltip>
             )}
+            {forumInfo && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold",
+                  forumInfo.badgeClass
+                )}
+              >
+                <Globe className="h-2.5 w-2.5 shrink-0" />
+                <span className="truncate max-w-[175px]">{forumInfo.text}</span>
+              </span>
+            )}
             {demanda.status === "concluidas" && demanda.dataFinalizacao && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                 <CheckCircle2 className="h-2.5 w-2.5" />
                 {formatShortDate(demanda.dataFinalizacao)}
               </span>
             )}
+          </div>
+        )}
+
+        {/* Alertas de retorno do Fórum (recusada, duplicada, nao_vai_seguir ou falha de envio) */}
+        {forumEvento === "recusada" && (
+          <div className="mt-2.5 rounded-lg border border-red-500/40 bg-red-500/10 px-2.5 py-2 space-y-1 dark:border-red-400/35 dark:bg-red-500/15">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-red-800 dark:text-red-200">
+              <XCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>Recusada na triagem do Fórum</span>
+            </div>
+            {demanda.forum?.motivoRecusa && (
+              <p className="text-[11px] text-red-900/90 dark:text-red-200/90 line-clamp-2">
+                Motivo: &ldquo;{demanda.forum.motivoRecusa}&rdquo;
+              </p>
+            )}
+          </div>
+        )}
+
+        {forumEvento === "duplicada" && (
+          <div className="mt-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-900 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-200">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <Copy className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Duplicada no Fórum
+                {demanda.forum?.demandaNumero !== null
+                  ? ` • Demanda original #${demanda.forum.demandaNumero}`
+                  : ""}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {forumEvento === "nao_vai_seguir" && (
+          <div className="mt-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-900 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <Ban className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                Encerrada no Fórum (Não vai seguir)
+                {demanda.forum?.demandaNumero !== null
+                  ? ` • #${demanda.forum.demandaNumero}`
+                  : ""}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!forumEvento && forumEnvioFalhou && (
+          <div className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-orange-500/35 bg-orange-500/10 px-2.5 py-1.5 text-[11px] text-orange-800 dark:border-orange-400/30 dark:bg-orange-500/15 dark:text-orange-200">
+            <CloudOff className="h-3.5 w-3.5 shrink-0" />
+            <span className="line-clamp-1 font-medium">
+              Envio ao Fórum pendente — abra para reenviar
+            </span>
           </div>
         )}
 
@@ -2296,6 +2573,7 @@ export default function PlannerPage() {
                   id="demanda-titulo"
                   type="text"
                   required
+                  minLength={5}
                   maxLength={160}
                   value={titulo}
                   onChange={(e) => setTitulo(e.target.value)}
@@ -2398,6 +2676,30 @@ export default function PlannerPage() {
                   placeholder="Explique a necessidade operacional, regras envolvidas, telas impactadas ou passos para reproduzir o problema..."
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-300"
                 />
+              </div>
+
+              {/* Link de Tela ou Referência (opcional — enviado como tela_ou_link ao Fórum) */}
+              <div className="space-y-1.5">
+                <Label htmlFor="demanda-link">
+                  Link da Tela ou Anexo{" "}
+                  <span className="font-normal text-zinc-400">(opcional)</span>
+                </Label>
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <Input
+                    id="demanda-link"
+                    type="url"
+                    maxLength={500}
+                    value={telaOuLink}
+                    onChange={(e) => setTelaOuLink(e.target.value)}
+                    placeholder="https://..."
+                    className="pl-9"
+                  />
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Informe apenas links http/https (sem usuário ou senha). Nunca
+                  insira senhas, tokens ou credenciais na descrição ou no link.
+                </p>
               </div>
             </form>
           </div>
@@ -2661,6 +2963,183 @@ export default function PlannerPage() {
                   </div>
                 )}
 
+                {/* Painel de Integração com o Fórum de Demandas */}
+                {(() => {
+                  const forum = selectedDemanda.forum || {};
+                  const badge = getForumBadgeInfo(forum);
+                  const evento = forum.ultimoEvento || "";
+                  const podeEnviarManual = canResendToForum(
+                    selectedDemanda,
+                    permissoes,
+                    usuarioAtual
+                  );
+                  const isEnviado = forum.statusEnvio === "enviado";
+                  const isErroEnvio =
+                    forum.statusEnvio &&
+                    !["enviado", "nao_enviado", "nao_configurado"].includes(
+                      forum.statusEnvio
+                    );
+
+                  return (
+                    <div
+                      className={cn(
+                        "rounded-xl border p-4 space-y-3",
+                        evento === "recusada"
+                          ? "border-red-500/45 bg-red-500/10 dark:border-red-400/35 dark:bg-red-950/25"
+                          : evento === "nao_vai_seguir"
+                          ? "border-rose-500/45 bg-rose-500/10 dark:border-rose-400/35 dark:bg-rose-950/25"
+                          : evento === "duplicada"
+                          ? "border-amber-500/45 bg-amber-500/10 dark:border-amber-400/35 dark:bg-amber-950/25"
+                          : evento === "entregue"
+                          ? "border-emerald-500/45 bg-emerald-500/10 dark:border-emerald-400/35 dark:bg-emerald-950/25"
+                          : evento === "virou_demanda"
+                          ? "border-sky-500/40 bg-sky-500/10 dark:border-sky-400/35 dark:bg-sky-950/25"
+                          : isErroEnvio
+                          ? "border-orange-500/40 bg-orange-500/10 dark:border-orange-400/35 dark:bg-orange-950/25"
+                          : "border-zinc-200 bg-zinc-50/80 dark:border-zinc-800 dark:bg-zinc-900/50"
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Globe className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                          <span className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+                            Fórum de Demandas
+                          </span>
+                        </div>
+
+                        {badge && (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              badge.badgeClass
+                            )}
+                          >
+                            {badge.text}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="rounded-lg border border-black/5 bg-white/75 px-2.5 py-1.5 dark:border-white/5 dark:bg-zinc-950/60">
+                          <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                            ID Externo
+                          </span>
+                          <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
+                            {forum.idExterno || selectedDemanda.protocolo}
+                          </span>
+                        </div>
+
+                        <div className="rounded-lg border border-black/5 bg-white/75 px-2.5 py-1.5 dark:border-white/5 dark:bg-zinc-950/60">
+                          <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                            Entrada no Fórum
+                          </span>
+                          <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
+                            {forum.entradaNumero !== null &&
+                            forum.entradaNumero !== undefined
+                              ? `#${forum.entradaNumero}`
+                              : "—"}
+                          </span>
+                        </div>
+
+                        <div className="rounded-lg border border-black/5 bg-white/75 px-2.5 py-1.5 dark:border-white/5 dark:bg-zinc-950/60 col-span-2 sm:col-span-1">
+                          <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                            {evento === "duplicada"
+                              ? "Demanda Original"
+                              : "Demanda no Fórum"}
+                          </span>
+                          <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
+                            {forum.demandaNumero !== null &&
+                            forum.demandaNumero !== undefined
+                              ? `#${forum.demandaNumero}`
+                              : "—"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {evento === "recusada" && forum.motivoRecusa && (
+                        <div className="rounded-lg border border-red-500/30 bg-white/85 px-3 py-2 text-xs text-red-900 dark:border-red-400/25 dark:bg-zinc-950/75 dark:text-red-200">
+                          <span className="font-semibold">
+                            Motivo da recusa na triagem:{" "}
+                          </span>
+                          {forum.motivoRecusa}
+                        </div>
+                      )}
+
+                      {evento === "nao_vai_seguir" && (
+                        <p className="text-xs text-rose-800/90 dark:text-rose-200/90">
+                          Esta demanda foi encerrada no Fórum como &ldquo;Não vai
+                          seguir&rdquo;.
+                        </p>
+                      )}
+
+                      {!isEnviado && forum.ultimoErro && (
+                        <div className="rounded-lg border border-orange-500/30 bg-white/85 px-3 py-2 text-xs text-orange-900 dark:border-orange-400/25 dark:bg-zinc-950/75 dark:text-orange-200 space-y-1">
+                          <p className="font-semibold">
+                            {forum.statusEnvio === "nao_configurado"
+                              ? "Integração aguardando configuração"
+                              : "Último erro de envio ao Fórum"}
+                          </p>
+                          <p>{forum.ultimoErro}</p>
+                          {forum.proximaTentativaEm && (
+                            <p className="text-[11px] opacity-80">
+                              Próxima tentativa sugerida:{" "}
+                              {formatFullDateTime(forum.proximaTentativaEm)}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <div className="space-x-2">
+                          {forum.enviadoEm && (
+                            <span>
+                              Enviado em {formatFullDateTime(forum.enviadoEm)}
+                            </span>
+                          )}
+                          {forum.ultimoRetornoEm && (
+                            <span>
+                              • Último retorno em{" "}
+                              {formatFullDateTime(forum.ultimoRetornoEm)}
+                            </span>
+                          )}
+                          {!forum.enviadoEm && !forum.ultimoRetornoEm && (
+                            <span>
+                              {forumConfigurado
+                                ? "Ainda não enviado ao Fórum."
+                                : "Aguardando configuração das credenciais do Fórum no servidor."}
+                            </span>
+                          )}
+                        </div>
+
+                        {podeEnviarManual && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={resendingForumId === selectedDemanda.id}
+                            onClick={() => handleReenviarForum(selectedDemanda)}
+                            className="h-7 text-xs"
+                          >
+                            {resendingForumId === selectedDemanda.id ? (
+                              <>
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                Enviando...
+                              </>
+                            ) : (
+                              <>
+                                <Send className="h-3 w-3" />
+                                {forum.tentativasEnvio > 0
+                                  ? "Reenviar ao Fórum"
+                                  : "Enviar ao Fórum"}
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Ações de Movimentação Rápida de Etapa (quando permitido) */}
                 {canCardBeDragged(selectedDemanda, permissoes) && (
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900/50">
@@ -2718,6 +3197,20 @@ export default function PlannerPage() {
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 text-sm leading-relaxed text-zinc-800 whitespace-pre-wrap dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:text-zinc-200">
                     {selectedDemanda.descricao}
                   </div>
+                  {selectedDemanda.telaOuLink && (
+                    <a
+                      href={selectedDemanda.telaOuLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex max-w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-sky-700 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-sky-400 dark:hover:bg-zinc-900"
+                    >
+                      <Link2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {selectedDemanda.telaOuLink}
+                      </span>
+                      <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
+                    </a>
+                  )}
                 </div>
 
                 {/* Metadados: Solicitante, Desenvolvedor e Datas */}
@@ -2858,10 +3351,51 @@ export default function PlannerPage() {
                                 Abriu a demanda em{" "}
                                 <strong>{paraCol?.titulo || ev.paraStatus}</strong>
                               </p>
-                            ) : ev.tipo === "atribuicao" ? (
+                            ) : ev.tipo === "atribuicao" ||
+                              ev.tipo === "forum_envio" ? (
                               <p className="mt-1 text-zinc-600 dark:text-zinc-400">
                                 {ev.mensagem}
                               </p>
+                            ) : ev.tipo === "forum_retorno" ? (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold",
+                                    FORUM_EVENTO_BADGE[ev.forumEvento]
+                                      ?.badgeClass ||
+                                      "border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                                  )}
+                                >
+                                  <Globe className="h-3 w-3" />
+                                  Fórum •{" "}
+                                  {FORUM_EVENTO_BADGE[ev.forumEvento]?.label ||
+                                    ev.forumEvento ||
+                                    "Retorno"}
+                                </span>
+                                {deCol &&
+                                  paraCol &&
+                                  ev.deStatus !== ev.paraStatus && (
+                                    <>
+                                      <span
+                                        className={cn(
+                                          "rounded-full border px-2 py-0.5 font-medium",
+                                          deCol.badgeClass
+                                        )}
+                                      >
+                                        {deCol.titulo}
+                                      </span>
+                                      <ArrowRight className="h-3 w-3 text-zinc-400" />
+                                      <span
+                                        className={cn(
+                                          "rounded-full border px-2 py-0.5 font-semibold",
+                                          paraCol.badgeClass
+                                        )}
+                                      >
+                                        {paraCol.titulo}
+                                      </span>
+                                    </>
+                                  )}
+                              </div>
                             ) : ev.tipo === "revisao_homologacao" ? (
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                                 <span
@@ -2908,11 +3442,13 @@ export default function PlannerPage() {
                               </div>
                             )}
 
-                            {ev.mensagem && ev.tipo !== "atribuicao" && (
-                              <div className="mt-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
-                                {ev.mensagem}
-                              </div>
-                            )}
+                            {ev.mensagem &&
+                              ev.tipo !== "atribuicao" &&
+                              ev.tipo !== "forum_envio" && (
+                                <div className="mt-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+                                  {ev.mensagem}
+                                </div>
+                              )}
                           </div>
                         );
                       })}

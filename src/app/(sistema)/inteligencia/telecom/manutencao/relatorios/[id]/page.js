@@ -21,6 +21,7 @@ import {
   Video,
   Camera,
   X,
+  Coins,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,10 @@ import {
 } from "@/constants/relatorio-campo-schema";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { usePagamentos } from "@/hooks/use-pagamentos";
+import { PagamentoFormFields } from "@/components/pagamentos/pagamento-form-fields";
+import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
+import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 
 function formatDataHora(iso) {
   if (!iso) return "—";
@@ -81,6 +86,15 @@ export default function RelatorioDetalhePage() {
   const [observacoes, setObservacoes] = useState("");
   const [melhorias, setMelhorias] = useState("");
   const [submittingFin, setSubmittingFin] = useState(false);
+
+  // Hook reutilizável de pagamentos (usado obrigatoriamente na finalização interna)
+  const pagamentoHook = usePagamentos({
+    origem: PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO,
+    referenciaId: id,
+    enabled: Boolean(id && relatorio?.status === "campoPreenchido"),
+    statusKey: relatorio?.status || "",
+    autoLoadApoios: sheetOpen,
+  });
 
   const carregarRelatorio = useCallback(async () => {
     if (!id) return;
@@ -182,6 +196,19 @@ export default function RelatorioDetalhePage() {
       return;
     }
 
+    if (pagamentoHook.uploadingNf) {
+      toast.error("Aguarde o upload da Nota Fiscal finalizar.");
+      return;
+    }
+
+    const pagValidation = pagamentoHook.validateAndBuildPayload();
+    if (!pagValidation.ok) {
+      toast.error("Pagamento obrigatório para concluir", {
+        description: pagValidation.firstError,
+      });
+      return;
+    }
+
     setSubmittingFin(true);
     try {
       const res = await apiFetch(
@@ -200,17 +227,25 @@ export default function RelatorioDetalhePage() {
               observacoes: observacoes.trim(),
               melhorias: melhorias.trim(),
             },
+            pagamento: pagValidation.payload,
           }),
         }
       );
       const data = await res.json();
       if (!res.ok) {
+        if (data?.field) {
+          pagamentoHook.setFieldErrors((prev) => ({
+            ...prev,
+            [data.field]: data.error || "Campo inválido.",
+          }));
+        }
         toast.error("Erro ao finalizar", { description: data.error });
         return;
       }
       setRelatorio(data.relatorio);
+      pagamentoHook.resetDraft();
       setSheetOpen(false);
-      toast.success("Relatório concluído com sucesso!");
+      toast.success("Relatório concluído e pagamento solicitado com sucesso!");
     } catch {
       toast.error("Falha de conexão");
     } finally {
@@ -364,6 +399,10 @@ export default function RelatorioDetalhePage() {
           <div>
             <span className="text-zinc-500 block">Site</span>
             <strong className="text-sm">{db.siteNome || "—"}</strong>
+          </div>
+          <div>
+            <span className="text-zinc-500 block">Cliente</span>
+            <strong>{relatorio.clienteNome || "—"}</strong>
           </div>
           <div>
             <span className="text-zinc-500 block">MSAN / Qtd</span>
@@ -655,9 +694,24 @@ export default function RelatorioDetalhePage() {
         </Card>
       )}
 
+      {/* 4. Pagamento Registrado na Finalização (quando Concluido) */}
+      {relatorio.status === "Concluido" && (
+        <PagamentosPanel
+          key={relatorio.id}
+          origem={PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO}
+          referenciaId={relatorio.id}
+          statusKey={relatorio.status}
+          readOnly
+          title="Pagamento do Relatório de Manutenção"
+        />
+      )}
+
       {/* Sheet de Finalização Interna */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent onClose={() => setSheetOpen(false)}>
+        <SheetContent
+          onClose={() => setSheetOpen(false)}
+          className="w-full sm:max-w-3xl lg:w-[min(92vw,58rem)] lg:max-w-4xl"
+        >
           <form onSubmit={handleFinalizarInternamente} className="flex flex-col h-full">
             <SheetHeader>
               <SheetTitle className="flex items-center gap-2">
@@ -665,8 +719,8 @@ export default function RelatorioDetalhePage() {
                 Finalizar Relatório Internamente
               </SheetTitle>
               <SheetDescription>
-                Valide os dados recebidos de campo, atribua a nota e conclua o
-                relatório.
+                Valide os dados recebidos de campo, atribua a nota e informe o
+                pagamento obrigatório (limite de 1 por relatório) para concluir.
               </SheetDescription>
             </SheetHeader>
 
@@ -796,6 +850,39 @@ export default function RelatorioDetalhePage() {
                   className="w-full rounded-md border border-zinc-200 bg-transparent px-3 py-2 text-sm dark:border-zinc-800"
                 />
               </div>
+
+              {/* Etapa obrigatória de Pagamento na Finalização */}
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.03] dark:bg-emerald-950/10 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/20 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Solicitação de Pagamento
+                    </h3>
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Obrigatório • 1 por relatório
+                  </span>
+                </div>
+
+                <PagamentoFormFields
+                  origem={PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO}
+                  draft={pagamentoHook.draft}
+                  setField={pagamentoHook.setField}
+                  fieldErrors={pagamentoHook.fieldErrors}
+                  apoios={pagamentoHook.apoios}
+                  loadingApoios={pagamentoHook.loadingApoios}
+                  apoiosError={pagamentoHook.apoiosError}
+                  onLoadApoios={pagamentoHook.loadApoios}
+                  selectedApoio={pagamentoHook.selectedApoio}
+                  uploadingNf={pagamentoHook.uploadingNf}
+                  onUploadNf={pagamentoHook.uploadNotaFiscal}
+                  onClearNf={pagamentoHook.clearNotaFiscal}
+                  contexto={pagamentoHook.contexto}
+                  disabled={submittingFin}
+                  idPrefix="fin-pag"
+                />
+              </div>
             </div>
 
             <SheetFooter>
@@ -803,17 +890,17 @@ export default function RelatorioDetalhePage() {
                 type="button"
                 variant="outline"
                 onClick={() => setSheetOpen(false)}
-                disabled={submittingFin}
+                disabled={submittingFin || pagamentoHook.uploadingNf}
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={submittingFin}
+                disabled={submittingFin || pagamentoHook.uploadingNf}
                 className="bg-emerald-600 text-white hover:bg-emerald-700"
               >
                 {submittingFin && <Loader2 className="h-4 w-4 animate-spin" />}
-                Concluir Relatório
+                Concluir e Solicitar Pagamento
               </Button>
             </SheetFooter>
           </form>

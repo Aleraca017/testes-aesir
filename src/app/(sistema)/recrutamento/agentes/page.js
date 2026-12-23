@@ -195,6 +195,7 @@ export default function RecrutamentoAgentesPage() {
   const [uf, setUf] = useState("");
   const [pais, setPais] = useState("Brasil");
   const [observacoes, setObservacoes] = useState("");
+  const [sci2Id, setSci2Id] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
@@ -220,6 +221,7 @@ export default function RecrutamentoAgentesPage() {
       setUf("");
       setPais("Brasil");
       setObservacoes("");
+      setSci2Id(null);
       return;
     }
 
@@ -241,6 +243,7 @@ export default function RecrutamentoAgentesPage() {
     setUf(agente.uf || "");
     setPais(agente.pais || "Brasil");
     setObservacoes(agente.observacoes || "");
+    setSci2Id(agente.sci2Id ?? null);
   }, []);
 
   const fetchAgentes = useCallback(async () => {
@@ -375,6 +378,7 @@ export default function RecrutamentoAgentesPage() {
         ag.pais?.toLowerCase().includes(termo) ||
         ag.chavePix?.toLowerCase().includes(termo) ||
         ag.observacoes?.toLowerCase().includes(termo) ||
+        String(ag.sci2Id ?? "").toLowerCase().includes(termo) ||
         (termoDigits && String(ag.telefone || "").includes(termoDigits))
       );
     });
@@ -543,6 +547,7 @@ export default function RecrutamentoAgentesPage() {
       : null;
 
     resetForm(null);
+    setSci2Id(selectedSci2Agente.value ?? null);
     setNome(selectedSci2Agente.label || "");
     setLatitude(
       selectedSci2Agente.parLat !== null ? String(selectedSci2Agente.parLat) : ""
@@ -810,6 +815,9 @@ export default function RecrutamentoAgentesPage() {
       uf: uf.trim().toUpperCase(),
       pais: pais.trim() || "Brasil",
       observacoes: observacoes.trim(),
+      ...(sci2Id !== null && sci2Id !== undefined && sci2Id !== ""
+        ? { sci2Id }
+        : {}),
     };
 
     setSubmitting(true);
@@ -842,6 +850,8 @@ export default function RecrutamentoAgentesPage() {
         toast.success("Agente cadastrado com sucesso", {
           description: `${data.agente.nome} foi adicionado à base de agentes de campo.`,
         });
+        setSelectedSci2Agente(null);
+        setSci2Id(null);
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedAgente) {
         const response = await apiFetch("/api/recrutamento/agentes", {
@@ -1627,29 +1637,49 @@ export default function RecrutamentoAgentesPage() {
                   </>
                 )}
 
+                {sheetMode === "create" &&
+                  sci2Id !== null &&
+                  sci2Id !== undefined &&
+                  sci2Id !== "" && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      <Database className="h-2.5 w-2.5" />
+                      SCI2 ID: {sci2Id}
+                    </span>
+                  )}
+
                 {sheetMode !== "create" &&
                   sheetMode !== "sci2-view" &&
                   selectedAgente && (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
-                        selectedAgente.ativo === false
-                          ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400"
-                          : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      )}
-                    >
-                      {selectedAgente.ativo === false ? (
-                        <>
-                          <Ban className="h-2.5 w-2.5" />
-                          Desabilitado
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-2.5 w-2.5" />
-                          Ativo
-                        </>
-                      )}
-                    </span>
+                    <>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase",
+                          selectedAgente.ativo === false
+                            ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400"
+                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                        )}
+                      >
+                        {selectedAgente.ativo === false ? (
+                          <>
+                            <Ban className="h-2.5 w-2.5" />
+                            Desabilitado
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                            Ativo
+                          </>
+                        )}
+                      </span>
+
+                      {selectedAgente.sci2Id !== null &&
+                        selectedAgente.sci2Id !== undefined && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-mono font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                            <Database className="h-2.5 w-2.5" />
+                            SCI2 ID: {selectedAgente.sci2Id}
+                          </span>
+                        )}
+                    </>
                   )}
               </div>
 

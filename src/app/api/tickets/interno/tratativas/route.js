@@ -305,12 +305,23 @@ export async function GET(request) {
           ? data.statusConclusão.trim()
           : "";
 
+      const rawSubstatusNome =
+        typeof data.substatusNome === "string" && data.substatusNome.trim()
+          ? data.substatusNome.trim()
+          : "";
+      const rawSubstatusCor =
+        typeof data.substatusCor === "string" && data.substatusCor.trim()
+          ? data.substatusCor.trim()
+          : "";
+
       const normSt = normalizeText(rawStatusTicket);
-      const isConcluido = normSt === "concluido" || normSt === "concluida";
-      const statusDisplay =
-        isConcluido && rawStatusConclusao
-          ? `${rawStatusTicket} - ${rawStatusConclusao}`
-          : rawStatusTicket || "pendente";
+      const baseDisplay =
+        normSt === "suspenso" || normSt.includes("cancelad")
+          ? rawStatusTicket
+          : rawSubstatusNome || rawStatusTicket || "pendente";
+      const statusDisplay = rawStatusConclusao
+        ? `${baseDisplay} - ${rawStatusConclusao}`
+        : baseDisplay;
 
       const tratadoPorNome =
         typeof data.tratadoPorNome === "string" && data.tratadoPorNome.trim()
@@ -357,7 +368,8 @@ export async function GET(request) {
       if (filtroStatus) {
         if (
           normalizeText(statusDisplay) !== normalizeText(filtroStatus) &&
-          normalizeText(rawStatusTicket) !== normalizeText(filtroStatus)
+          normalizeText(rawStatusTicket) !== normalizeText(filtroStatus) &&
+          normalizeText(rawSubstatusNome) !== normalizeText(filtroStatus)
         ) {
           return;
         }
@@ -415,6 +427,11 @@ export async function GET(request) {
         dataAbertura: dataAberturaIso,
         ultimaAtualizacao: ultimaAtualizacaoIso,
         statusTicket: rawStatusTicket,
+        substatusId: data.substatusId || null,
+        substatusNome: rawSubstatusNome || null,
+        substatusCor: rawSubstatusCor || null,
+        statusAntesSuspensao: data.statusAntesSuspensao || null,
+        substatusAntesSuspensao: data.substatusAntesSuspensao || null,
         statusConclusao: rawStatusConclusao || null,
         slaHoras: typeof data.slaHoras === "number" ? data.slaHoras : 24,
         valor: typeof data.valor === "number" ? data.valor : 0,

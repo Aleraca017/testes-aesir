@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import {
+  sanitizeTrilhaStatus,
+  computeTicketTrilhaState,
+} from "@/lib/solicitacao-trilha";
 
 const MAX_MEDIA_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
 
@@ -470,8 +474,39 @@ export async function POST(request, context) {
       ticketData.statusTicket === "pendente" ||
       ticketData.statusTicket === "aberto"
     ) {
-      ticketUpdate.statusTicket = "em tratativa";
-      ticketUpdate.status = "em tratativa";
+      let trilhaStatusModelo = { ativa: false, etapas: [] };
+      if (ticketData.solicitacaoId) {
+        const solicSnap = await adminDb
+          .collection("config_solicitacoes")
+          .doc(ticketData.solicitacaoId)
+          .get();
+        if (solicSnap.exists) {
+          trilhaStatusModelo = sanitizeTrilhaStatus(
+            solicSnap.data()?.trilhaStatus
+          );
+        }
+      }
+
+      const trilhaState = computeTicketTrilhaState({
+        trilhaStatus: trilhaStatusModelo,
+        ticket: ticketData,
+      });
+
+      if (trilhaState.autoPromoteOnAssume) {
+        const { etapa, opcao } = trilhaState.autoPromoteOnAssume;
+        if (trilhaState.isPersonalizada) {
+          ticketUpdate.statusTicket = opcao.statusMacro;
+          ticketUpdate.status = opcao.statusMacro;
+          ticketUpdate.substatusId = opcao.id;
+          ticketUpdate.substatusNome = opcao.nome;
+          ticketUpdate.substatusCor = opcao.cor;
+          ticketUpdate.substatusEtapaId = etapa.id;
+        } else {
+          const nextVal = opcao.ticketStatusValue || "em tratativa";
+          ticketUpdate.statusTicket = nextVal;
+          ticketUpdate.status = nextVal;
+        }
+      }
     }
 
     await ticketRef.update(ticketUpdate);
@@ -493,6 +528,15 @@ export async function POST(request, context) {
           id: checkpointRef.id,
           ...checkpointData,
           criadoEm: agora.toDate().toISOString(),
+        },
+        ticketStatusUpdate: {
+          tratadoPorUid: ticketUpdate.tratadoPorUid ?? undefined,
+          tratadoPorNome: ticketUpdate.tratadoPorNome ?? undefined,
+          statusTicket: ticketUpdate.statusTicket ?? undefined,
+          substatusId: ticketUpdate.substatusId ?? undefined,
+          substatusNome: ticketUpdate.substatusNome ?? undefined,
+          substatusCor: ticketUpdate.substatusCor ?? undefined,
+          substatusEtapaId: ticketUpdate.substatusEtapaId ?? undefined,
         },
       },
       { status: 201 }

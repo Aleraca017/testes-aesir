@@ -18,6 +18,7 @@ import {
   Copy,
   CheckCircle2,
   Link2,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -373,7 +374,9 @@ export default function NovoRelatorioManutencaoPage() {
       sitesAux.map((s) => ({
         value: s.id,
         label: s.nome,
-        description: [s.msan, s.uf, s.endereco].filter(Boolean).join(" • "),
+        description: [s.clienteNome, s.msan, s.uf, s.endereco]
+          .filter(Boolean)
+          .join(" • "),
       })),
     [sitesAux]
   );
@@ -394,6 +397,13 @@ export default function NovoRelatorioManutencaoPage() {
       toast.error("Site obrigatório", { description: "Selecione um site." });
       return;
     }
+    if (selectedSite && !selectedSite.clienteId) {
+      toast.error("Site sem cliente vinculado", {
+        description:
+          "O site selecionado não possui cliente cadastrado. Vincule um cliente ao site antes de criar o relatório.",
+      });
+      return;
+    }
     if (!prestadorId) {
       toast.error("Prestador obrigatório", {
         description: "Selecione o prestador da coleção tecnicos_internos.",
@@ -404,6 +414,8 @@ export default function NovoRelatorioManutencaoPage() {
     setSubmitting(true);
     try {
       const payload = {
+        clienteId: selectedSite?.clienteId || "",
+        clienteNome: selectedSite?.clienteNome || "",
         dadosBasicos: {
           siteId,
           prestadorId,
@@ -535,48 +547,81 @@ export default function NovoRelatorioManutencaoPage() {
             </div>
 
             {selectedSite && (
-              <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <span className="text-zinc-500 block">Site Nome</span>
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {selectedSite.nome}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Código MSAN</span>
-                  <strong className="font-mono text-blue-600 dark:text-blue-400">
-                    {selectedSite.msan || "—"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Detentora</span>
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {selectedSite.detentora || "—"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-zinc-500 block">Google Maps</span>
-                  {selectedSite.linkMaps ? (
-                    <a
-                      href={selectedSite.linkMaps}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              <div className="space-y-3">
+                <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <div>
+                    <span className="text-zinc-500 block">Site Nome</span>
+                    <strong className="text-zinc-900 dark:text-zinc-100">
+                      {selectedSite.nome}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Cliente</span>
+                    <strong
+                      className={cn(
+                        selectedSite.clienteId
+                          ? "text-zinc-900 dark:text-zinc-100"
+                          : "text-amber-600 dark:text-amber-400"
+                      )}
                     >
-                      <MapPin className="h-3 w-3" />
-                      Abrir Mapa
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    <span>Sem coordenadas</span>
-                  )}
+                      {selectedSite.clienteNome ||
+                        (selectedSite.clienteId
+                          ? selectedSite.clienteId
+                          : "Sem cliente vinculado")}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Código MSAN</span>
+                    <strong className="font-mono text-blue-600 dark:text-blue-400">
+                      {selectedSite.msan || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Detentora</span>
+                    <strong className="text-zinc-900 dark:text-zinc-100">
+                      {selectedSite.detentora || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Google Maps</span>
+                    {selectedSite.linkMaps ? (
+                      <a
+                        href={selectedSite.linkMaps}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        Abrir Mapa
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <span>Sem coordenadas</span>
+                    )}
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-5">
+                    <span className="text-zinc-500 block">Endereço do Site</span>
+                    <strong className="text-zinc-900 dark:text-zinc-100">
+                      {selectedSite.endereco || "—"}
+                    </strong>
+                  </div>
                 </div>
-                <div className="sm:col-span-2 lg:col-span-4">
-                  <span className="text-zinc-500 block">Endereço do Site</span>
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {selectedSite.endereco || "—"}
-                  </strong>
-                </div>
+
+                {!selectedSite.clienteId && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">
+                        Site sem cliente vinculado
+                      </p>
+                      <p className="text-[11px] opacity-90">
+                        Não é possível criar um relatório para este site enquanto
+                        não houver um cliente associado ao seu cadastro em Sites
+                        Odeen.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

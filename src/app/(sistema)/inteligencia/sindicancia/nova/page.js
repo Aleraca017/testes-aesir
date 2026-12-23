@@ -596,7 +596,8 @@ export default function NovaSindicanciaPage() {
       clientes.map((c) => ({
         value: String(c.value),
         label: c.label,
-        description: `ID #${c.value}`,
+        description: `SCI2 #${c.value}`,
+        color: c.corSistema,
       })),
     [clientes]
   );
@@ -1157,7 +1158,11 @@ export default function NovaSindicanciaPage() {
       );
       toast.success("Sindicância aberta com sucesso!", {
         description: data?.inqReportNumber
-          ? `Protocolo SCI2 #${data.inqReportNumber} sincronizado com o sistema.`
+          ? `Protocolo SCI2 #${data.inqReportNumber} sincronizado${
+              data?.nomeAnalista ? ` e distribuído para ${data.nomeAnalista}` : ""
+            }.`
+          : data?.nomeAnalista
+          ? `Registro criado no SCI2 e distribuído para ${data.nomeAnalista}.`
           : "Registro criado no SCI2 e salvo no AESIR.",
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1374,6 +1379,11 @@ export default function NovaSindicanciaPage() {
                         <strong>Placa:</strong> {createdResult.placa}
                       </span>
                     )}
+                    {createdResult.nomeAnalista && (
+                      <span>
+                        <strong>Analista:</strong> {createdResult.nomeAnalista}
+                      </span>
+                    )}
                     {createdResult.referenciaExterna && (
                       <button
                         type="button"
@@ -1478,11 +1488,11 @@ export default function NovaSindicanciaPage() {
                         icon={Building2}
                         placeholder={
                           loadingBase
-                            ? "Carregando clientes do SCI2..."
+                            ? "Carregando clientes..."
                             : "Selecione o cliente..."
                         }
                         searchPlaceholder="Buscar cliente pelo nome..."
-                        emptyMessage="Nenhum cliente encontrado."
+                        emptyMessage="Nenhum cliente cadastrado com vínculo SCI2."
                         aria-invalid={errors.cliId ? "true" : "false"}
                         aria-describedby={
                           errors.cliId ? "erro-cliId" : undefined
