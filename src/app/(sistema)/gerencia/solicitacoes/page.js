@@ -2594,6 +2594,7 @@ export default function GerenciaSolicitacoesPage() {
                 </div>
               </div>
 
+
               {/* Descrição */}
               <div className="space-y-2">
                 <Label htmlFor="sheet-solic-desc">Descrição / Orientações</Label>
