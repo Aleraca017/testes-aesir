@@ -23,8 +23,95 @@ import {
 
 const ROTA_PERMISSAO = "inteligencia-sindicancia-nova";
 const SCI2_POST_TIMEOUT_MS = 25_000;
+const POWER_AUTOMATE_TIMEOUT_MS = 8_000;
 const CONFIG_COLLECTION = "config_sindicancias";
 const DISTRIBUICAO_DOC_ID = "distribuicao";
+
+/**
+ * Notifica o fluxo do Power Automate (URL_POWER_AUTOMATE_SINDICANCIAS) em melhor esforço.
+ */
+async function notificarPowerAutomateSindicancia(dados) {
+  const webhookUrl = process.env.URL_POWER_AUTOMATE_SINDICANCIAS?.trim();
+  if (!webhookUrl) {
+    console.warn(
+      "[SINDICANCIA_NOVA_WEBHOOK] URL_POWER_AUTOMATE_SINDICANCIAS não configurada."
+    );
+    return { sent: false, reason: "missing_url" };
+  }
+
+  const tipoDeAmbiente = process.env.AMBIENT_DEFAULT?.trim() || "";
+
+  const payload = {
+    tipoDeAmbiente,
+    id: dados.id || "",
+    inqId: dados.inqId || "",
+    numeroSindicancia:
+      typeof dados.numeroSindicancia === "number" ? dados.numeroSindicancia : 0,
+    inqReportDescription: dados.inqReportDescription || "",
+    referenciaExterna: dados.referenciaExterna || "",
+    origem: "AESIR",
+    status: "pendente",
+    clienteId: typeof dados.clienteId === "number" ? dados.clienteId : 0,
+    clienteDocId: dados.clienteDocId || "",
+    clienteNome: dados.clienteNome || "",
+    clienteCor: dados.clienteCor || "",
+    tipoEventoId: typeof dados.tipoEventoId === "number" ? dados.tipoEventoId : 0,
+    tipoEventoNome: dados.tipoEventoNome || "",
+    tipoVeiculoId:
+      typeof dados.tipoVeiculoId === "number" ? dados.tipoVeiculoId : 0,
+    tipoVeiculoNome: dados.tipoVeiculoNome || "",
+    modalidadeId: typeof dados.modalidadeId === "number" ? dados.modalidadeId : 0,
+    modalidadeNome: dados.modalidadeNome || "",
+    placa: dados.placa || "",
+    marcaVeiculo: dados.marcaVeiculo || "",
+    modeloVeiculo: dados.modeloVeiculo || "",
+    associado: dados.associado || "",
+    dataFatos: dados.dataFatos || "",
+    estadoId: typeof dados.estadoId === "number" ? dados.estadoId : 0,
+    estadoUf: dados.estadoUf || "",
+    estadoNome: dados.estadoNome || "",
+    cidadeId: typeof dados.cidadeId === "number" ? dados.cidadeId : 0,
+    cidadeNome: dados.cidadeNome || "",
+    descricaoSindicancia: dados.descricaoSindicancia || "",
+    analistaUid: dados.analistaUid || "",
+    analistaNome: dados.analistaNome || "",
+    analistaSci2Id:
+      typeof dados.analistaSci2Id === "number" ? dados.analistaSci2Id : 0,
+    solicitanteNome: dados.solicitanteNome || "",
+    solicitanteEmail: dados.solicitanteEmail || "",
+    criadoPorUid: dados.criadoPorUid || "",
+    criadoPorNome: dados.criadoPorNome || "",
+    criadoPorEmail: dados.criadoPorEmail || "",
+    criadoEm: dados.criadoEm || "",
+  };
+
+  try {
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(POWER_AUTOMATE_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      console.error(
+        "[SINDICANCIA_NOVA_WEBHOOK] Falha HTTP ao acionar Power Automate:",
+        response.status
+      );
+      return { sent: false, status: response.status };
+    }
+
+    return { sent: true, status: response.status };
+  } catch (error) {
+    console.error(
+      "[SINDICANCIA_NOVA_WEBHOOK] Erro ao acionar Power Automate:",
+      error?.name === "TimeoutError" || error?.name === "AbortError"
+        ? "Timeout ao enviar webhook"
+        : error?.message || "Erro desconhecido"
+    );
+    return { sent: false, reason: "fetch_error" };
+  }
+}
 
 function sanitizeUidList(value) {
   if (!Array.isArray(value)) return [];
@@ -483,7 +570,7 @@ export async function POST(request) {
       .collection(CLIENTES_COLLECTION)
       .where("sci2_cliId", "==", cliId)
       .limit(1)
-      .select("nome")
+      .select("nome", "corSistema")
       .get();
 
     if (clienteSnap.empty) {
@@ -499,9 +586,10 @@ export async function POST(request) {
     }
 
     const matchedClienteDocId = clienteSnap.docs[0].id;
-    const matchedClienteNome = toTrimmedString(
-      clienteSnap.docs[0].data()?.nome
-    );
+    const matchedClienteData = clienteSnap.docs[0].data() || {};
+    const matchedClienteNome = toTrimmedString(matchedClienteData.nome);
+    const matchedClienteCor =
+      toTrimmedString(matchedClienteData.corSistema) || "#3b82f6";
 
     // Distribuição automática em fila circular (obrigatório ter analista ativo com vínculo SCI2)
     const reservaAnalista = await reservarProximoAnalista();
@@ -602,6 +690,7 @@ export async function POST(request) {
 
     // Só lê usuário no Firestore após confirmação de criação no SCI2 (economia de leituras)
     let criadorNome = "Usuário";
+    let criadorEmail = "";
 
     try {
       const userSnap = await adminDb.collection("usuarios").doc(uid).get();
@@ -610,6 +699,7 @@ export async function POST(request) {
         const u = userSnap.data() || {};
         criadorNome =
           toTrimmedString(u.nome) || toTrimmedString(u.email) || "Usuário";
+        criadorEmail = toTrimmedString(u.email);
       }
     } catch (lookupErr) {
       console.error(
@@ -726,6 +816,46 @@ export async function POST(request) {
       usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
     });
 
+    const criadoEmIso = agora.toDate().toISOString();
+
+    await notificarPowerAutomateSindicancia({
+      id: createdDocId,
+      inqId: parsedSci2.inqId,
+      numeroSindicancia: parsedSci2.inqReportNumber,
+      inqReportDescription: parsedSci2.inqReportDescription,
+      referenciaExterna,
+      clienteId: cliId,
+      clienteDocId: matchedClienteDocId || "",
+      clienteNome: clienteNome || matchedClienteNome || "",
+      clienteCor: matchedClienteCor,
+      tipoEventoId: itpId,
+      tipoEventoNome: tipoEventoLabel,
+      tipoVeiculoId: vetId,
+      tipoVeiculoNome: tipoVeiculoLabel,
+      modalidadeId: iqmId,
+      modalidadeNome: modalidadeLabel,
+      placa: placaCheck.normalized,
+      marcaVeiculo: inqBrand,
+      modeloVeiculo: inqModel,
+      associado: inqName,
+      dataFatos: inqDateFacts,
+      estadoId: estId,
+      estadoUf: estadoUf || "",
+      estadoNome: estadoLabel,
+      cidadeId: locNu,
+      cidadeNome: cidadeLabel,
+      descricaoSindicancia: inqDescription,
+      analistaUid: analistaDistribuido.uid,
+      analistaNome: analistaDistribuido.nome,
+      analistaSci2Id: analistaDistribuido.sindicanteIdSci2,
+      solicitanteNome,
+      solicitanteEmail: solicitanteEmailCheck.value,
+      criadoPorUid: uid,
+      criadoPorNome: criadorNome,
+      criadoPorEmail: criadorEmail,
+      criadoEm: criadoEmIso,
+    });
+
     return NextResponse.json(
       {
         success: true,
@@ -743,7 +873,7 @@ export async function POST(request) {
           nome: solicitanteNome,
           email: solicitanteEmailCheck.value,
         },
-        criadoEm: agora.toDate().toISOString(),
+        criadoEm: criadoEmIso,
       },
       { status: 201 }
     );
