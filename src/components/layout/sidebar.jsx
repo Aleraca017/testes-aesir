@@ -17,9 +17,22 @@ import {
   ChevronDown,
   ChevronRight,
   ArrowLeft,
+  Compass,
+  Bell,
+  BellOff,
+  Ticket,
+  Loader2,
 } from "lucide-react";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { usePageTour } from "@/components/providers/tour-provider";
+import { useApiAuth } from "@/components/providers/api-auth-provider";
+import {
+  emitNotificacoesUpdated,
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  subscribeNotificacoesUpdated,
+} from "@/lib/ticket-notifications";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_PINNED_CACHE_KEY = "aesir_sidebar_pinned";
@@ -102,14 +115,15 @@ function filterMenuItems(items, allowedRoutes) {
     .filter(Boolean);
 }
 
-function matchesRoute(href, pathname) {
+function matchesRoute(href, pathname, exact = false) {
   if (!href || !pathname) return false;
   const cleanHref = href.endsWith("/") && href.length > 1 ? href.slice(0, -1) : href;
+  if (exact) return pathname === cleanHref;
   return pathname === cleanHref || pathname.startsWith(`${cleanHref}/`);
 }
 
 function isItemActive(item, pathname) {
-  if (matchesRoute(item.href, pathname)) return true;
+  if (matchesRoute(item.href, pathname, item.exactMatch)) return true;
   if (Array.isArray(item.children)) {
     return item.children.some((child) => isItemActive(child, pathname));
   }
@@ -151,7 +165,7 @@ function SidebarSubmenuItem({
   const Icon = item.icon;
   const hasChildren = Array.isArray(item.children) && item.children.length > 0;
   const isActive = isItemActive(item, pathname);
-  const isLeafActive = matchesRoute(item.href, pathname);
+  const isLeafActive = matchesRoute(item.href, pathname, item.exactMatch);
   const isGroupOpen = Boolean(openGroups[item.id]);
 
   if (hasChildren) {
@@ -261,9 +275,19 @@ export function Sidebar({
   user = DEFAULT_USER,
   allowedRoutes = null,
   corSistema = null,
+  initialNotificacoes = { octadesk: false, tickets: false },
+  canAccessTickets = false,
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { apiFetch } = useApiAuth();
+  const { startTour, destroyTour, isTourActive } = usePageTour();
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [ticketsNotifEnabled, setTicketsNotifEnabled] = useState(
+    Boolean(initialNotificacoes?.tickets)
+  );
+  const [savingNotif, setSavingNotif] = useState(false);
+  const notifMenuRef = useRef(null);
   const clientTheme = useMemo(
     () => buildClientTheme(corSistema || user?.corSistema),
     [corSistema, user?.corSistema]
@@ -288,6 +312,14 @@ export function Sidebar({
   );
 
   const [localPinned, setLocalPinned] = useState(null);
+  const [avatarOverride, setAvatarOverride] = useState(null);
+  const [prevUserAvatarUrl, setPrevUserAvatarUrl] = useState(user.avatarUrl);
+  if (prevUserAvatarUrl !== user.avatarUrl) {
+    setPrevUserAvatarUrl(user.avatarUrl);
+    setAvatarOverride(null);
+  }
+  const effectiveAvatarUrl =
+    avatarOverride !== null ? avatarOverride : user.avatarUrl;
   const isPinned = localPinned !== null ? localPinned : isPinnedStored;
   const [isHovered, setIsHovered] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -353,17 +385,24 @@ export function Sidebar({
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Fecha o tooltip/menu do usuário ao clicar fora ou pressionar ESC
+  // Fecha os popovers do usuário e de notificações ao clicar fora ou pressionar ESC
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
         setUserMenuOpen(false);
       }
+      if (
+        notifMenuRef.current &&
+        !notifMenuRef.current.contains(event.target)
+      ) {
+        setNotifMenuOpen(false);
+      }
     };
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         setUserMenuOpen(false);
+        setNotifMenuOpen(false);
       }
     };
 
@@ -374,6 +413,89 @@ export function Sidebar({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  // Sincroniza preferência de notificações entre abas/componentes
+  useEffect(() => {
+    return subscribeNotificacoesUpdated((notificacoes) => {
+      if (typeof notificacoes?.tickets === "boolean") {
+        setTicketsNotifEnabled(notificacoes.tickets);
+      }
+    });
+  }, []);
+
+  const handleToggleTicketsNotif = async () => {
+    if (savingNotif) return;
+    const nextValue = !ticketsNotifEnabled;
+    setSavingNotif(true);
+
+    try {
+      let browserPerm = getBrowserNotificationPermission();
+      if (nextValue && browserPerm === "default") {
+        browserPerm = await requestBrowserNotificationPermission();
+      }
+
+      const res = await apiFetch("/api/conta/notificacoes", {
+        method: "PATCH",
+        body: JSON.stringify({ tickets: nextValue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error("Erro ao atualizar notificações", {
+          description:
+            data?.error || "Não foi possível salvar sua preferência.",
+        });
+        return;
+      }
+
+      const savedTickets = Boolean(data?.notificacoes?.tickets ?? nextValue);
+      setTicketsNotifEnabled(savedTickets);
+      emitNotificacoesUpdated(data?.notificacoes || { tickets: savedTickets });
+
+      if (savedTickets) {
+        toast.success("Notificações de tickets ativadas", {
+          description:
+            browserPerm === "denied"
+              ? "As notificações do navegador estão bloqueadas; você receberá os alertas dentro do AESIR."
+              : "Você será notificado quando um cliente responder nos tickets que estiver tratando.",
+        });
+      } else {
+        toast.info("Notificações de tickets desativadas", {
+          description:
+            "Você não receberá alertas de novas mensagens em tickets.",
+        });
+      }
+    } catch {
+      toast.error("Falha de conexão", {
+        description: "Não foi possível salvar sua preferência agora.",
+      });
+    } finally {
+      setSavingNotif(false);
+    }
+  };
+
+  // Atualiza avatar na sidebar imediatamente quando alterado em /conta
+  useEffect(() => {
+    const handleAvatarUpdated = (event) => {
+      if (typeof event?.detail?.avatarUrl === "string") {
+        setAvatarOverride(event.detail.avatarUrl);
+      }
+    };
+    window.addEventListener("aesir:avatar-updated", handleAvatarUpdated);
+    return () =>
+      window.removeEventListener("aesir:avatar-updated", handleAvatarUpdated);
+  }, []);
+
+  const handleToggleTour = () => {
+    setUserMenuOpen(false);
+    if (!isPinned) {
+      setIsHovered(false);
+    }
+    if (isTourActive) {
+      destroyTour();
+    } else {
+      startTour();
+    }
+  };
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
@@ -418,6 +540,7 @@ export function Sidebar({
           setIsHovered(false);
           if (!isPinned) {
             setUserMenuOpen(false);
+            setNotifMenuOpen(false);
           }
         }}
         style={
@@ -786,17 +909,201 @@ export function Sidebar({
           </AnimatePresence>
         </div>
 
-        {/* RODAPÉ: Alterador de tema + Card do Usuário com Tooltip para cima */}
+        {/* RODAPÉ: Guia da página + Alterador de tema + Card do Usuário com Tooltip para cima */}
         <div
-          ref={userMenuRef}
           suppressHydrationWarning
           className={cn(
-            "relative border-t p-3 space-y-2",
+            "border-t p-3 space-y-2",
             clientTheme
               ? "border-[var(--sb-border)]"
               : "border-zinc-200/80 dark:border-zinc-800/80"
           )}
         >
+          {/* Botão fixo de Tour Guiado (driver.js) + Botão de Notificações ao lado */}
+          <div
+            ref={notifMenuRef}
+            className={cn(
+              "relative flex items-center gap-1.5",
+              !isExpanded && "flex-col gap-1.5"
+            )}
+          >
+            <button
+              type="button"
+              onClick={handleToggleTour}
+              title={
+                isTourActive
+                  ? "Fechar guia desta página"
+                  : "Iniciar tour guiado desta página"
+              }
+              aria-label={
+                isTourActive
+                  ? "Fechar guia desta página"
+                  : "Iniciar tour guiado desta página"
+              }
+              className={cn(
+                "group flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                isExpanded ? "flex-1 min-w-0" : "mx-auto h-8 w-8 justify-center px-0 py-0",
+                isTourActive
+                  ? clientTheme
+                    ? "border-[var(--sb-border-strong)] bg-[var(--sb-solid-bg)] text-[var(--sb-solid-fg)] shadow-xs"
+                    : "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs"
+                  : clientTheme
+                    ? "border-[var(--sb-border)] bg-[var(--sb-surface-bg)] text-[var(--sb-fg)] hover:border-[var(--sb-border-strong)] hover:bg-[var(--sb-hover-bg)]"
+                    : "border-zinc-200/90 bg-zinc-50/90 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+              )}
+            >
+              <Compass
+                className={cn(
+                  "h-4 w-4 shrink-0 transition-transform duration-200 group-hover:rotate-12",
+                  !isTourActive &&
+                    !clientTheme &&
+                    "text-emerald-600 dark:text-emerald-400"
+                )}
+              />
+              {isExpanded && (
+                <span className="flex-1 text-left truncate">
+                  {isTourActive ? "Fechar guia" : "Guia da página"}
+                </span>
+              )}
+            </button>
+
+            {canAccessTickets && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setNotifMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={notifMenuOpen}
+                aria-haspopup="menu"
+                title={
+                  ticketsNotifEnabled
+                    ? "Notificações (Tickets: ativadas)"
+                    : "Notificações (Tickets: desativadas)"
+                }
+                aria-label="Configurar notificações"
+                className={cn(
+                  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer",
+                  !isExpanded && "mx-auto",
+                  notifMenuOpen
+                    ? clientTheme
+                      ? "border-[var(--sb-border-strong)] bg-[var(--sb-solid-bg)] text-[var(--sb-solid-fg)] shadow-xs"
+                      : "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs"
+                    : clientTheme
+                      ? "border-[var(--sb-border)] bg-[var(--sb-surface-bg)] text-[var(--sb-fg)] hover:border-[var(--sb-border-strong)] hover:bg-[var(--sb-hover-bg)]"
+                      : "border-zinc-200/90 bg-zinc-50/90 text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                )}
+              >
+                {ticketsNotifEnabled ? (
+                  <Bell
+                    className={cn(
+                      "h-4 w-4",
+                      clientTheme || notifMenuOpen
+                        ? "text-current"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    )}
+                  />
+                ) : (
+                  <BellOff
+                    className={cn(
+                      "h-4 w-4",
+                      notifMenuOpen
+                        ? "text-current"
+                        : clientTheme
+                          ? "text-[var(--sb-muted-fg)]"
+                          : "text-zinc-400 dark:text-zinc-500"
+                    )}
+                  />
+                )}
+                {ticketsNotifEnabled && !notifMenuOpen && (
+                  <span
+                    className={cn(
+                      "absolute h-1.5 w-1.5 rounded-full",
+                      clientTheme
+                        ? "top-1.5 right-1.5 bg-current"
+                        : "top-1 right-1 bg-emerald-500 ring-1 ring-white dark:ring-zinc-950"
+                    )}
+                  />
+                )}
+              </button>
+            )}
+
+            <AnimatePresence>
+              {canAccessTickets && notifMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  role="menu"
+                  aria-label="Notificações"
+                  className={cn(
+                    "absolute bottom-full mb-2 z-50 rounded-xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50",
+                    !isExpanded ? "left-0 w-56" : "left-0 right-0"
+                  )}
+                >
+                  <div className="border-b border-zinc-200/70 px-2 pb-1.5 mb-1.5 dark:border-zinc-800/70">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Notificações
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={ticketsNotifEnabled}
+                    disabled={savingNotif}
+                    onClick={handleToggleTicketsNotif}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-lg px-2 py-2 text-left text-xs font-medium transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-60"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Ticket
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          ticketsNotifEnabled
+                            ? "text-emerald-500"
+                            : "text-zinc-400"
+                        )}
+                      />
+                      <div className="min-w-0">
+                        <span className="block font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                          Tickets
+                        </span>
+                        <span className="block text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                          {ticketsNotifEnabled
+                            ? "Alertas ativados"
+                            : "Alertas desativados"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {savingNotif ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-zinc-400 shrink-0" />
+                    ) : (
+                      <span
+                        className={cn(
+                          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
+                          ticketsNotifEnabled
+                            ? "border-emerald-500 bg-emerald-500"
+                            : "border-zinc-300 bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform",
+                            ticketsNotifEnabled
+                              ? "translate-x-4"
+                              : "translate-x-0.5"
+                          )}
+                        />
+                      </span>
+                    )}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           {/* Alterador de Tema rápido */}
           <div
             className={cn(
@@ -825,7 +1132,8 @@ export function Sidebar({
             />
           </div>
 
-          {/* Tooltip / Popover aberto para cima quando clicamos no Card Completo */}
+          {/* Tooltip / Popover aberto para cima diretamente acima do Card do Usuário */}
+          <div ref={userMenuRef} className="relative">
           <AnimatePresence>
             {userMenuOpen && (
               <motion.div
@@ -837,7 +1145,7 @@ export function Sidebar({
                 aria-orientation="vertical"
                 className={cn(
                   "absolute bottom-full mb-2 z-50 rounded-xl border border-zinc-200 bg-white p-1.5 text-zinc-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50",
-                  !isExpanded ? "left-3 w-56" : "left-3 right-3"
+                  !isExpanded ? "left-0 w-56" : "left-0 right-0"
                 )}
               >
                 {/* Cabeçalho interno do tooltip */}
@@ -863,51 +1171,71 @@ export function Sidebar({
 
                 {/* Opções: Minha Conta, Meu Time, Sobre o Sistema */}
                 <div className="py-1 space-y-0.5">
-                  <button
-                    type="button"
+                  <Link
+                    href="/conta"
                     role="menuitem"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      toast.info("Minha Conta", {
-                        description: "Configurações de perfil em breve.",
-                      });
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 cursor-pointer"
+                    onClick={() => setUserMenuOpen(false)}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+                      pathname === "/conta"
+                        ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                        : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                    )}
                   >
-                    <User className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    <User
+                      className={cn(
+                        "h-4 w-4",
+                        pathname === "/conta"
+                          ? "text-current"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      )}
+                    />
                     Minha Conta
-                  </button>
+                  </Link>
 
-                  <button
-                    type="button"
+                  <Link
+                    href="/time"
                     role="menuitem"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      toast.info("Meu Time", {
-                        description: "Gestão de equipe e permissões em breve.",
-                      });
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 cursor-pointer"
+                    onClick={() => setUserMenuOpen(false)}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+                      pathname === "/time"
+                        ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                        : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                    )}
                   >
-                    <Users className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    <Users
+                      className={cn(
+                        "h-4 w-4",
+                        pathname === "/time"
+                          ? "text-current"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      )}
+                    />
                     Meu Time
-                  </button>
+                  </Link>
 
-                  <button
-                    type="button"
+                  <Link
+                    href="/sobre"
                     role="menuitem"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      toast.info("Sobre o Sistema AESIR", {
-                        description:
-                          "AESIR v0.1 • Desenvolvido por Odeen company.",
-                      });
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 cursor-pointer"
+                    onClick={() => setUserMenuOpen(false)}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+                      pathname === "/sobre"
+                        ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950"
+                        : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                    )}
                   >
-                    <Info className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    <Info
+                      className={cn(
+                        "h-4 w-4",
+                        pathname === "/sobre"
+                          ? "text-current"
+                          : "text-zinc-500 dark:text-zinc-400"
+                      )}
+                    />
                     Sobre o Sistema
-                  </button>
+                  </Link>
                 </div>
 
                 {/* Separador e Botão de Logout */}
@@ -929,7 +1257,10 @@ export function Sidebar({
           {/* Card Completo do Usuário (Clicável) */}
           <button
             type="button"
-            onClick={() => setUserMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setNotifMenuOpen(false);
+              setUserMenuOpen((prev) => !prev);
+            }}
             aria-expanded={userMenuOpen}
             aria-haspopup="menu"
             className={cn(
@@ -953,10 +1284,10 @@ export function Sidebar({
                   : "border-zinc-300 bg-zinc-200 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               )}
             >
-              {user.avatarUrl ? (
+              {effectiveAvatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={user.avatarUrl}
+                  src={effectiveAvatarUrl}
                   alt={user.name}
                   className="h-full w-full object-cover"
                 />
@@ -1010,6 +1341,7 @@ export function Sidebar({
               )}
             </AnimatePresence>
           </button>
+          </div>
         </div>
       </motion.aside>
     </motion.div>

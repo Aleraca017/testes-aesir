@@ -741,6 +741,7 @@ export default function GerenciaEscalasPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="escalas-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -776,6 +777,7 @@ export default function GerenciaEscalasPage() {
 
           <Button
             type="button"
+            data-tour="escalas-nova"
             disabled={!podeGerenciarEscalas}
             onClick={handleOpenCreateSheet}
             title={
@@ -803,7 +805,7 @@ export default function GerenciaEscalasPage() {
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+              <div data-tour="escalas-filtros" className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
                 {/* Busca de usuários ou escala */}
                 <div className="relative w-full sm:w-80">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -886,7 +888,7 @@ export default function GerenciaEscalasPage() {
                 <span className="text-xs">Carregando escalas cadastradas...</span>
               </div>
             ) : escalasFiltradas.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+              <div data-tour="escalas-vazio" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
                 <CalendarRange className="h-8 w-8 text-zinc-400 mb-2" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Nenhuma escala encontrada
@@ -896,7 +898,7 @@ export default function GerenciaEscalasPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div data-tour="escalas-tabela" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>

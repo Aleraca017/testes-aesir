@@ -56,6 +56,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import {
   Table,
   TableBody,
@@ -229,6 +230,21 @@ export default function GerenciaSolicitacoesPage() {
     criticidade: "media",
     obrigatorio: true,
   });
+
+  useEscapeToClose(
+    Boolean(resources.checklistInicial && checklistSheetOpen),
+    () => setChecklistSheetOpen(false)
+  );
+  useEscapeToClose(
+    Boolean(trilhaStatus.ativa && trilhaSheetOpen),
+    () => setTrilhaSheetOpen(false)
+  );
+  useEscapeToClose(checklistPerguntaDialogOpen, () =>
+    setChecklistPerguntaDialogOpen(false)
+  );
+  useEscapeToClose(solicPerguntaDialogOpen, () =>
+    setSolicPerguntaDialogOpen(false)
+  );
 
   const carregarSolicitacoes = useCallback(async () => {
     try {
@@ -1139,6 +1155,7 @@ export default function GerenciaSolicitacoesPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="solicitacoes-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -1174,6 +1191,7 @@ export default function GerenciaSolicitacoesPage() {
 
           <Button
             type="button"
+            data-tour="solicitacoes-nova"
             onClick={handleOpenCreateSheet}
             disabled={!podeGerenciarSolicitacoes}
             title={
@@ -1201,7 +1219,7 @@ export default function GerenciaSolicitacoesPage() {
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:w-80">
+              <div data-tour="solicitacoes-busca" className="relative w-full sm:w-80">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
                 <Input
                   type="search"
@@ -1227,7 +1245,7 @@ export default function GerenciaSolicitacoesPage() {
                 </span>
               </div>
             ) : solicitacoesFiltradas.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+              <div data-tour="solicitacoes-vazio" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
                 <ClipboardList className="h-8 w-8 text-zinc-400 mb-2" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Nenhuma solicitação configurada
@@ -1237,7 +1255,7 @@ export default function GerenciaSolicitacoesPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div data-tour="solicitacoes-tabela" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>

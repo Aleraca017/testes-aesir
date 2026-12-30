@@ -11,12 +11,14 @@ import {
 } from "@/constants/relatorio-campo-schema";
 import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import {
+  AGENTES_COLLECTION,
   PAGAMENTOS_COLLECTION,
   formatPagamentoResponse,
   listPagamentosPorReferencia,
   notificarPowerAutomatePagamento,
   validateAndBuildPagamentoDocument,
 } from "@/lib/pagamentos-server";
+import { buildAgenteRatingTransactionUpdate } from "@/lib/agente-rating-server";
 import { formatRelatorioSummary } from "../route";
 
 const COLLECTION_NAME = "relatorios_manutencao";
@@ -391,9 +393,29 @@ export async function PATCH(request, context) {
         );
       }
 
-      // Grava o pagamento no banco 'interno'; em caso de falha, compensa revertendo a conclusão do relatório
+      // Grava o pagamento e atualiza o rating do agente atomicamente no banco 'interno';
+      // em caso de falha, compensa revertendo a conclusão do relatório.
       try {
-        await pagamentoRef.set(builtPagamento.docData);
+        if (builtPagamento.avaliacaoAgente) {
+          const agenteRef = adminDb
+            .collection(AGENTES_COLLECTION)
+            .doc(builtPagamento.docData.apoioId);
+          await adminDb.runTransaction(async (tx) => {
+            const agenteSnap = await tx.get(agenteRef);
+            if (!agenteSnap.exists) {
+              throw new Error("APOIO_NOT_FOUND");
+            }
+            const ratingUpdate = buildAgenteRatingTransactionUpdate(
+              agenteSnap.data() || {},
+              builtPagamento.avaliacaoAgente,
+              agora
+            );
+            tx.set(pagamentoRef, builtPagamento.docData);
+            tx.update(agenteRef, ratingUpdate);
+          });
+        } else {
+          await pagamentoRef.set(builtPagamento.docData);
+        }
       } catch (pagErr) {
         console.error(
           "[RELATORIO_PAGAMENTO_SET_ERR]",

@@ -22,6 +22,7 @@ import {
   Navigation,
   Receipt,
   Send,
+  Star,
   Ticket,
   User,
   UserCheck,
@@ -45,7 +46,9 @@ import {
   PAGAMENTO_TIPO_LABELS,
   formatReaisBrl,
   formatTelefoneBr,
+  getPagamentoStatusBadgeClass,
 } from "@/lib/pagamentos";
+import { RatingStarsDisplay } from "@/components/rating/rating-stars";
 
 const UEN_META = {
   NS: {
@@ -76,20 +79,6 @@ function formatDateTimeBr(iso) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function getStatusBadgeClass(status) {
-  switch (String(status || "").toLowerCase()) {
-    case "lancado":
-    case "pago":
-    case "aprovado":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-    case "rejeitado":
-    case "cancelado":
-      return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
-    default:
-      return "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300";
-  }
 }
 
 function isLikelyImageUrl(url) {
@@ -164,9 +153,15 @@ export function PagamentoDetalheSheet({
     pagamento?.origem === PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO ||
     Boolean(pagamento?.relatorioId);
   const isLancado = String(pagamento?.status || "").toLowerCase() === "lancado";
+  const isPendente =
+    !pagamento?.status ||
+    String(pagamento.status).toLowerCase() === "pendente";
   const hasLancamentoInfo =
     isLancado || Boolean(pagamento?.lancadoEm || pagamento?.lancadoPor);
   const isLaunchingThis = Boolean(pagamento?.id && lancandoId === pagamento.id);
+  const showLancarSoft = !isLancado && podeLancarSoft && Boolean(onLancarSoft);
+  const showLancarSci2 = !isLancado && podeLancarSci2 && Boolean(onLancarSci2);
+  const showLaunchActions = showLancarSoft || showLancarSci2;
 
   return (
     <Sheet open={Boolean(pagamento)} onOpenChange={(open) => !open && onClose?.()}>
@@ -181,10 +176,14 @@ export function PagamentoDetalheSheet({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                      getStatusBadgeClass(pagamento.status)
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                      getPagamentoStatusBadgeClass(pagamento.status)
                     )}
                   >
+                    {isLancado && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+                    {isPendente && (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    )}
                     {statusLabel}
                   </span>
                   <span
@@ -246,7 +245,7 @@ export function PagamentoDetalheSheet({
                       Lançamento Financeiro
                     </h3>
                     {pagamento.lancamentoTipo && (
-                      <span className="inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center rounded-full border border-emerald-600 bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white dark:border-emerald-500 dark:bg-emerald-600 dark:text-white">
                         {pagamento.lancamentoTipo === "sci2"
                           ? "Lançamento Oficial (SCi2)"
                           : "Lançamento Soft"}
@@ -632,6 +631,53 @@ export function PagamentoDetalheSheet({
                 )}
               </div>
 
+              {/* Avaliação do Agente */}
+              {pagamento.avaliacaoAgente && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.04] dark:bg-amber-950/10 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                      <Star className="h-3.5 w-3.5 text-amber-500" />
+                      Avaliação do Agente
+                      {pagamento.avaliacaoAgente.uenNome
+                        ? ` • ${pagamento.avaliacaoAgente.uenNome}`
+                        : ""}
+                    </h3>
+                    <RatingStarsDisplay
+                      estrelas={pagamento.avaliacaoAgente.estrelas}
+                      media={pagamento.avaliacaoAgente.media}
+                      quantidade={0}
+                      showCount={false}
+                      size="sm"
+                    />
+                  </div>
+                  {Array.isArray(pagamento.avaliacaoAgente.perguntas) &&
+                    pagamento.avaliacaoAgente.perguntas.length > 0 && (
+                      <div className="space-y-1.5">
+                        {pagamento.avaliacaoAgente.perguntas.map((item, idx) => (
+                          <div
+                            key={item.id || idx}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
+                          >
+                            <span className="text-zinc-700 dark:text-zinc-300 min-w-0 flex-1">
+                              <strong className="text-amber-600 dark:text-amber-400 mr-1">
+                                {idx + 1}.
+                              </strong>
+                              {item.pergunta || item.rotuloCurto}
+                            </span>
+                            <RatingStarsDisplay
+                              estrelas={item.nota}
+                              media={item.nota}
+                              quantidade={0}
+                              showCount={false}
+                              size="xs"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              )}
+
               {/* Nota Fiscal */}
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
@@ -715,52 +761,47 @@ export function PagamentoDetalheSheet({
               </div>
             </div>
 
-            <SheetFooter className="flex-wrap gap-2 sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                {!isLancado && (onLancarSoft || onLancarSci2) && (
-                  <>
-                    {onLancarSoft && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!podeLancarSoft || isLaunchingThis}
-                        onClick={() => onLancarSoft(pagamento)}
-                        title={
-                          podeLancarSoft
-                            ? "Alterar status para Lançado (Soft)"
-                            : "Sem permissão para lançamento soft"
-                        }
-                        className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-                      >
-                        {isLaunchingThis ? (
-                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
-                        )}
-                        Lançar Soft
-                      </Button>
-                    )}
-                    {onLancarSci2 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={!podeLancarSci2 || isLaunchingThis}
-                        onClick={() => onLancarSci2(pagamento)}
-                        title={
-                          podeLancarSci2
-                            ? "Lançamento oficial no SCi2"
-                            : "Sem permissão para lançamento oficial no SCi2"
-                        }
-                        className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
-                      >
-                        <Send className="h-3.5 w-3.5 mr-1.5" />
-                        Lançar SCi2
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
+            <SheetFooter
+              className={cn(
+                "flex-wrap gap-2",
+                showLaunchActions && "sm:justify-between"
+              )}
+            >
+              {showLaunchActions && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {showLancarSoft && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isLaunchingThis}
+                      onClick={() => onLancarSoft(pagamento)}
+                      title="Alterar status para Lançado (Soft)"
+                      className="border-emerald-500 bg-zinc-950 text-emerald-400 hover:bg-emerald-950/60 hover:text-emerald-300 hover:border-emerald-400 dark:border-emerald-500/80 dark:bg-zinc-950 dark:text-emerald-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300"
+                    >
+                      {isLaunchingThis ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                      )}
+                      Lançar Soft
+                    </Button>
+                  )}
+                  {showLancarSci2 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isLaunchingThis}
+                      onClick={() => onLancarSci2(pagamento)}
+                      title="Lançamento oficial no SCi2"
+                      className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    >
+                      <Send className="h-3.5 w-3.5 mr-1.5" />
+                      Lançar SCi2
+                    </Button>
+                  )}
+                </div>
+              )}
               <Button type="button" variant="outline" onClick={onClose}>
                 Fechar
               </Button>

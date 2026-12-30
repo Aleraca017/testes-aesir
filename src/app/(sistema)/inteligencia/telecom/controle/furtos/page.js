@@ -586,6 +586,7 @@ export default function ControleFurtosPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-furtos-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -628,6 +629,7 @@ export default function ControleFurtosPage() {
 
           <Button
             type="button"
+            data-tour="telecom-furtos-new"
             disabled={!podeRegistrar}
             onClick={handleOpenCreateSheet}
             title={
@@ -649,6 +651,7 @@ export default function ControleFurtosPage() {
 
       {/* Cards de KPIs */}
       <motion.div
+        data-tour="telecom-furtos-kpis"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.03 }}
@@ -737,7 +740,10 @@ export default function ControleFurtosPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.38, delay: 0.05 }}
       >
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+        <Card
+          data-tour="telecom-furtos-chart"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm"
+        >
           <CardHeader className="pb-2">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
@@ -847,7 +853,10 @@ export default function ControleFurtosPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.08 }}
       >
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+        <Card
+          data-tour="telecom-furtos-table"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm"
+        >
           <CardHeader className="pb-4 space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2">

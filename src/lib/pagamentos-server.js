@@ -16,6 +16,12 @@ import {
   resolveTipoPagamento,
   toTrimmedString,
 } from "@/lib/pagamentos";
+import {
+  normalizeUenKey,
+  toSafeUenMapKey,
+  validateAvaliacaoRespostas,
+} from "@/lib/agente-rating";
+import { resolveRatingConfigForUen } from "@/lib/agente-rating-server";
 import { isTerminalStatus as isSindicanciaTerminalStatus } from "@/lib/sindicancia-tratar";
 import { isGlobalTerminalStatus as isTicketTerminalStatus } from "@/lib/solicitacao-trilha";
 
@@ -157,6 +163,18 @@ export async function listApoiosAtivos() {
 
   apoios.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return apoios;
+}
+
+async function resolveUenIdByNome(uenNome) {
+  const targetNorm = normalizeUenKey(uenNome);
+  if (!adminDb || !targetNorm) return "";
+  const uensSnap = await adminDb.collection("uens").select("nome").get();
+  for (const doc of uensSnap.docs) {
+    if (normalizeUenKey(String(doc.data()?.nome || "")) === targetNorm) {
+      return doc.id;
+    }
+  }
+  return "";
 }
 
 async function resolveDiretoriaFromUen({ uenId, uenNome }) {
@@ -387,6 +405,36 @@ export function formatPagamentoResponse(id, data = {}) {
     diretoriaId: toTrimmedString(data.diretoriaId),
     notaFiscalUrl: toTrimmedString(data.notaFiscalUrl),
     uenNome: toTrimmedString(data.uenNome),
+    uenId: toTrimmedString(data.uenId),
+    avaliacaoAgente:
+      data.avaliacaoAgente && typeof data.avaliacaoAgente === "object"
+        ? {
+            uenId: toTrimmedString(data.avaliacaoAgente.uenId),
+            uenNome: toTrimmedString(data.avaliacaoAgente.uenNome),
+            uenKey: toTrimmedString(data.avaliacaoAgente.uenKey),
+            media:
+              typeof data.avaliacaoAgente.media === "number"
+                ? data.avaliacaoAgente.media
+                : null,
+            estrelas:
+              typeof data.avaliacaoAgente.estrelas === "number"
+                ? data.avaliacaoAgente.estrelas
+                : 0,
+            respostas:
+              data.avaliacaoAgente.respostas &&
+              typeof data.avaliacaoAgente.respostas === "object"
+                ? data.avaliacaoAgente.respostas
+                : null,
+            perguntas: Array.isArray(data.avaliacaoAgente.perguntas)
+              ? data.avaliacaoAgente.perguntas
+              : [],
+            avaliadoEm: serializeTimestamp(data.avaliacaoAgente.avaliadoEm),
+            avaliadoPorId: toTrimmedString(data.avaliacaoAgente.avaliadoPorId),
+            avaliadoPorNome: toTrimmedString(
+              data.avaliacaoAgente.avaliadoPorNome
+            ),
+          }
+        : null,
     lancadoEm: serializeTimestamp(data.lancadoEm),
     lancadoPor: toTrimmedString(data.lancadoPor),
     lancadoPorEmail: toTrimmedString(data.lancadoPorEmail),
@@ -486,12 +534,16 @@ export async function resolveOrigemContext({
       "";
 
     const uenNome = "NS";
-    const { diretoriaId, diretoriaNome } = await resolveDiretoria({
-      explicitId: data.diretoriaId || data.diretoriaID,
-      explicitNome: data.diretoriaNome,
-      uenNome,
-      clienteDoc,
-    });
+    const [uenId, diretoriaRes] = await Promise.all([
+      resolveUenIdByNome(uenNome),
+      resolveDiretoria({
+        explicitId: data.diretoriaId || data.diretoriaID,
+        explicitNome: data.diretoriaNome,
+        uenNome,
+        clienteDoc,
+      }),
+    ]);
+    const { diretoriaId, diretoriaNome } = diretoriaRes;
 
     const sindicanciaPlaca = toTrimmedString(data.placa).toUpperCase();
     const sindicanciaNumero = parseSafeInt(data.numeroSindicancia);
@@ -510,11 +562,13 @@ export async function resolveOrigemContext({
       clienteNome,
       diretoriaId,
       diretoriaNome,
+      uenId,
       uenNome,
       specificFields: {
         sindicanciaId: snap.id,
         sindicanciaPlaca,
         sindicanciaNumero,
+        uenId,
         uenNome,
       },
       summaryLabel: sindicanciaNumero
@@ -560,12 +614,12 @@ export async function resolveOrigemContext({
       toTrimmedString(clienteDoc?.nome) ||
       "";
 
+    let uenId =
+      toTrimmedString(data.uenId) ||
+      toTrimmedString(clienteDoc?.uenResponsavelId);
     let uenNome = toTrimmedString(data.uenNome);
-    if (!uenNome && data.uenId) {
-      const uenSnap = await adminDb
-        .collection("uens")
-        .doc(toTrimmedString(data.uenId))
-        .get();
+    if (!uenNome && uenId) {
+      const uenSnap = await adminDb.collection("uens").doc(uenId).get();
       if (uenSnap.exists) {
         uenNome = toTrimmedString(uenSnap.data()?.nome);
       }
@@ -573,11 +627,14 @@ export async function resolveOrigemContext({
     if (!uenNome && clienteDoc?.uenResponsavelNome) {
       uenNome = toTrimmedString(clienteDoc.uenResponsavelNome);
     }
+    if (!uenId && uenNome) {
+      uenId = await resolveUenIdByNome(uenNome);
+    }
 
     const { diretoriaId, diretoriaNome } = await resolveDiretoria({
       explicitId: data.diretoriaId || data.diretoriaID,
       explicitNome: data.diretoriaNome,
-      uenId: data.uenId,
+      uenId,
       uenNome,
       clienteDoc,
     });
@@ -604,12 +661,14 @@ export async function resolveOrigemContext({
       clienteNome,
       diretoriaId,
       diretoriaNome,
+      uenId,
       uenNome,
       specificFields: {
         ticketId: snap.id,
         ticketTipoNome,
         ticketTipoId,
         ticketProtocolo,
+        uenId,
         uenNome,
       },
       summaryLabel: ticketProtocolo
@@ -666,12 +725,16 @@ export async function resolveOrigemContext({
     "";
 
   const uenNome = "NST";
-  const { diretoriaId, diretoriaNome } = await resolveDiretoria({
-    explicitId: data.diretoriaId || data.diretoriaID,
-    explicitNome: data.diretoriaNome,
-    uenNome,
-    clienteDoc,
-  });
+  const [uenId, diretoriaRes] = await Promise.all([
+    resolveUenIdByNome(uenNome),
+    resolveDiretoria({
+      explicitId: data.diretoriaId || data.diretoriaID,
+      explicitNome: data.diretoriaNome,
+      uenNome,
+      clienteDoc,
+    }),
+  ]);
+  const { diretoriaId, diretoriaNome } = diretoriaRes;
 
   const relatorioSiteId = toTrimmedString(dbBasicos.siteId);
   const relatorioSiteNome = toTrimmedString(dbBasicos.siteNome);
@@ -693,6 +756,7 @@ export async function resolveOrigemContext({
     clienteNome,
     diretoriaId,
     diretoriaNome,
+    uenId,
     uenNome,
     specificFields: {
       relatorioId: cleanId,
@@ -701,6 +765,7 @@ export async function resolveOrigemContext({
       relatorioDataAbertura,
       relatorioDataFinal,
       relatorioCriador,
+      uenId,
       uenNome,
     },
     summaryLabel: relatorioSiteNome
@@ -1100,6 +1165,67 @@ export async function validateAndBuildPagamentoDocument({
     }
   }
 
+  // 5b. Valida configuração de Rating da UEN (exigido apenas para Diretoria de Inteligência / DIPS)
+  const ratingConfig = await resolveRatingConfigForUen({
+    uenId: contextRes.uenId,
+    uenNome: contextRes.uenNome,
+    diretoriaId: contextRes.diretoriaId,
+    diretoriaNome: contextRes.diretoriaNome,
+  });
+
+  let avaliacaoAgente = null;
+  if (ratingConfig.required !== false) {
+    if (!ratingConfig.configured) {
+      const uenLabel =
+        contextRes.uenNome || ratingConfig.uenNome || "deste registro";
+      return {
+        ok: false,
+        status: 400,
+        code: "RATING_UEN_NOT_CONFIGURED",
+        field: "avaliacao",
+        error: `Envio bloqueado: a UEN (${uenLabel}) ainda não possui as 5 perguntas de avaliação configuradas em Recrutamento > Rating.`,
+      };
+    }
+
+    const rawAvaliacaoRespostas =
+      body?.avaliacao && typeof body.avaliacao === "object"
+        ? body.avaliacao.respostas ?? body.avaliacao
+        : null;
+
+    const avaliacaoValidation = validateAvaliacaoRespostas(
+      rawAvaliacaoRespostas,
+      ratingConfig.perguntas
+    );
+
+    if (!avaliacaoValidation.ok) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_RATING",
+        field: "avaliacao",
+        error: avaliacaoValidation.error,
+      };
+    }
+
+    const resolvedUenId = ratingConfig.uenId || contextRes.uenId || "";
+    const resolvedUenNome = contextRes.uenNome || ratingConfig.uenNome || "";
+    const uenKey =
+      toSafeUenMapKey(resolvedUenNome) || resolvedUenId || "GERAL";
+
+    avaliacaoAgente = {
+      uenId: resolvedUenId,
+      uenNome: resolvedUenNome,
+      uenKey,
+      media: avaliacaoValidation.media,
+      estrelas: avaliacaoValidation.estrelas,
+      respostas: avaliacaoValidation.respostas,
+      perguntas: avaliacaoValidation.detalhes,
+      avaliadoEm: nowTimestamp,
+      avaliadoPorId: criadoPorId,
+      avaliadoPorNome: criadoPorNome,
+    };
+  }
+
   // 6. Monta documento final
   const docData = {
     origem,
@@ -1130,12 +1256,14 @@ export async function validateAndBuildPagamentoDocument({
     diretoriaNome: contextRes.diretoriaNome,
     diretoriaId: contextRes.diretoriaId,
     notaFiscalUrl,
+    ...(avaliacaoAgente ? { avaliacaoAgente } : {}),
     ...spec,
   };
 
   return {
     ok: true,
     docData,
+    avaliacaoAgente,
     context: contextRes,
     criadoPorNome,
   };

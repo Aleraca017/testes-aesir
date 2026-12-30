@@ -4,7 +4,7 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
-  serverExternalPackages: ["firebase-admin"],
+  serverExternalPackages: ["firebase-admin", "pdfkit"],
   allowedDevOrigins: ["136.81.243.209", "136.81.243.209.sslip.io"],
   experimental: {
     serverActions: {
@@ -25,6 +25,20 @@ const nextConfig = {
         as: "*.css",
       },
     },
+  },
+  async redirects() {
+    return [
+      {
+        source: "/gerencia/clientes",
+        destination: "/gerencia/portal-do-cliente/clientes",
+        permanent: false,
+      },
+      {
+        source: "/gerencia/usuarios/clientes",
+        destination: "/gerencia/portal-do-cliente/usuarios",
+        permanent: false,
+      },
+    ];
   },
 };
 

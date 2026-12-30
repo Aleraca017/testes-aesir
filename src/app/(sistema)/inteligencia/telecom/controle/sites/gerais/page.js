@@ -36,6 +36,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const API_ENDPOINT = "/api/inteligencia/telecom/controle/sites/gerais";
 const PAGE_SIZE = 20;
@@ -94,6 +95,8 @@ export default function SitesGeraisPage() {
 
   // Modal de Verificação
   const [modalSite, setModalSite] = useState(null);
+
+  useEscapeToClose(Boolean(modalSite), () => setModalSite(null));
 
   // Debounce da busca textual
   useEffect(() => {
@@ -257,6 +260,7 @@ export default function SitesGeraisPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="telecom-sites-gerais-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -304,6 +308,7 @@ export default function SitesGeraisPage() {
 
       {/* Tabs de Fontes de Dados */}
       <motion.div
+        data-tour="telecom-sites-gerais-tabs"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.03 }}
@@ -346,7 +351,10 @@ export default function SitesGeraisPage() {
         transition={{ duration: 0.4, delay: 0.06 }}
       >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4 space-y-4">
+          <CardHeader
+            data-tour="telecom-sites-gerais-filters"
+            className="pb-4 space-y-4"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <Button
@@ -481,7 +489,7 @@ export default function SitesGeraisPage() {
             )}
           </CardHeader>
 
-          <CardContent className="pt-0">
+          <CardContent data-tour="telecom-sites-gerais-table" className="pt-0">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                 <Loader2 className="h-6 w-6 animate-spin text-blue-500" />

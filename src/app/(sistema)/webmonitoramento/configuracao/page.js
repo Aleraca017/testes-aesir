@@ -2755,6 +2755,7 @@ export default function WebmonitoramentoConfiguracaoPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1440px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="webmon-config-header"
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -2821,6 +2822,7 @@ export default function WebmonitoramentoConfiguracaoPage() {
 
           <Button
             type="button"
+            data-tour="webmon-config-salvar"
             onClick={handleSave}
             disabled={
               loadingInitial ||
@@ -2848,7 +2850,10 @@ export default function WebmonitoramentoConfiguracaoPage() {
       </motion.div>
 
       {/* Barra de Seleção: Cliente (apenas interno com permissão) + Módulo */}
-      <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+      <Card
+        data-tour="webmon-config-selecao"
+        className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs"
+      >
         <CardContent className="p-4 md:p-5">
           <div
             className={cn(
@@ -3036,6 +3041,7 @@ export default function WebmonitoramentoConfiguracaoPage() {
         ) : (
           <motion.div
             key={`${clienteAtual.id}-${activeModuloId}`}
+            data-tour="webmon-config-editor"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}

@@ -1480,6 +1480,7 @@ export default function ConfiguracaoSindicanciaPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1440px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="sindicancia-config-header"
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -1507,7 +1508,10 @@ export default function ConfiguracaoSindicanciaPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-tour="sindicancia-config-acoes"
+          className="flex flex-wrap items-center gap-2"
+        >
           {hasChanges ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-medium">
               Alterações não salvas
@@ -1555,7 +1559,10 @@ export default function ConfiguracaoSindicanciaPage() {
 
       {/* Layout Split-View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-4 xl:col-span-3">
+        <aside
+          data-tour="sindicancia-config-categorias"
+          className="lg:col-span-4 xl:col-span-3"
+        >
           <nav
             aria-label="Categorias de configuração"
             className="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0"
@@ -1625,6 +1632,7 @@ export default function ConfiguracaoSindicanciaPage() {
 
         {/* Painel Único */}
         <section
+          data-tour="sindicancia-config-painel"
           className={cn(
             "lg:col-span-8 xl:col-span-9 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 shadow-sm",
             activeSection.isAnalistas ? "overflow-visible" : "overflow-hidden"

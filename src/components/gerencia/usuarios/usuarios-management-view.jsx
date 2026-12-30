@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -23,6 +24,7 @@ import {
   KeyRound,
   IdCardLanyard,
   Bell,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,9 +46,22 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { AvatarCropDialog } from "@/components/conta/avatar-crop-dialog";
+import { AvatarUploadBox } from "@/components/conta/avatar-upload-box";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  HeaderFilterPopover,
+  CheckboxHeaderFilterContent,
+  TableFilterChip,
+} from "@/components/ui/table-header-filter";
 import { cn } from "@/lib/utils";
+import { notifySidebarAvatarUpdated } from "@/lib/conta";
 import { CLIENT_PORTAL_LEAF_ROUTE_IDS } from "@/lib/client-access-routes";
+import {
+  buildClienteFilterOptions,
+  getUsuarioClienteGroupKey,
+  groupUsuariosByCliente,
+} from "@/lib/usuarios-cliente-grouping";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
 const INTERNAL_ROLE_OPTIONS = [
@@ -77,7 +92,7 @@ const MODE_CONFIG = {
     icon: Users,
   },
   cliente: {
-    breadcrumbLeaf: "Clientes",
+    breadcrumbLeaf: "Usuários",
     title: "Usuários de Clientes",
     description:
       "Gerencie contas externas vinculadas a clientes corporativos e seus times de atendimento.",
@@ -96,6 +111,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
   const config = MODE_CONFIG[isClienteMode ? "cliente" : "interno"];
   const HeaderIcon = config.icon;
 
+  const router = useRouter();
   const { apiFetch } = useApiAuth();
   const anoAtual = new Date().getFullYear();
   const senhaPadrao = `Odeen@${anoAtual}`;
@@ -111,6 +127,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedClientes, setSelectedClientes] = useState([]);
   const [actionLoadingUid, setActionLoadingUid] = useState(null);
 
   const podeCriar = Boolean(minhasPermissoes?.criar_usuario);
@@ -120,6 +137,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMode, setSheetMode] = useState("create"); // "create" | "edit"
   const [selectedUser, setSelectedUser] = useState(null);
+  const [sheetSessionId, setSheetSessionId] = useState(0);
 
   // Campos do formulário
   const [nome, setNome] = useState("");
@@ -133,6 +151,30 @@ export function UsuariosManagementView({ mode = "interno" }) {
   const [notifOctadesk, setNotifOctadesk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [resettingInSheet, setResettingInSheet] = useState(false);
+
+  // Estado do upload & crop de avatar (usuários internos)
+  const [cropTarget, setCropTarget] = useState(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [pendingAvatarBlob, setPendingAvatarBlob] = useState(null);
+  const [pendingAvatarPreviewUrl, setPendingAvatarPreviewUrl] = useState("");
+
+  const activeCropObjectUrl = cropTarget?.src || null;
+  useEffect(() => {
+    return () => {
+      if (activeCropObjectUrl) {
+        URL.revokeObjectURL(activeCropObjectUrl);
+      }
+    };
+  }, [activeCropObjectUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingAvatarPreviewUrl) {
+        URL.revokeObjectURL(pendingAvatarPreviewUrl);
+      }
+    };
+  }, [pendingAvatarPreviewUrl]);
 
   const carregarUsuarios = useCallback(async () => {
     try {
@@ -305,6 +347,20 @@ export function UsuariosManagementView({ mode = "interno" }) {
     [apiFetch, isClienteMode]
   );
 
+  const handleSheetOpenChange = (nextOpen) => {
+    if (!nextOpen) {
+      if (cropTarget || savingAvatar || removingAvatar || submitting) {
+        return;
+      }
+      setPendingAvatarBlob(null);
+      setPendingAvatarPreviewUrl("");
+      setCropTarget(null);
+      setSheetOpen(false);
+      return;
+    }
+    setSheetOpen(true);
+  };
+
   const handleOpenCreateSheet = () => {
     if (!podeCriar) {
       toast.error("Ação bloqueada", {
@@ -324,6 +380,10 @@ export function UsuariosManagementView({ mode = "interno" }) {
     setGrupoAcessoId("");
     setUenId("");
     setNotifOctadesk(false);
+    setCropTarget(null);
+    setPendingAvatarBlob(null);
+    setPendingAvatarPreviewUrl("");
+    setSheetSessionId((prev) => prev + 1);
     setSheetOpen(true);
   };
 
@@ -348,7 +408,166 @@ export function UsuariosManagementView({ mode = "interno" }) {
     setGrupoAcessoId(user.grupoAcessoId || "");
     setUenId(user.uenId || "");
     setNotifOctadesk(Boolean(user.notificacoes?.octadesk));
+    setCropTarget(null);
+    setPendingAvatarBlob(null);
+    setPendingAvatarPreviewUrl("");
+    setSheetSessionId((prev) => prev + 1);
     setSheetOpen(true);
+  };
+
+  const handleSelectAvatarFile = (file) => {
+    if (isClienteMode || !file) return;
+    const objectUrl = URL.createObjectURL(file);
+    setCropTarget({
+      src: objectUrl,
+      name: file.name || "avatar",
+    });
+  };
+
+  const handleCloseCrop = () => {
+    if (savingAvatar) return;
+    setCropTarget(null);
+  };
+
+  const handleConfirmCrop = async (croppedBlob) => {
+    if (isClienteMode || !croppedBlob) return;
+
+    if (sheetMode === "create") {
+      const previewUrl = URL.createObjectURL(croppedBlob);
+      setPendingAvatarBlob(croppedBlob);
+      setPendingAvatarPreviewUrl(previewUrl);
+      setCropTarget(null);
+      toast.success("Foto aplicada", {
+        description: "A foto será salva ao concluir o cadastro do usuário.",
+      });
+      return;
+    }
+
+    if (!selectedUser?.uid) return;
+    const targetUid = selectedUser.uid;
+    setSavingAvatar(true);
+    try {
+      const ext = croppedBlob.type === "image/png" ? "png" : "webp";
+      const formData = new FormData();
+      formData.append("uid", targetUid);
+      formData.append("avatar", croppedBlob, `avatar.${ext}`);
+
+      const response = await apiFetch("/api/gerencia/usuarios/avatar", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (response.status === 401) {
+        toast.error("Sessão expirada", {
+          description: "Faça login novamente para continuar.",
+        });
+        router.replace("/");
+        return;
+      }
+
+      if (!response.ok || !data?.success) {
+        toast.error("Erro ao salvar avatar", {
+          description:
+            data?.error || "Não foi possível enviar a foto para o servidor.",
+        });
+        return;
+      }
+
+      const nextUrl = data.avatarUrl || "";
+      setSelectedUser((prev) =>
+        prev && prev.uid === targetUid ? { ...prev, avatarUrl: nextUrl } : prev
+      );
+      setUsuarios((prev) =>
+        prev.map((item) =>
+          item.uid === targetUid ? { ...item, avatarUrl: nextUrl } : item
+        )
+      );
+
+      if (data.isSelf) {
+        notifySidebarAvatarUpdated(nextUrl);
+        router.refresh();
+      }
+
+      setCropTarget(null);
+      toast.success("Avatar atualizado", {
+        description:
+          "A foto de perfil do usuário foi recortada e salva com sucesso.",
+      });
+    } catch {
+      toast.error("Falha de conexão", {
+        description: "Não foi possível enviar o avatar neste momento.",
+      });
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (isClienteMode || removingAvatar || savingAvatar) return false;
+
+    if (sheetMode === "create") {
+      setPendingAvatarBlob(null);
+      setPendingAvatarPreviewUrl("");
+      toast.success("Foto removida", {
+        description: "A foto selecionada foi removida do cadastro.",
+      });
+      return true;
+    }
+
+    if (!selectedUser?.uid) return false;
+    const targetUid = selectedUser.uid;
+    setRemovingAvatar(true);
+    try {
+      const response = await apiFetch(
+        `/api/gerencia/usuarios/avatar?uid=${encodeURIComponent(targetUid)}`,
+        { method: "DELETE" }
+      );
+      const data = await response.json().catch(() => null);
+
+      if (response.status === 401) {
+        toast.error("Sessão expirada", {
+          description: "Faça login novamente para continuar.",
+        });
+        router.replace("/");
+        return false;
+      }
+
+      if (!response.ok || !data?.success) {
+        toast.error("Erro ao remover avatar", {
+          description:
+            data?.error || "Não foi possível remover a foto do avatar.",
+        });
+        return false;
+      }
+
+      setSelectedUser((prev) =>
+        prev && prev.uid === targetUid ? { ...prev, avatarUrl: "" } : prev
+      );
+      setUsuarios((prev) =>
+        prev.map((item) =>
+          item.uid === targetUid ? { ...item, avatarUrl: "" } : item
+        )
+      );
+
+      if (data.isSelf) {
+        notifySidebarAvatarUpdated("");
+        router.refresh();
+      }
+
+      toast.success("Avatar removido", {
+        description: "A foto de perfil do usuário foi removida.",
+      });
+      return true;
+    } catch {
+      toast.error("Falha de conexão", {
+        description: "Não foi possível remover o avatar neste momento.",
+      });
+      return false;
+    } finally {
+      setRemovingAvatar(false);
+    }
   };
 
   const handleSubmitSheet = async (e) => {
@@ -451,11 +670,25 @@ export function UsuariosManagementView({ mode = "interno" }) {
 
     try {
       if (sheetMode === "create") {
-        const response = await apiFetch("/api/gerencia/usuarios", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-        });
+        let fetchOptions;
+        if (!isClienteMode && pendingAvatarBlob) {
+          const ext = pendingAvatarBlob.type === "image/png" ? "png" : "webp";
+          const formData = new FormData();
+          formData.append("payload", JSON.stringify(requestBody));
+          formData.append("avatar", pendingAvatarBlob, `avatar.${ext}`);
+          fetchOptions = {
+            method: "POST",
+            body: formData,
+          };
+        } else {
+          fetchOptions = {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody),
+          };
+        }
+
+        const response = await apiFetch("/api/gerencia/usuarios", fetchOptions);
 
         const data = await response.json();
 
@@ -476,6 +709,12 @@ export function UsuariosManagementView({ mode = "interno" }) {
         toast.success("Usuário cadastrado com sucesso", {
           description: `${data.usuario.nome} cadastrado com sucesso.`,
         });
+
+        if (data.avatarWarning) {
+          toast.warning("Atenção ao salvar foto", {
+            description: data.avatarWarning,
+          });
+        }
 
         const novoUsuario = {
           ...data.usuario,
@@ -513,6 +752,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
         };
 
         setUsuarios((prev) => [novoUsuario, ...prev]);
+        setPendingAvatarBlob(null);
+        setPendingAvatarPreviewUrl("");
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedUser) {
         const response = await apiFetch("/api/gerencia/usuarios", {
@@ -750,6 +991,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
         labels.push("Webmon Feed (SSE)");
       if (perms.includes("inteligencia-sindicancia-nova"))
         labels.push("Nova Sindicância");
+      if (perms.includes("inteligencia-sindicancia-tratar"))
+        labels.push("Acompanhar Sindicâncias");
       return labels.length > 0
         ? labels.join(" • ")
         : "Sem rotas de portal habilitadas";
@@ -852,10 +1095,44 @@ export function UsuariosManagementView({ mode = "interno" }) {
     }));
   }, [isClienteMode, clienteSelecionadoInfo, timeCliente]);
 
+  const clienteFilterOptions = useMemo(
+    () => (isClienteMode ? buildClienteFilterOptions(usuarios) : []),
+    [isClienteMode, usuarios]
+  );
+
+  const clienteOptionMap = useMemo(() => {
+    const map = new Map();
+    for (const opt of clienteFilterOptions) {
+      map.set(opt.value, opt);
+    }
+    return map;
+  }, [clienteFilterOptions]);
+
+  const handleToggleClienteFilter = useCallback((val) => {
+    setSelectedClientes((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+  }, []);
+
+  const handleClearAllFilters = useCallback(() => {
+    setSelectedClientes([]);
+    setSearchQuery("");
+  }, []);
+
   const usuariosFiltrados = useMemo(() => {
     const termo = searchQuery.toLowerCase().trim();
-    if (!termo) return usuarios;
+    const selectedSet =
+      isClienteMode && selectedClientes.length > 0
+        ? new Set(selectedClientes)
+        : null;
+
     return usuarios.filter((u) => {
+      if (selectedSet && !selectedSet.has(getUsuarioClienteGroupKey(u))) {
+        return false;
+      }
+
+      if (!termo) return true;
+
       const commonMatch =
         u.nome?.toLowerCase().includes(termo) ||
         u.email?.toLowerCase().includes(termo) ||
@@ -876,12 +1153,301 @@ export function UsuariosManagementView({ mode = "interno" }) {
         u.diretoriaNome?.toLowerCase().includes(termo)
       );
     });
-  }, [usuarios, searchQuery, isClienteMode]);
+  }, [usuarios, searchQuery, isClienteMode, selectedClientes]);
+
+  const usuariosAgrupadosPorCliente = useMemo(
+    () => (isClienteMode ? groupUsuariosByCliente(usuariosFiltrados) : []),
+    [isClienteMode, usuariosFiltrados]
+  );
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    (isClienteMode && selectedClientes.length > 0);
+
+  const renderUsuarioRow = (u) => {
+    const isProcessing = actionLoadingUid === u.uid;
+    return (
+      <TableRow
+        key={u.uid}
+        className={cn(
+          u.disabled &&
+            "opacity-60 bg-zinc-50/50 dark:bg-zinc-900/30"
+        )}
+      >
+        {/* Nome */}
+        <TableCell className="font-medium text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+              {u.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={u.avatarUrl}
+                  alt={u.nome || u.email || "Avatar do usuário"}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                (u.nome || u.email || "U")
+                  .slice(0, 2)
+                  .toUpperCase()
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span>{u.nome || "—"}</span>
+              {u.disabled && (
+                <span className="rounded-full bg-red-500/15 border border-red-500/30 px-2 py-0.5 text-[10px] font-semibold uppercase text-red-600 dark:text-red-400">
+                  Bloqueado
+                </span>
+              )}
+            </div>
+          </div>
+        </TableCell>
+
+        {/* E-mail */}
+        <TableCell className="text-zinc-600 dark:text-zinc-400">
+          {u.email}
+        </TableCell>
+
+        {/* Cargo */}
+        <TableCell className="text-zinc-700 dark:text-zinc-300">
+          {u.cargo || "—"}
+        </TableCell>
+
+        {isClienteMode ? (
+          <>
+            <TableCell className="text-zinc-700 dark:text-zinc-300">
+              {u.clienteId ? (
+                <div className="flex flex-col items-start gap-1">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          u.clienteCor || "#3b82f6",
+                      }}
+                    />
+                    <span>
+                      {u.clienteNome || "Cliente vinculado"}
+                    </span>
+                  </div>
+                  {u.timeCliente && (
+                    <span className="inline-flex items-center gap-1 rounded border border-zinc-200/80 bg-zinc-100/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-300">
+                      <Users className="h-2.5 w-2.5" />
+                      Time: {u.timeCliente}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                  —
+                </span>
+              )}
+            </TableCell>
+
+            {/* Grupo de Acesso e Rotas do Portal */}
+            <TableCell className="text-xs">
+              {u.grupoAcessoId ? (
+                <div className="flex flex-col items-start gap-1">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <ShieldCheck className="h-3 w-3 shrink-0" />
+                    <span>
+                      {u.grupoAcessoNome || "Grupo vinculado"}
+                    </span>
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "tickets-cliente-nova"
+                      ) && (
+                        <span className="rounded border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+                          Abrir Tickets
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "tickets-cliente-historico"
+                      ) && (
+                        <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                          Acompanhar (SSE)
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "webmonitoramento-configuracao"
+                      ) && (
+                        <span className="rounded border border-zinc-400/30 bg-zinc-500/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
+                          Webmon Configurar
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "webmonitoramento-dashboards"
+                      ) && (
+                        <span className="rounded border border-violet-500/25 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:text-violet-300">
+                          Webmon Dashboards
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "webmonitoramento-feed"
+                      ) && (
+                        <span className="rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
+                          Webmon Feed (SSE)
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "inteligencia-sindicancia-nova"
+                      ) && (
+                        <span className="rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
+                          Nova Sindicância
+                        </span>
+                      )}
+                    {Array.isArray(u.grupoPermissoes) &&
+                      u.grupoPermissoes.includes(
+                        "inteligencia-sindicancia-tratar"
+                      ) && (
+                        <span className="rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
+                          Acompanhar Sindicâncias
+                        </span>
+                      )}
+                    {(!Array.isArray(u.grupoPermissoes) ||
+                      !CLIENT_PORTAL_LEAF_ROUTE_IDS.some((r) =>
+                        u.grupoPermissoes.includes(r)
+                      )) && (
+                      <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        Sem rotas de portal
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                  Sem grupo &bull; Bloqueado no Portal
+                </span>
+              )}
+            </TableCell>
+          </>
+        ) : (
+          <>
+            {/* UEN / Diretoria */}
+            <TableCell className="text-zinc-700 dark:text-zinc-300">
+              {u.uenId || u.uenNome ? (
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    <GitBranch className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                    <span>{u.uenNome || "UEN definida"}</span>
+                  </div>
+                  {u.diretoriaNome && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <Building2 className="h-3 w-3 text-zinc-400 shrink-0" />
+                      <span>{u.diretoriaNome}</span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                  —
+                </span>
+              )}
+            </TableCell>
+
+            {/* Perfil */}
+            <TableCell>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {u.role === "adm" ? (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-900/20 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-50 dark:border-zinc-100/20 dark:bg-zinc-100 dark:text-zinc-950">
+                    <Shield className="h-2.5 w-2.5" />
+                    Administrador
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                    Operador
+                  </span>
+                )}
+                {u.notificacoes?.octadesk && (
+                  <span
+                    title="Recebe notificações de novas mensagens do Octadesk no Windows"
+                    className="inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-300"
+                  >
+                    <Bell className="h-2.5 w-2.5" />
+                    Octadesk
+                  </span>
+                )}
+              </div>
+            </TableCell>
+          </>
+        )}
+
+        {/* Ações */}
+        <TableCell className="text-right">
+          <div className="inline-flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!podeEditar}
+              onClick={() => handleOpenEditSheet(u)}
+              title={
+                !podeEditar
+                  ? "Sem permissão para editar usuários (editar_usuario = true)"
+                  : "Editar usuário"
+              }
+              className={cn(
+                "h-8 px-3 text-xs",
+                !podeEditar &&
+                  "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+              )}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar
+            </Button>
+
+            <Button
+              type="button"
+              variant={
+                u.disabled ? "secondary" : "destructive"
+              }
+              size="sm"
+              disabled={isProcessing || !podeBloquear}
+              onClick={() => handleToggleBlock(u)}
+              title={
+                !podeBloquear
+                  ? "Sem permissão para alterar bloqueio (bloquear_usuarios = true)"
+                  : u.disabled
+                  ? "Desbloquear acesso do usuário"
+                  : "Bloquear acesso do usuário"
+              }
+              className={cn(
+                "h-8 px-3 text-xs",
+                !podeBloquear &&
+                  "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+              )}
+            >
+              {isProcessing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : u.disabled ? (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Desbloquear
+                </>
+              ) : (
+                <>
+                  <Ban className="h-3.5 w-3.5" />
+                  Bloquear
+                </>
+              )}
+            </Button>
+          </div>
+        </TableCell>
+      </TableRow>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="usuarios-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -891,12 +1457,14 @@ export function UsuariosManagementView({ mode = "interno" }) {
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
             <span>Gerência</span>
             <span>&bull;</span>
-            <span>Usuários</span>
-            {isClienteMode && (
+            {isClienteMode ? (
               <>
+                <span>Portal do Cliente</span>
                 <span>&bull;</span>
                 <span>{config.breadcrumbLeaf}</span>
               </>
+            ) : (
+              <span>Usuários</span>
             )}
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 flex items-center gap-3">
@@ -911,7 +1479,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
         <div className="flex flex-wrap items-center gap-2.5">
           {isClienteMode && (
             <Link
-              href="/gerencia/usuarios/grupos-acesso"
+              data-tour="usuarios-grupos-link"
+              href="/gerencia/portal-do-cliente/grupos-acesso"
               className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
             >
               <ShieldCheck className="h-4 w-4" />
@@ -935,6 +1504,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
 
           <Button
             type="button"
+            data-tour="usuarios-novo"
             onClick={handleOpenCreateSheet}
             disabled={!podeCriar}
             title={
@@ -962,20 +1532,78 @@ export function UsuariosManagementView({ mode = "interno" }) {
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:w-80">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-                <Input
-                  type="search"
-                  placeholder={config.searchPlaceholder}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-9 text-xs"
-                />
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div data-tour="usuarios-busca" className="relative w-full sm:w-80 shrink-0">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+                  <Input
+                    type="search"
+                    placeholder={config.searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 h-9 text-xs"
+                  />
+                </div>
+
+                {isClienteMode && selectedClientes.length > 0 && (
+                  <div className="hidden sm:flex items-center gap-1.5 min-w-0 overflow-hidden">
+                    {selectedClientes.slice(0, 2).map((key) => {
+                      const opt = clienteOptionMap.get(key);
+                      return (
+                        <TableFilterChip
+                          key={key}
+                          accent="blue"
+                          className="shrink-0"
+                          onRemove={() => handleToggleClienteFilter(key)}
+                        >
+                          {opt?.color && (
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: opt.color }}
+                            />
+                          )}
+                          <span className="max-w-[140px] truncate">
+                            {opt?.label || "Cliente"}
+                          </span>
+                        </TableFilterChip>
+                      );
+                    })}
+                    {selectedClientes.length > 2 && (
+                      <span className="shrink-0 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                        +{selectedClientes.length - 2}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClientes([])}
+                      className="shrink-0 whitespace-nowrap text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+                    >
+                      Limpar
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                Total: <strong>{usuariosFiltrados.length}</strong> usuário(s)
-              </span>
+              <div className="flex items-center justify-between gap-2 sm:justify-end shrink-0">
+                <span className="whitespace-nowrap text-xs text-zinc-500 dark:text-zinc-400">
+                  Total: <strong>{usuariosFiltrados.length}</strong> usuário(s)
+                  {isClienteMode && usuariosAgrupadosPorCliente.length > 0 && (
+                    <>
+                      {" "}
+                      &bull; <strong>{usuariosAgrupadosPorCliente.length}</strong>{" "}
+                      cliente(s)
+                    </>
+                  )}
+                </span>
+                {isClienteMode && selectedClientes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedClientes([])}
+                    className="sm:hidden whitespace-nowrap text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+                  >
+                    Limpar filtros ({selectedClientes.length})
+                  </button>
+                )}
+              </div>
             </div>
           </CardHeader>
 
@@ -985,8 +1613,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <span className="text-xs">Carregando lista de usuários...</span>
               </div>
-            ) : usuariosFiltrados.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+            ) : usuarios.length === 0 ? (
+              <div data-tour="usuarios-vazio" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
                 <HeaderIcon className="h-8 w-8 text-zinc-400 mb-2" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   {config.emptyTitle}
@@ -996,7 +1624,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div data-tour="usuarios-tabela" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>
@@ -1005,7 +1633,30 @@ export function UsuariosManagementView({ mode = "interno" }) {
                       <TableHead>Cargo</TableHead>
                       {isClienteMode ? (
                         <>
-                          <TableHead>Cliente / Time</TableHead>
+                          <TableHead>
+                            <HeaderFilterPopover
+                              accent="blue"
+                              label="Cliente / Time"
+                              active={selectedClientes.length > 0}
+                              activeCount={selectedClientes.length}
+                              popoverWidth={288}
+                            >
+                              {({ close }) => (
+                                <CheckboxHeaderFilterContent
+                                  accent="blue"
+                                  title="Filtrar por Cliente"
+                                  options={clienteFilterOptions}
+                                  selectedValues={selectedClientes}
+                                  onToggleValue={handleToggleClienteFilter}
+                                  onClear={() => setSelectedClientes([])}
+                                  searchable
+                                  searchPlaceholder="Buscar cliente..."
+                                  emptyText="Nenhum cliente encontrado."
+                                  onClose={close}
+                                />
+                              )}
+                            </HeaderFilterPopover>
+                          </TableHead>
                           <TableHead>Acesso ao Portal</TableHead>
                         </>
                       ) : (
@@ -1018,267 +1669,76 @@ export function UsuariosManagementView({ mode = "interno" }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {usuariosFiltrados.map((u) => {
-                      const isProcessing = actionLoadingUid === u.uid;
-                      return (
-                        <TableRow
-                          key={u.uid}
-                          className={cn(
-                            u.disabled &&
-                              "opacity-60 bg-zinc-50/50 dark:bg-zinc-900/30"
-                          )}
-                        >
-                          {/* Nome */}
-                          <TableCell className="font-medium text-zinc-900 dark:text-zinc-100">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-300 bg-zinc-100 text-xs font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                                {(u.nome || u.email || "U")
-                                  .slice(0, 2)
-                                  .toUpperCase()}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <span>{u.nome || "—"}</span>
-                                {u.disabled && (
-                                  <span className="rounded-full bg-red-500/15 border border-red-500/30 px-2 py-0.5 text-[10px] font-semibold uppercase text-red-600 dark:text-red-400">
-                                    Bloqueado
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </TableCell>
-
-                          {/* E-mail */}
-                          <TableCell className="text-zinc-600 dark:text-zinc-400">
-                            {u.email}
-                          </TableCell>
-
-                          {/* Cargo */}
-                          <TableCell className="text-zinc-700 dark:text-zinc-300">
-                            {u.cargo || "—"}
-                          </TableCell>
-
-                          {isClienteMode ? (
-                            <>
-                              <TableCell className="text-zinc-700 dark:text-zinc-300">
-                                {u.clienteId ? (
-                                  <div className="flex flex-col items-start gap-1">
-                                    <div className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
-                                      <span
-                                        className="h-2 w-2 rounded-full shrink-0"
-                                        style={{
-                                          backgroundColor:
-                                            u.clienteCor || "#3b82f6",
-                                        }}
-                                      />
-                                      <span>
-                                        {u.clienteNome || "Cliente vinculado"}
-                                      </span>
-                                    </div>
-                                    {u.timeCliente && (
-                                      <span className="inline-flex items-center gap-1 rounded border border-zinc-200/80 bg-zinc-100/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-300">
-                                        <Users className="h-2.5 w-2.5" />
-                                        Time: {u.timeCliente}
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              {/* Grupo de Acesso e Rotas do Portal */}
-                              <TableCell className="text-xs">
-                                {u.grupoAcessoId ? (
-                                  <div className="flex flex-col items-start gap-1">
-                                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                      <ShieldCheck className="h-3 w-3 shrink-0" />
-                                      <span>
-                                        {u.grupoAcessoNome || "Grupo vinculado"}
-                                      </span>
-                                    </span>
-                                    <div className="flex flex-wrap gap-1">
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "tickets-cliente-nova"
-                                        ) && (
-                                          <span className="rounded border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
-                                            Abrir Tickets
-                                          </span>
-                                        )}
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "tickets-cliente-historico"
-                                        ) && (
-                                          <span className="rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                                            Acompanhar (SSE)
-                                          </span>
-                                        )}
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "webmonitoramento-configuracao"
-                                        ) && (
-                                          <span className="rounded border border-zinc-400/30 bg-zinc-500/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700 dark:text-zinc-300">
-                                            Webmon Configurar
-                                          </span>
-                                        )}
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "webmonitoramento-dashboards"
-                                        ) && (
-                                          <span className="rounded border border-violet-500/25 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:text-violet-300">
-                                            Webmon Dashboards
-                                          </span>
-                                        )}
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "webmonitoramento-feed"
-                                        ) && (
-                                          <span className="rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:text-sky-300">
-                                            Webmon Feed (SSE)
-                                          </span>
-                                        )}
-                                      {Array.isArray(u.grupoPermissoes) &&
-                                        u.grupoPermissoes.includes(
-                                          "inteligencia-sindicancia-nova"
-                                        ) && (
-                                          <span className="rounded border border-red-500/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300">
-                                            Nova Sindicância
-                                          </span>
-                                        )}
-                                      {(!Array.isArray(u.grupoPermissoes) ||
-                                        !CLIENT_PORTAL_LEAF_ROUTE_IDS.some((r) =>
-                                          u.grupoPermissoes.includes(r)
-                                        )) && (
-                                        <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                                          Sem rotas de portal
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                                    Sem grupo &bull; Bloqueado no Portal
-                                  </span>
-                                )}
-                              </TableCell>
-                            </>
-                          ) : (
-                            <>
-                              {/* UEN / Diretoria */}
-                              <TableCell className="text-zinc-700 dark:text-zinc-300">
-                                {u.uenId || u.uenNome ? (
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                      <GitBranch className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                                      <span>{u.uenNome || "UEN definida"}</span>
-                                    </div>
-                                    {u.diretoriaNome && (
-                                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                                        <Building2 className="h-3 w-3 text-zinc-400 shrink-0" />
-                                        <span>{u.diretoriaNome}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                    —
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              {/* Perfil */}
-                              <TableCell>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {u.role === "adm" ? (
-                                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-900/20 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-50 dark:border-zinc-100/20 dark:bg-zinc-100 dark:text-zinc-950">
-                                      <Shield className="h-2.5 w-2.5" />
-                                      Administrador
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                                      Operador
-                                    </span>
-                                  )}
-                                  {u.notificacoes?.octadesk && (
-                                    <span
-                                      title="Recebe notificações de novas mensagens do Octadesk no Windows"
-                                      className="inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-300"
-                                    >
-                                      <Bell className="h-2.5 w-2.5" />
-                                      Octadesk
-                                    </span>
-                                  )}
-                                </div>
-                              </TableCell>
-                            </>
-                          )}
-
-                          {/* Ações */}
-                          <TableCell className="text-right">
-                            <div className="inline-flex items-center justify-end gap-2">
+                    {usuariosFiltrados.length === 0 ? (
+                      <TableRow className="hover:bg-transparent dark:hover:bg-transparent">
+                        <TableCell colSpan={6} className="py-12 text-center">
+                          <div
+                            data-tour="usuarios-vazio"
+                            className="flex flex-col items-center justify-center gap-2"
+                          >
+                            <HeaderIcon className="h-8 w-8 text-zinc-400" />
+                            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                              Nenhum usuário encontrado para os filtros aplicados
+                            </p>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                              Tente ajustar a busca ou limpar os filtros selecionados.
+                            </p>
+                            {hasActiveFilters && (
                               <Button
                                 type="button"
+                                size="sm"
                                 variant="outline"
-                                size="sm"
-                                disabled={!podeEditar}
-                                onClick={() => handleOpenEditSheet(u)}
-                                title={
-                                  !podeEditar
-                                    ? "Sem permissão para editar usuários (editar_usuario = true)"
-                                    : "Editar usuário"
-                                }
-                                className={cn(
-                                  "h-8 px-3 text-xs",
-                                  !podeEditar &&
-                                    "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
-                                )}
+                                onClick={handleClearAllFilters}
+                                className="mt-1"
                               >
-                                <Pencil className="h-3.5 w-3.5" />
-                                Editar
+                                Limpar filtros
                               </Button>
-
-                              <Button
-                                type="button"
-                                variant={
-                                  u.disabled ? "secondary" : "destructive"
-                                }
-                                size="sm"
-                                disabled={isProcessing || !podeBloquear}
-                                onClick={() => handleToggleBlock(u)}
-                                title={
-                                  !podeBloquear
-                                    ? "Sem permissão para alterar bloqueio (bloquear_usuarios = true)"
-                                    : u.disabled
-                                    ? "Desbloquear acesso do usuário"
-                                    : "Bloquear acesso do usuário"
-                                }
-                                className={cn(
-                                  "h-8 px-3 text-xs",
-                                  !podeBloquear &&
-                                    "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
-                                )}
-                              >
-                                {isProcessing ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : u.disabled ? (
-                                  <>
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    Desbloquear
-                                  </>
-                                ) : (
-                                  <>
-                                    <Ban className="h-3.5 w-3.5" />
-                                    Bloquear
-                                  </>
-                                )}
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : isClienteMode ? (
+                      usuariosAgrupadosPorCliente.map((group) => (
+                        <React.Fragment key={group.key}>
+                          <TableRow className="bg-zinc-100/90 hover:bg-zinc-100/90 dark:bg-zinc-900/80 dark:hover:bg-zinc-900/80 border-y border-zinc-200 dark:border-zinc-800">
+                            <TableCell
+                              colSpan={6}
+                              className="py-2 px-4"
+                              style={
+                                group.color
+                                  ? { borderLeft: `3px solid ${group.color}` }
+                                  : undefined
+                              }
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {group.color ? (
+                                    <span
+                                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: group.color }}
+                                    />
+                                  ) : (
+                                    <Building className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                                  )}
+                                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-800 dark:text-zinc-200 truncate">
+                                    {group.label}
+                                  </span>
+                                </div>
+                                <span className="shrink-0 rounded-full border border-zinc-200 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/80 dark:text-zinc-300">
+                                  {group.usuarios.length}{" "}
+                                  {group.usuarios.length === 1
+                                    ? "usuário"
+                                    : "usuários"}
+                                </span>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                          {group.usuarios.map(renderUsuarioRow)}
+                        </React.Fragment>
+                      ))
+                    ) : (
+                      usuariosFiltrados.map(renderUsuarioRow)
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -1288,8 +1748,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
       </motion.div>
 
       {/* Sheet de Metade da Tela para Criação e Edição */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent onClose={() => setSheetOpen(false)}>
+      <Sheet open={sheetOpen} onOpenChange={handleSheetOpenChange}>
+        <SheetContent onClose={() => handleSheetOpenChange(false)}>
           <div className="space-y-6">
             <SheetHeader>
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
@@ -1308,7 +1768,9 @@ export function UsuariosManagementView({ mode = "interno" }) {
               <SheetDescription>
                 {sheetMode === "create"
                   ? `Preencha os dados abaixo. A senha inicial será configurada como ${senhaPadrao}.`
-                  : "Altere os dados cadastrais ou redefina a senha de acesso para o padrão institucional."}
+                  : isClienteMode
+                  ? "Altere os dados cadastrais ou redefina a senha de acesso para o padrão institucional."
+                  : "Altere a foto do avatar, os dados cadastrais ou redefina a senha de acesso para o padrão institucional."}
               </SheetDescription>
             </SheetHeader>
 
@@ -1317,6 +1779,39 @@ export function UsuariosManagementView({ mode = "interno" }) {
               onSubmit={handleSubmitSheet}
               className="space-y-5 pt-2"
             >
+              {!isClienteMode && (
+                <div className="space-y-2.5">
+                  <Label className="flex items-center gap-2">
+                    <Camera className="h-4 w-4 text-zinc-500" />
+                    Foto do Avatar
+                  </Label>
+                  <AvatarUploadBox
+                    key={`${sheetMode}:${selectedUser?.uid || "new"}:${sheetSessionId}`}
+                    avatarUrl={
+                      sheetMode === "edit"
+                        ? selectedUser?.avatarUrl || ""
+                        : pendingAvatarPreviewUrl
+                    }
+                    name={nome || selectedUser?.nome || email || ""}
+                    fallbackInitials="US"
+                    disabled={submitting || savingAvatar || removingAvatar}
+                    removing={removingAvatar}
+                    hasAvatarText={
+                      sheetMode === "create"
+                        ? "Foto selecionada para o novo usuário"
+                        : "Trocar ou remover a foto atual"
+                    }
+                    helperText={
+                      sheetMode === "create"
+                        ? "Formatos aceitos: PNG, JPEG ou WebP (até 15 MB). Você poderá ajustar o recorte antes de concluir o cadastro."
+                        : "Formatos aceitos: PNG, JPEG ou WebP (até 15 MB). Você poderá ajustar o recorte antes de salvar."
+                    }
+                    onSelectFile={handleSelectAvatarFile}
+                    onRemove={handleRemoveAvatar}
+                  />
+                </div>
+              )}
+
               {/* Nome */}
               <div className="space-y-2">
                 <Label htmlFor="sheet-nome">Nome completo</Label>
@@ -1774,7 +2269,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setSheetOpen(false)}
+              disabled={submitting || savingAvatar || removingAvatar}
+              onClick={() => handleSheetOpenChange(false)}
             >
               Cancelar
             </Button>
@@ -1783,6 +2279,8 @@ export function UsuariosManagementView({ mode = "interno" }) {
               form="usuario-sheet-form"
               disabled={
                 submitting ||
+                savingAvatar ||
+                removingAvatar ||
                 (sheetMode === "create" ? !podeCriar : !podeEditar)
               }
               title={
@@ -1814,6 +2312,21 @@ export function UsuariosManagementView({ mode = "interno" }) {
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      {!isClienteMode && (
+        <AvatarCropDialog
+          key={cropTarget?.src || "empty"}
+          open={Boolean(cropTarget)}
+          imageSrc={cropTarget?.src || ""}
+          fileName={cropTarget?.name || ""}
+          saving={savingAvatar}
+          confirmLabel={
+            sheetMode === "create" ? "Aplicar foto" : "Salvar avatar"
+          }
+          onClose={handleCloseCrop}
+          onConfirm={handleConfirmCrop}
+        />
+      )}
     </div>
   );
 }

@@ -180,3 +180,275 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Efeitos ShowTime TCG (inspirado em eFootball Show Time) */
+@keyframes showtime-conic-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes showtime-foil-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(160%) skewX(-20deg);
+    opacity: 0.85;
+  }
+  55%,
+  100% {
+    transform: translateX(160%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes showtime-aura-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 18px rgba(251, 191, 36, 0.25),
+      0 0 32px rgba(217, 70, 239, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 26px rgba(251, 191, 36, 0.48),
+      0 0 46px rgba(34, 211, 238, 0.28);
+  }
+}
+
+.showtime-card-shell {
+  animation: showtime-aura-pulse 3s ease-in-out infinite;
+}
+
+.showtime-conic-ring {
+  position: absolute;
+  inset: -65%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #fbbf24 45deg,
+    #fef08a 75deg,
+    #22d3ee 125deg,
+    transparent 185deg,
+    #e879f9 245deg,
+    #fbbf24 300deg,
+    transparent 360deg
+  );
+  animation: showtime-conic-spin 3.8s linear infinite;
+}
+
+.showtime-foil-glare {
+  position: absolute;
+  inset: 0;
+  width: 65%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(254, 240, 138, 0.36) 48%,
+    rgba(34, 211, 238, 0.26) 68%,
+    transparent 100%
+  );
+  animation: showtime-foil-sweep 3.4s ease-in-out infinite;
+}
+
+/* Garante que todos os cards e caixas do organograma fiquem acima das arestas SVG */
+.org-flow-canvas .react-flow__nodes {
+  z-index: 15;
+}
+
+.org-flow-canvas .react-flow__edges {
+  z-index: 1;
+}
+
+/* Tema AESIR para os popovers do tour guiado com driver.js */
+.aesir-driver-popover.driver-popover {
+  max-width: 380px;
+  min-width: 280px;
+  border-radius: 16px;
+  padding: 18px;
+  background-color: #ffffff;
+  color: #09090b;
+  border: 1px solid #e4e4e7;
+  box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.28);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.dark .aesir-driver-popover.driver-popover {
+  background-color: #09090b;
+  color: #fafafa;
+  border: 1px solid #27272a;
+  box-shadow: 0 24px 54px -12px rgba(0, 0, 0, 0.75);
+}
+
+.aesir-driver-popover .driver-popover-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  padding-right: 26px;
+  color: #09090b;
+}
+
+.dark .aesir-driver-popover .driver-popover-title {
+  color: #fafafa;
+}
+
+.aesir-driver-popover .driver-popover-description {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #52525b;
+}
+
+.dark .aesir-driver-popover .driver-popover-description {
+  color: #a1a1aa;
+}
+
+.aesir-driver-popover .driver-popover-instruction,
+.aesir-driver-popover .aesir-tour-tip {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  --driver-instruction-indicator-color: #10b981;
+}
+
+.dark .aesir-driver-popover .driver-popover-instruction,
+.dark .aesir-driver-popover .aesir-tour-tip {
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.aesir-driver-popover .driver-popover-close-btn {
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #71717a;
+}
+
+.aesir-driver-popover .driver-popover-close-btn:hover {
+  background-color: #f4f4f5;
+  color: #09090b;
+}
+
+.dark .aesir-driver-popover .driver-popover-close-btn:hover {
+  background-color: #27272a;
+  color: #fafafa;
+}
+
+.aesir-driver-popover .driver-popover-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f4f4f5;
+  gap: 8px;
+}
+
+.dark .aesir-driver-popover .driver-popover-footer {
+  border-top-color: #27272a;
+}
+
+.aesir-driver-popover .driver-popover-progress-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+}
+
+.dark .aesir-driver-popover .driver-popover-progress-text {
+  color: #a1a1aa;
+}
+
+.aesir-driver-popover .driver-popover-footer-btn {
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #e4e4e7;
+  background-color: #ffffff;
+  color: #18181b;
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.dark .aesir-driver-popover .driver-popover-footer-btn {
+  border-color: #27272a;
+  background-color: #18181b;
+  color: #f4f4f5;
+}
+
+.aesir-driver-popover .driver-popover-footer-btn:hover {
+  background-color: #f4f4f5;
+}
+
+.dark .aesir-driver-popover .driver-popover-footer-btn:hover {
+  background-color: #27272a;
+}
+
+.aesir-driver-popover .driver-popover-next-btn {
+  background-color: #18181b;
+  border-color: #18181b;
+  color: #fafafa;
+}
+
+.dark .aesir-driver-popover .driver-popover-next-btn {
+  background-color: #fafafa;
+  border-color: #fafafa;
+  color: #09090b;
+}
+
+.aesir-driver-popover .driver-popover-next-btn:hover {
+  background-color: #27272a;
+}
+
+.dark .aesir-driver-popover .driver-popover-next-btn:hover {
+  background-color: #e4e4e7;
+}
+
+.aesir-driver-popover .driver-popover-arrow {
+  border-color: #ffffff;
+}
+
+.dark .aesir-driver-popover .driver-popover-arrow {
+  border-color: #09090b;
+}
+
+.aesir-driver-popover .driver-popover-arrow-side-left {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-right-color: transparent;
+}
+
+.aesir-driver-popover .driver-popover-arrow-side-right {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+
+.aesir-driver-popover .driver-popover-arrow-side-top {
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+
+.aesir-driver-popover .driver-popover-arrow-side-bottom {
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+}

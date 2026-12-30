@@ -50,6 +50,7 @@ export default function SistemaHomePage() {
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
       <motion.div
+        data-tour="home-cabecalho"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
@@ -61,7 +62,10 @@ export default function SistemaHomePage() {
         </p>
       </motion.div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        data-tour="home-modulos"
+        className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+      >
         {modulos.map((mod, index) => {
           const Icon = mod.icone;
           return (
@@ -72,6 +76,7 @@ export default function SistemaHomePage() {
               transition={{ duration: 0.35, delay: index * 0.08 }}
             >
               <Card
+                data-tour={index === 0 ? "home-modulo-card" : undefined}
                 className={`h-full transition-all duration-200 ${mod.corBorda}`}
               >
                 <CardHeader className="space-y-3">

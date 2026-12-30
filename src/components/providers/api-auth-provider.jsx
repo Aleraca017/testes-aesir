@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 const ApiAuthContext = createContext(null);
 
@@ -9,14 +15,30 @@ const ApiAuthContext = createContext(null);
  * para os componentes autenticados dentro do layout do sistema.
  */
 export function ApiAuthProvider({ token, children }) {
+  const [overrideToken, setOverrideToken] = useState(null);
+  const [prevPropToken, setPrevPropToken] = useState(token);
+
+  if (prevPropToken !== token) {
+    setPrevPropToken(token);
+    setOverrideToken(null);
+  }
+
+  const activeToken = overrideToken || token || "";
+
+  const updateToken = useCallback((nextToken) => {
+    setOverrideToken(
+      typeof nextToken === "string" && nextToken.trim() ? nextToken : null
+    );
+  }, []);
+
   const apiFetch = useCallback(
     (input, init = {}) => {
       const requestHeaders = new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined)
       );
 
-      if (token && !requestHeaders.has("Authorization")) {
-        requestHeaders.set("Authorization", `Bearer ${token}`);
+      if (activeToken && !requestHeaders.has("Authorization")) {
+        requestHeaders.set("Authorization", `Bearer ${activeToken}`);
       }
 
       return fetch(input, {
@@ -24,15 +46,16 @@ export function ApiAuthProvider({ token, children }) {
         headers: requestHeaders,
       });
     },
-    [token]
+    [activeToken]
   );
 
   const value = useMemo(
     () => ({
-      token: token || "",
+      token: activeToken,
       apiFetch,
+      updateToken,
     }),
-    [token, apiFetch]
+    [activeToken, apiFetch, updateToken]
   );
 
   return (
@@ -49,8 +72,8 @@ export function useApiAuth() {
     return {
       token: "",
       apiFetch: (input, init) => fetch(input, init),
+      updateToken: () => {},
     };
   }
   return context;
 }
-

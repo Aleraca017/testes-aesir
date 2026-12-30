@@ -854,6 +854,7 @@ export default function WebmonitoramentoFeedPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1280px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="webmon-feed-header"
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -934,7 +935,10 @@ export default function WebmonitoramentoFeedPage() {
       </motion.div>
 
       {/* Emulação de Cliente (apenas interno autorizado) + Seletor do Tipo de Webmonitoramento */}
-      <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+      <Card
+        data-tour="webmon-feed-contexto"
+        className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs"
+      >
         <CardContent className="p-4 md:p-5">
           <div
             className={cn(
@@ -1088,7 +1092,10 @@ export default function WebmonitoramentoFeedPage() {
             className="space-y-5"
           >
             {/* Card de Período + Filtros */}
-            <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+            <Card
+              data-tour="webmon-feed-filtros"
+              className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs"
+            >
               <CardContent className="p-4 md:p-5 space-y-4">
                 {/* Período (padrão 7 dias + expandir) */}
                 <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
@@ -1433,7 +1440,10 @@ export default function WebmonitoramentoFeedPage() {
                 <p className="text-sm">Carregando publicações do período...</p>
               </div>
             ) : filteredItems.length === 0 ? (
-              <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80">
+              <Card
+                data-tour="webmon-feed-lista"
+                className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80"
+              >
                 <CardContent className="py-16 flex flex-col items-center text-center gap-2.5">
                   <div className="h-11 w-11 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center">
                     <Inbox className="h-5 w-5 text-zinc-400" />
@@ -1449,7 +1459,7 @@ export default function WebmonitoramentoFeedPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-3.5">
+              <div data-tour="webmon-feed-lista" className="space-y-3.5">
                 {paginatedItems.map((item) => (
                   <FeedItemCard
                     key={item.id}

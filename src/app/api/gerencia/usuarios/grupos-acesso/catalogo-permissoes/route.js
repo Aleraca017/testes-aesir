@@ -2,7 +2,23 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { getSession } from "@/lib/session";
 import { authorize } from "@/lib/authorize";
+import { hasPermission } from "@/lib/access";
+import {
+  PERMISSAO_DIPS,
+  PERMISSAO_DOP,
+  normalizeDiretoriaEscopo,
+  resolvePermissaoDiretoria,
+  resolveDiretoriaAccess,
+  canAccessDiretoriaEscopo,
+} from "@/lib/diretorias-permissoes";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+
+function getStrictDiretoriaAccess(access) {
+  return resolveDiretoriaAccess({
+    [PERMISSAO_DIPS]: hasPermission(access, PERMISSAO_DIPS, { strict: true }),
+    [PERMISSAO_DOP]: hasPermission(access, PERMISSAO_DOP, { strict: true }),
+  });
+}
 
 
 function normalizePermissaoId(input) {
@@ -43,55 +59,26 @@ export async function GET(request) {
       );
     }
 
+    const dirAccess = getStrictDiretoriaAccess(auth.access);
+
     const snap = await adminDb.collection("permissoes_sistema").get();
     const permissoes = [];
 
     snap.forEach((doc) => {
       const data = doc.data();
+      const diretoria = resolvePermissaoDiretoria(doc.id, data);
+      if (!canAccessDiretoriaEscopo(diretoria, dirAccess)) return;
+
       permissoes.push({
         id: doc.id,
         descricao: data.descricao || "",
         categoria: data.categoria || "Geral",
+        diretoria,
         criadoEm: data.criadoEm?.toDate
           ? data.criadoEm.toDate().toISOString()
           : null,
       });
     });
-
-    // Garante que permissões fundamentais estejam disponíveis no catálogo
-    const idsGarantidos = [
-      "bloquear_usuarios",
-      "gerenciar_diretoria",
-      "gerenciar_equipes",
-      "gerenciar_solicitacoes",
-      "gerenciar_clientes",
-      "gerenciar_changelogs",
-      "gerenciar_escalas",
-      "gerenciar_valores",
-    ];
-    for (const reqId of idsGarantidos) {
-      if (!permissoes.some((p) => p.id === reqId)) {
-        const item = PERMISSOES_SUGERIDAS.find((p) => p.id === reqId);
-        if (item) {
-          await adminDb.collection("permissoes_sistema").doc(item.id).set(
-            {
-              id: item.id,
-              descricao: item.descricao,
-              categoria: item.categoria,
-              criadoEm: Timestamp.now(),
-              atualizadoEm: Timestamp.now(),
-            },
-            { merge: true }
-          );
-          permissoes.push({
-            id: item.id,
-            descricao: item.descricao,
-            categoria: item.categoria,
-            criadoEm: new Date().toISOString(),
-          });
-        }
-      }
-    }
 
     permissoes.sort((a, b) => {
       const catComp = a.categoria.localeCompare(b.categoria, "pt-BR");
@@ -151,48 +138,14 @@ export async function POST(request) {
       );
     }
 
+    const dirAccess = getStrictDiretoriaAccess(auth.access);
     const body = await request.json();
-
-    // Ação especial: Semear permissões sugeridas
-    if (body?.action === "seed_default") {
-      const batch = adminDb.batch();
-      let inseridos = 0;
-
-      for (const item of PERMISSOES_SUGERIDAS) {
-        const ref = adminDb.collection("permissoes_sistema").doc(item.id);
-        const docSnap = await ref.get();
-        if (!docSnap.exists) {
-          batch.set(ref, {
-            id: item.id,
-            descricao: item.descricao,
-            categoria: item.categoria,
-            criadoEm: Timestamp.now(),
-            atualizadoEm: Timestamp.now(),
-          });
-          inseridos++;
-        }
-      }
-
-      if (inseridos > 0) {
-        await batch.commit();
-        await auditLog("catalogo_permissoes_semeado", {
-          ip,
-          criadoPorUid: session.uid,
-          totalInseridos: inseridos,
-        });
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: `${inseridos} permissões sugeridas foram adicionadas com sucesso.`,
-        inseridos,
-      });
-    }
 
     // Cadastro individual de permissão
     const rawId = body?.id;
     const descricao = body?.descricao?.trim?.() || "";
     const categoria = body?.categoria?.trim?.() || "Geral";
+    const diretoria = normalizeDiretoriaEscopo(body?.diretoria);
 
     const id = normalizePermissaoId(rawId);
 
@@ -218,6 +171,28 @@ export async function POST(request) {
       );
     }
 
+    if (!diretoria) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          error:
+            "Selecione a diretoria da permissão (Inteligência/DIPS, Operação/DOP ou Ambas).",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!canAccessDiretoriaEscopo(diretoria, dirAccess)) {
+      return NextResponse.json(
+        {
+          code: "FORBIDDEN",
+          error:
+            "Você não possui permissão para cadastrar permissões nesta diretoria.",
+        },
+        { status: 403 }
+      );
+    }
+
     const docRef = adminDb.collection("permissoes_sistema").doc(id);
     const docSnap = await docRef.get();
 
@@ -235,6 +210,7 @@ export async function POST(request) {
       id,
       descricao,
       categoria,
+      diretoria,
       criadoEm: Timestamp.now(),
       atualizadoEm: Timestamp.now(),
     };
@@ -247,6 +223,7 @@ export async function POST(request) {
       permissaoId: id,
       descricao,
       categoria,
+      diretoria,
     });
 
     return NextResponse.json(
@@ -257,6 +234,7 @@ export async function POST(request) {
           id,
           descricao,
           categoria,
+          diretoria,
           criadoEm: novaPermissao.criadoEm.toDate().toISOString(),
         },
       },
@@ -309,6 +287,8 @@ export async function DELETE(request) {
       );
     }
 
+    const dirAccess = getStrictDiretoriaAccess(auth.access);
+
     const { searchParams } = new URL(request.url);
     const id = normalizePermissaoId(searchParams.get("id"));
 
@@ -326,6 +306,18 @@ export async function DELETE(request) {
       return NextResponse.json(
         { code: "NOT_FOUND", error: "Permissão não encontrada no catálogo." },
         { status: 404 }
+      );
+    }
+
+    const existingDiretoria = resolvePermissaoDiretoria(id, docSnap.data());
+    if (!canAccessDiretoriaEscopo(existingDiretoria, dirAccess)) {
+      return NextResponse.json(
+        {
+          code: "FORBIDDEN",
+          error:
+            "Você não possui permissão para remover permissões desta diretoria.",
+        },
+        { status: 403 }
       );
     }
 
@@ -389,6 +381,8 @@ export async function PATCH(request) {
       );
     }
 
+    const dirAccess = getStrictDiretoriaAccess(auth.access);
+
     const body = await request.json();
     const id = normalizePermissaoId(body?.id);
     const descricao = body?.descricao?.trim?.() || "";
@@ -418,9 +412,50 @@ export async function PATCH(request) {
       );
     }
 
+    const existingData = docSnap.data() || {};
+    const existingDiretoria = resolvePermissaoDiretoria(id, existingData);
+    if (!canAccessDiretoriaEscopo(existingDiretoria, dirAccess)) {
+      return NextResponse.json(
+        {
+          code: "FORBIDDEN",
+          error:
+            "Você não possui permissão para editar permissões desta diretoria.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const nextDiretoria =
+      body?.diretoria !== undefined
+        ? normalizeDiretoriaEscopo(body.diretoria)
+        : existingDiretoria;
+
+    if (!nextDiretoria) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          error:
+            "Selecione uma diretoria válida (Inteligência/DIPS, Operação/DOP ou Ambas).",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!canAccessDiretoriaEscopo(nextDiretoria, dirAccess)) {
+      return NextResponse.json(
+        {
+          code: "FORBIDDEN",
+          error:
+            "Você não possui permissão para atribuir permissões a esta diretoria.",
+        },
+        { status: 403 }
+      );
+    }
+
     await docRef.update({
       descricao,
       categoria,
+      diretoria: nextDiretoria,
       atualizadoEm: Timestamp.now(),
     });
 
@@ -430,12 +465,13 @@ export async function PATCH(request) {
       permissaoId: id,
       descricao,
       categoria,
+      diretoria: nextDiretoria,
     });
 
     return NextResponse.json({
       success: true,
       message: "Permissão atualizada com sucesso.",
-      permissao: { id, descricao, categoria },
+      permissao: { id, descricao, categoria, diretoria: nextDiretoria },
     });
   } catch (error) {
     console.error("Erro ao atualizar permissão do catálogo:", error);

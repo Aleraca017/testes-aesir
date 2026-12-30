@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   Clock,
   UserCheck,
+  Users,
+  UserX,
   User,
   Paperclip,
   MessageSquare,
@@ -42,11 +44,13 @@ import {
   Ban,
   Lock,
   AlertTriangle,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const MARCO_CORES = [
   {
@@ -200,6 +204,48 @@ const CLIENT_STEPPER_STEPS = [
   { id: "campo", label: "Campo", order: 2, icon: MapPin },
   { id: "concluído", label: "Concluído", order: 3, icon: CheckCircle2 },
 ];
+
+function isSystemCheckpoint(cp) {
+  return (
+    String(cp?.tipo || "").toLowerCase() === "sistema" ||
+    String(cp?.autorOrigem || "").toLowerCase() === "sistema"
+  );
+}
+
+function getSystemLogConfig(eventoTipo) {
+  switch (String(eventoTipo || "").toLowerCase()) {
+    case "analista_assumiu":
+      return {
+        icon: UserCheck,
+        pillClass:
+          "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-800 dark:text-emerald-300",
+      };
+    case "analista_saiu":
+      return {
+        icon: UserX,
+        pillClass:
+          "border-amber-500/25 bg-amber-500/[0.08] text-amber-800 dark:text-amber-300",
+      };
+    case "analista_alterado":
+      return {
+        icon: Users,
+        pillClass:
+          "border-blue-500/25 bg-blue-500/[0.08] text-blue-800 dark:text-blue-300",
+      };
+    case "status_alterado":
+      return {
+        icon: GitBranch,
+        pillClass:
+          "border-zinc-300/80 dark:border-zinc-700/80 bg-zinc-200/60 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300",
+      };
+    default:
+      return {
+        icon: Clock,
+        pillClass:
+          "border-zinc-300/80 dark:border-zinc-700/80 bg-zinc-200/60 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300",
+      };
+  }
+}
 
 function getAutorOrigemBadge(cp) {
   const rawOrigem = String(cp?.autorOrigem || "").toLowerCase();
@@ -747,18 +793,26 @@ export function ClienteTicketChatView({
     };
   }, [selectedFilePreviews]);
 
-  // Fecha menu de contexto ao clicar fora ou apertar Esc
+  useEscapeToClose(cancelModalOpen, () => setCancelModalOpen(false), {
+    enabled: !cancellingTicket,
+  });
+  useEscapeToClose(
+    Boolean(
+      zoomGallery &&
+        Array.isArray(zoomGallery.images) &&
+        zoomGallery.images.length > 0
+    ),
+    () => setZoomGallery(null)
+  );
+  useEscapeToClose(Boolean(contextMenu), () => setContextMenu(null));
+
+  // Fecha menu de contexto ao clicar fora
   useEffect(() => {
     if (!contextMenu) return;
     const handleClose = () => setContextMenu(null);
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") setContextMenu(null);
-    };
     window.addEventListener("click", handleClose);
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("click", handleClose);
-      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [contextMenu]);
 
@@ -887,7 +941,7 @@ export function ClienteTicketChatView({
               try {
                 const parsed = JSON.parse(dataPayload);
                 if (Array.isArray(parsed.checkpoints)) {
-                  setCheckpoints(parsed.checkpoints);
+                  setCheckpoints(parsed.checkpoints.filter((cp) => !cp?.excluido));
                 }
               } catch {
                 // ignora chunk malformado
@@ -965,6 +1019,7 @@ export function ClienteTicketChatView({
   const marcosDoChat = useMemo(() => {
     return checkpoints.filter(
       (cp) =>
+        !isSystemCheckpoint(cp) &&
         cp?.marco &&
         typeof cp.marco.titulo === "string" &&
         cp.marco.titulo.trim() !== ""
@@ -977,6 +1032,7 @@ export function ClienteTicketChatView({
     let paletteIndex = 0;
 
     for (const cp of checkpoints) {
+      if (isSystemCheckpoint(cp)) continue;
       const authorKey = cp.autorUid || cp.autorNome || "anon";
       if (usuarioAtual?.uid && cp.autorUid === usuarioAtual.uid) {
         continue;
@@ -1999,9 +2055,15 @@ export function ClienteTicketChatView({
                       >
                         <UserCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                         <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          Analista:
+                          {Array.isArray(ticket.tratadoPor) &&
+                          ticket.tratadoPor.length > 1
+                            ? "Analistas:"
+                            : "Analista:"}
                         </span>
-                        <span className="font-semibold truncate max-w-[180px]">
+                        <span
+                          className="font-semibold truncate max-w-[240px]"
+                          title={ticket.tratadoPorNome || undefined}
+                        >
                           {ticket.tratadoPorNome || "Aguardando atendimento"}
                         </span>
                       </span>
@@ -2108,8 +2170,49 @@ export function ClienteTicketChatView({
                       const showDaySep =
                         !prevCp ||
                         getDayKey(prevCp.criadoEm) !== getDayKey(cp.criadoEm);
+
+                      if (isSystemCheckpoint(cp)) {
+                        const sysCfg = getSystemLogConfig(cp.eventoTipo);
+                        const SysIcon = sysCfg.icon;
+                        return (
+                          <React.Fragment key={cp.id}>
+                            {showDaySep && (
+                              <div className="flex items-center gap-2 py-1.5">
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                <span className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 px-2.5 py-0.5 text-[10px] font-semibold capitalize text-zinc-500 dark:text-zinc-400">
+                                  {formatDayLabel(cp.criadoEm)}
+                                </span>
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                              </div>
+                            )}
+                            <motion.div
+                              id={`checkpoint-${cp.id}`}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="flex w-full justify-center py-0.5"
+                            >
+                              <div
+                                className={`inline-flex max-w-[92%] sm:max-w-[80%] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-2xs ${sysCfg.pillClass}`}
+                              >
+                                <SysIcon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                                <span className="text-center leading-snug break-words">
+                                  {cp.texto}
+                                </span>
+                                {cp.criadoEm && (
+                                  <span className="shrink-0 text-[10px] opacity-65 tabular-nums">
+                                    • {formatTimeBr(cp.criadoEm)}
+                                  </span>
+                                )}
+                              </div>
+                            </motion.div>
+                          </React.Fragment>
+                        );
+                      }
+
                       const sameAuthorAsPrev =
                         Boolean(prevCp) &&
+                        !isSystemCheckpoint(prevCp) &&
+                        !isSystemCheckpoint(cp) &&
                         (prevCp.autorUid || prevCp.autorNome) ===
                           (cp.autorUid || cp.autorNome) &&
                         !showDaySep &&
@@ -2971,6 +3074,8 @@ export function ClienteTicketChatView({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setZoomGallery(null)}
+                role="dialog"
+                aria-modal="true"
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
               >
                 <motion.div

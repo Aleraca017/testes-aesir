@@ -7,6 +7,7 @@ import {
   ShieldCog,
   ShieldCheck,
   Users,
+  UsersRound,
   Network,
   ClipboardList,
   Building,
@@ -56,6 +57,11 @@ import {
   MessageSquare,
   Wallet,
   Receipt,
+  BuildingComplex,
+  Radar,
+  Calculator,
+  MapPinned,
+  Star
 } from "lucide-react";
 
 export const SIDEBAR_MENU = [
@@ -72,10 +78,10 @@ export const SIDEBAR_MENU = [
     iconColorClass: "text-zinc-600 dark:text-zinc-400",
     dotClass: "bg-zinc-500",
     children: [
+      // Pessoas
       {
-        id: "gerencia-usuarios",
-        label: "Usuários",
-        href: "/gerencia/usuarios",
+        id: "gerencia-pessoas",
+        label: "Pessoas",
         icon: Users,
         children: [
           {
@@ -85,31 +91,56 @@ export const SIDEBAR_MENU = [
             icon: ShieldUser,
           },
           {
-            id: "gerencia-usuarios-clientes",
-            label: "Usuários de Clientes",
-            href: "/gerencia/usuarios/clientes",
-            icon: IdCardLanyard,
-          },
-          {
-            id: "gerencia-usuarios-prestadores",
-            label: "Usuários de Prestadores",
-            href: "/gerencia/usuarios/prestadores",
-            icon: Binoculars,
-            badge: "Em breve",
-          },
-          {
             id: "gerencia-usuarios-grupos-acesso",
-            label: "Grupos de Acesso",
+            label: "Acessos e Permissões",
             href: "/gerencia/usuarios/grupos-acesso",
             icon: DoorClosedCog,
           },
+          {
+            id: "gerencia-equipes",
+            label: "Diretorias e UENs",
+            href: "/gerencia/equipes",
+            icon: Network,
+          },
+          {
+            id: "gerencia-meu-time",
+            label: "Meu Time",
+            href: "/gerencia/meu-time",
+            icon: UsersRound,
+          },
+          {
+            id: "gerencia-escalas",
+            label: "Escalas",
+            href: "/gerencia/escalas",
+            icon: CalendarRange,
+          },
         ],
       },
+      // Portal do Cliente
       {
-        id: "gerencia-equipes",
-        label: "Equipes",
-        href: "/gerencia/equipes",
-        icon: Network,
+        id: "gerencia-clientes",
+        label: "Portal do Cliente",
+        icon: BuildingComplex,
+        children: [
+          {
+            id: "gerencia-clientes-empresas",
+            label: "Clientes",
+            href: "/gerencia/portal-do-cliente/clientes",
+            icon: Building,
+          },
+          {
+            id: "gerencia-usuarios-clientes",
+            label: "Usuários",
+            href: "/gerencia/portal-do-cliente/usuarios",
+            icon: IdCardLanyard,
+          },
+          {
+            id: "gerencia-clientes-grupos-acesso",
+            label: "Grupos de Acesso",
+            href: "/gerencia/portal-do-cliente/grupos-acesso",
+            icon: ShieldCheck,
+          },
+        ],
       },
       {
         id: "gerencia-solicitacoes",
@@ -118,28 +149,16 @@ export const SIDEBAR_MENU = [
         icon: ClipboardList,
       },
       {
-        id: "gerencia-clientes",
-        label: "Clientes",
-        href: "/gerencia/clientes",
-        icon: Building,
-      },
-      {
-        id: "gerencia-escalas",
-        label: "Escalas",
-        href: "/gerencia/escalas",
-        icon: CalendarRange,
+        id: "gerencia-dop",
+        label: "DOP",
+        href: "/gerencia/dop",
+        icon: Radio,
       },
       {
         id: "gerencia-valores",
         label: "Valores",
         href: "/gerencia/valores",
         icon: Coins,
-      },
-      {
-        id: "gerencia-dop",
-        label: "DOP",
-        href: "/gerencia/dop",
-        icon: Radio,
       },
     ],
   },
@@ -384,6 +403,12 @@ export const SIDEBAR_MENU = [
         href: "/recrutamento/recrutamento-agentes",
         icon: ClipboardCheck,
       },
+      {
+        id: "recrutamento-rating",
+        label: "Rating",
+        href: "/recrutamento/rating",
+        icon: Star,
+      },
     ],
   },
   {
@@ -489,6 +514,73 @@ export const SIDEBAR_MENU = [
       "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
     iconColorClass: "text-zinc-600 dark:text-zinc-400",
     dotClass: "bg-zinc-500",
+  },
+  {
+    id: "ferramentas",
+    label: "Ferramentas",
+    href: "/ferramentas",
+    icon: Wrench,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "ferramentas-sgr",
+        label: "SGR",
+        href: "/ferramentas/sgr",
+        icon: Radar,
+      },
+      {
+        id: "ferramentas-monta-mapas",
+        label: "Monta Mapas",
+        href: "/ferramentas/monta-mapas",
+        icon: MapPinned,
+      },
+      {
+        id: "ferramentas-calculadora-pr",
+        label: "Calculadora PR",
+        href: "/ferramentas/calculadora-pr",
+        icon: Calculator,
+      },
+    ],
+  },
+  {
+    id: "comercial",
+    label: "Comercial",
+    href: "/comercial",
+    icon: Briefcase,
+    color: "zinc",
+    activeClass:
+      "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shadow-xs",
+    hoverClass:
+      "hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100",
+    iconColorClass: "text-zinc-600 dark:text-zinc-400",
+    dotClass: "bg-zinc-500",
+    children: [
+      {
+        id: "comercial-central",
+        label: "Central Comercial",
+        href: "/comercial",
+        icon: LayoutDashboard,
+        exactMatch: true,
+      },
+      {
+        id: "comercial-webmonitoramento",
+        label: "Webmonitoramento",
+        href: "/comercial/webmonitoramento",
+        icon: Radio,
+      },
+      {
+        id: "comercial-tickets",
+        label: "Tickets",
+        href: "/comercial/tickets",
+        icon: Ticket,
+      },
+    ],
   },
   {
     id: "desenvolvedor",

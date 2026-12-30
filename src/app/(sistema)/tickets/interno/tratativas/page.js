@@ -52,7 +52,9 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { resolveTicketStatusDisplay } from "@/lib/solicitacao-trilha";
+import { normalizeTicketAnalistas } from "@/lib/ticket-analistas";
 
 const DEFAULT_COLUMNS = [
   { id: "id", label: "ID", visible: true },
@@ -476,6 +478,8 @@ export default function TratativasTicketsInternoPage() {
   // Modal de Detalhes do Ticket
   const [selectedTicket, setSelectedTicket] = useState(null);
 
+  useEscapeToClose(Boolean(selectedTicket), () => setSelectedTicket(null));
+
   // Persiste colunas no localStorage
   useEffect(() => {
     try {
@@ -828,9 +832,9 @@ export default function TratativasTicketsInternoPage() {
       if (a.nome) setAnalistas.add(a.nome);
     });
     tickets.forEach((t) => {
-      if (t.tratadoPorNome) {
-        setAnalistas.add(t.tratadoPorNome);
-      }
+      normalizeTicketAnalistas(t).forEach((a) => {
+        if (a.nome) setAnalistas.add(a.nome);
+      });
     });
     if (filtroTratadoPor && filtroTratadoPor !== "__nenhum__") {
       setAnalistas.add(filtroTratadoPor);
@@ -954,18 +958,41 @@ export default function TratativasTicketsInternoPage() {
           </span>
         );
 
-      case "tratadoPor":
-        return ticket.tratadoPorNome ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
-            <UserCheck className="h-3 w-3 text-emerald-500 shrink-0" />
-            <span>{ticket.tratadoPorNome}</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs italic text-zinc-400 dark:text-zinc-500">
-            <UserX className="h-3 w-3 shrink-0" />
-            <span>Nenhum analista dedicado</span>
-          </span>
+      case "tratadoPor": {
+        const analistas = normalizeTicketAnalistas(ticket);
+        if (analistas.length === 0) {
+          return (
+            <span className="inline-flex items-center gap-1.5 text-xs italic text-zinc-400 dark:text-zinc-500">
+              <UserX className="h-3 w-3 shrink-0" />
+              <span>Nenhum analista dedicado</span>
+            </span>
+          );
+        }
+        const visiveis = analistas.slice(0, 2);
+        const restantes = analistas.length - visiveis.length;
+        const todosNomes = analistas.map((a) => a.nome).join(", ");
+        return (
+          <div
+            className="flex flex-wrap items-center gap-1 max-w-[240px]"
+            title={todosNomes}
+          >
+            {visiveis.map((a, idx) => (
+              <span
+                key={a.uid || `${a.nome}_${idx}`}
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+              >
+                <UserCheck className="h-3 w-3 text-emerald-500 shrink-0" />
+                <span className="truncate max-w-[140px]">{a.nome}</span>
+              </span>
+            ))}
+            {restantes > 0 && (
+              <span className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                +{restantes}
+              </span>
+            )}
+          </div>
         );
+      }
 
       case "dataAbertura":
         return (
@@ -1006,6 +1033,7 @@ export default function TratativasTicketsInternoPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* CABEÇALHO DA PÁGINA */}
       <motion.div
+        data-tour="tratativas-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -1037,7 +1065,11 @@ export default function TratativasTicketsInternoPage() {
 
         <div className="flex items-center gap-2.5">
           {/* Menu Popover de Colunas (Pegar e Soltar + Ocultar/Exibir) */}
-          <div ref={columnsMenuRef} className="relative">
+          <div
+            ref={columnsMenuRef}
+            data-tour="tratativas-colunas"
+            className="relative"
+          >
             <Button
               type="button"
               variant="outline"
@@ -1144,6 +1176,7 @@ export default function TratativasTicketsInternoPage() {
 
       {/* PAINEL DE FILTROS (CONSULTA DIRETA NO BANCO DE DADOS) */}
       <motion.div
+        data-tour="tratativas-filtros"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.03 }}
@@ -1303,6 +1336,7 @@ export default function TratativasTicketsInternoPage() {
 
       {/* TABELA DE SOLICITAÇÕES ABERTAS (COM DRAG & DROP DE COLUNAS E PAGINAÇÃO 10 POR PÁGINA / LIMITE 20) */}
       <motion.div
+        data-tour="tratativas-tabela"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.06 }}
@@ -1574,17 +1608,34 @@ export default function TratativasTicketsInternoPage() {
                     </span>
                   </div>
 
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <span className="text-[11px] text-zinc-500 block">
                       Tratado por
                     </span>
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                      {selectedTicket.tratadoPorNome || (
-                        <span className="italic font-normal text-zinc-400">
-                          Nenhum analista dedicado
-                        </span>
-                      )}
-                    </span>
+                    {(() => {
+                      const analistasModal =
+                        normalizeTicketAnalistas(selectedTicket);
+                      if (analistasModal.length === 0) {
+                        return (
+                          <span className="italic font-normal text-zinc-400">
+                            Nenhum analista dedicado
+                          </span>
+                        );
+                      }
+                      return (
+                        <div className="flex flex-wrap gap-1">
+                          {analistasModal.map((a, idx) => (
+                            <span
+                              key={a.uid || `${a.nome}_${idx}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-semibold text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                            >
+                              <UserCheck className="h-3 w-3 text-emerald-500 shrink-0" />
+                              <span>{a.nome}</span>
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="space-y-0.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">

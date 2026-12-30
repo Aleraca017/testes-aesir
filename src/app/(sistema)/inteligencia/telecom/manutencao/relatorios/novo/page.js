@@ -34,6 +34,7 @@ import {
 } from "@/constants/relatorio-campo-schema";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const API_ENDPOINT = "/api/inteligencia/telecom/manutencao/relatorios";
 
@@ -73,6 +74,8 @@ function DateTimePicker({ value, onChange, id }) {
 
   const [viewYear, setViewYear] = useState(() => parsedDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsedDate.getMonth());
+
+  useEscapeToClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -319,6 +322,8 @@ export default function NovoRelatorioManutencaoPage() {
   const [submitting, setSubmitting] = useState(false);
   const [createdInfo, setCreatedInfo] = useState(null);
 
+  useEscapeToClose(Boolean(createdInfo), () => setCreatedInfo(null));
+
   const fetchSitesOnOpen = useCallback(
     async (isOpen) => {
       if (!isOpen || sitesAux.length > 0) return;
@@ -472,6 +477,7 @@ export default function NovoRelatorioManutencaoPage() {
     <div className="mx-auto max-w-5xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-manutencao-novo-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -509,7 +515,10 @@ export default function NovoRelatorioManutencaoPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Site e Prestador */}
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+        <Card
+          data-tour="telecom-manutencao-novo-site"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+        >
           <CardHeader className="pb-3">
             <h2 className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
               1. Site e Prestador Responsável
@@ -628,7 +637,10 @@ export default function NovoRelatorioManutencaoPage() {
         </Card>
 
         {/* Classificação Técnica */}
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+        <Card
+          data-tour="telecom-manutencao-novo-tecnicos"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+        >
           <CardHeader className="pb-3">
             <h2 className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
               2. Dados Técnicos e Escopo do Serviço
@@ -725,7 +737,10 @@ export default function NovoRelatorioManutencaoPage() {
         </Card>
 
         {/* Datas */}
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+        <Card
+          data-tour="telecom-manutencao-novo-datas"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+        >
           <CardHeader className="pb-3">
             <h2 className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
               3. Cronograma do Atendimento
@@ -771,6 +786,7 @@ export default function NovoRelatorioManutencaoPage() {
           </Link>
           <Button
             type="submit"
+            data-tour="telecom-manutencao-novo-submit"
             disabled={submitting}
             className="bg-blue-600 text-white hover:bg-blue-700"
           >
@@ -794,6 +810,8 @@ export default function NovoRelatorioManutencaoPage() {
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              role="dialog"
+              aria-modal="true"
               className="relative z-10 w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 space-y-4"
             >
               <div className="flex items-center gap-3">

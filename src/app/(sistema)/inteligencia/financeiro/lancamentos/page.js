@@ -11,8 +11,8 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
-  Building2,
-  CalendarDays,
+  ArrowDownUp,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -28,12 +28,12 @@ import {
   RadioTower,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldCheck,
   Ticket,
   TrendingUp,
-  UserCheck,
   Wallet,
   Wrench,
   X,
@@ -49,17 +49,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeriodCalendar } from "@/components/ui/period-calendar";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  HeaderFilterPopover,
+  CheckboxHeaderFilterContent,
+  DualCheckboxHeaderFilterContent,
+  SingleSelectHeaderFilterContent,
+  TableFilterChip,
+} from "@/components/ui/table-header-filter";
 import { PagamentoDetalheSheet } from "@/components/financeiro/pagamento-detalhe-sheet";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { cn } from "@/lib/utils";
 import {
   PAGAMENTO_ORIGENS,
   PAGAMENTO_STATUS_LABELS,
   PAGAMENTO_TIPO_LABELS,
   formatReaisBrl,
+  getPagamentoStatusBadgeClass,
 } from "@/lib/pagamentos";
 import {
   formatDateBr,
@@ -72,6 +80,42 @@ const PAGE_SIZE = 20;
 const INITIAL_DB_LIMIT = 40;
 const MORE_DB_LIMIT = 20;
 const MAX_PERIODO_DIAS = 366;
+
+const ADICIONAIS_OPTIONS = [
+  { value: "hora", label: "Com hora adicional" },
+  { value: "km", label: "Com km adicional" },
+  { value: "extra", label: "Com valor extra" },
+  { value: "sem_adicionais", label: "Sem adicionais" },
+];
+
+const NF_OPTIONS = [
+  { value: "com_nf", label: "Com NF anexada" },
+  { value: "sem_nf", label: "Sem NF" },
+];
+
+const SORT_OPTIONS = [
+  { value: "criado_desc", label: "Mais recentes" },
+  { value: "criado_asc", label: "Mais antigos" },
+  { value: "valor_desc", label: "Maior valor" },
+  { value: "valor_asc", label: "Menor valor" },
+];
+
+const VALOR_SORT_OPTIONS = [
+  { value: "valor_desc", label: "Maior valor" },
+  { value: "valor_asc", label: "Menor valor" },
+];
+
+const DATA_SORT_OPTIONS = [
+  { value: "criado_desc", label: "Mais recentes" },
+  { value: "criado_asc", label: "Mais antigos" },
+];
+
+const PERIOD_PRESETS = [
+  { id: "hoje", label: "Hoje" },
+  { id: "7d", label: "7 dias" },
+  { id: "30d", label: "30 dias" },
+  { id: "mes", label: "Este mês" },
+];
 
 const UEN_TABS = [
   {
@@ -122,20 +166,6 @@ function formatDateTimeShort(iso) {
   });
 }
 
-function getStatusBadgeClass(status) {
-  switch (String(status || "").toLowerCase()) {
-    case "lancado":
-    case "pago":
-    case "aprovado":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-    case "rejeitado":
-    case "cancelado":
-      return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
-    default:
-      return "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300";
-  }
-}
-
 function normalizeSearchText(str) {
   return String(str ?? "")
     .normalize("NFD")
@@ -161,10 +191,17 @@ export default function InteligenciaFinanceiroLancamentosPage() {
   const podeVerDadosSensiveis = Boolean(acoesDisponiveis.verDetalhesAvancados);
   const podeLancarSoft = Boolean(acoesDisponiveis.lancarSoft);
   const podeLancarSci2 = Boolean(acoesDisponiveis.lancarSci2);
+  const podeLancarAlgum = podeLancarSoft || podeLancarSci2;
 
   // Estado de lançamento (Soft / SCi2)
   const [softConfirmPagamento, setSoftConfirmPagamento] = useState(null);
   const [lancandoId, setLancandoId] = useState(null);
+
+  useEscapeToClose(
+    Boolean(podeLancarSoft && softConfirmPagamento),
+    () => setSoftConfirmPagamento(null),
+    { enabled: !lancandoId }
+  );
 
   // Tab ativa de UEN (NS | NST | NID)
   const [activeUen, setActiveUen] = useState("NS");
@@ -184,17 +221,21 @@ export default function InteligenciaFinanceiroLancamentosPage() {
   const [clientes, setClientes] = useState([]);
   const [loadingFiltros, setLoadingFiltros] = useState(false);
 
-  // Filtros aplicados
+  // Filtros aplicados (servidor + cabeçalhos da tabela)
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedApoioId, setSelectedApoioId] = useState("");
   const [selectedClienteId, setSelectedClienteId] = useState("");
   const [periodoAtivo, setPeriodoAtivo] = useState(null); // { inicio: "YYYY-MM-DD", fim: "YYYY-MM-DD" } | null
+  const [refFilter, setRefFilter] = useState("");
+  const [tipoFilter, setTipoFilter] = useState([]);
+  const [adicionaisFilter, setAdicionaisFilter] = useState([]);
+  const [nfFilter, setNfFilter] = useState([]);
+  const [statusFilter, setStatusFilter] = useState([]);
+  const [sortBy, setSortBy] = useState("criado_desc");
 
-  // Popover do PeriodCalendar (range De–Até)
-  const [periodoPopoverOpen, setPeriodoPopoverOpen] = useState(false);
+  // Rascunho do PeriodCalendar dentro do popover da coluna Solicitação
   const [draftInicio, setDraftInicio] = useState("");
   const [draftFim, setDraftFim] = useState("");
-  const periodoRef = useRef(null);
 
   // Sheet de visualização dos detalhes do pagamento
   const [selectedPagamento, setSelectedPagamento] = useState(null);
@@ -203,24 +244,12 @@ export default function InteligenciaFinanceiroLancamentosPage() {
   const [refreshTick, setRefreshTick] = useState(0);
   const lastHandledRefreshTickRef = useRef(0);
 
-  // Fecha popover do calendário ao clicar fora ou apertar Esc
-  useEffect(() => {
-    if (!periodoPopoverOpen) return;
-    function handleOutside(e) {
-      if (periodoRef.current && !periodoRef.current.contains(e.target)) {
-        setPeriodoPopoverOpen(false);
-      }
-    }
-    function handleEsc(e) {
-      if (e.key === "Escape") setPeriodoPopoverOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [periodoPopoverOpen]);
+  const toggleArrayFilter = useCallback((setter, val) => {
+    setter((prev) =>
+      prev.includes(val) ? prev.filter((item) => item !== val) : [...prev, val]
+    );
+    setCurrentPage(1);
+  }, []);
 
   // 1. Carrega listas de filtros (agentes, clientes) e contagens iniciais por UEN
   useEffect(() => {
@@ -466,12 +495,146 @@ export default function InteligenciaFinanceiroLancamentosPage() {
     );
   }, [clientes, pagamentos, podeVerDadosSensiveis]);
 
-  // Busca textual rápida sobre os itens carregados
+  const selectedApoioLabel = useMemo(() => {
+    if (!selectedApoioId) return "";
+    return (
+      agenteOptions.find((o) => o.value === selectedApoioId)?.label ||
+      selectedApoioId
+    );
+  }, [agenteOptions, selectedApoioId]);
+
+  const selectedClienteLabel = useMemo(() => {
+    if (!selectedClienteId) return "";
+    return (
+      clienteOptions.find((o) => o.value === selectedClienteId)?.label ||
+      selectedClienteId
+    );
+  }, [clienteOptions, selectedClienteId]);
+
+  const tipoOptions = useMemo(() => {
+    const map = new Map();
+    for (const p of pagamentos) {
+      if (!p.tipo) continue;
+      const val = String(p.tipo);
+      const label = PAGAMENTO_TIPO_LABELS[val] || val;
+      const prev = map.get(val);
+      if (prev) prev.count += 1;
+      else map.set(val, { value: val, label, count: 1 });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.label.localeCompare(b.label, "pt-BR")
+    );
+  }, [pagamentos]);
+
+  const adicionaisOptions = useMemo(() => {
+    const counts = { hora: 0, km: 0, extra: 0, sem_adicionais: 0 };
+    for (const p of pagamentos) {
+      const temHora = Boolean(p.horaAdicional);
+      const temKm = Boolean(p.kmAdicional);
+      const temExtra = Boolean(p.valorExtra);
+      if (temHora) counts.hora += 1;
+      if (temKm) counts.km += 1;
+      if (temExtra) counts.extra += 1;
+      if (!temHora && !temKm && !temExtra) counts.sem_adicionais += 1;
+    }
+    return ADICIONAIS_OPTIONS.map((opt) => ({
+      ...opt,
+      count: counts[opt.value] || 0,
+    }));
+  }, [pagamentos]);
+
+  const nfOptions = useMemo(() => {
+    const counts = { com_nf: 0, sem_nf: 0 };
+    for (const p of pagamentos) {
+      if (p.notaFiscalUrl) counts.com_nf += 1;
+      else counts.sem_nf += 1;
+    }
+    return NF_OPTIONS.map((opt) => ({
+      ...opt,
+      count: counts[opt.value] || 0,
+    }));
+  }, [pagamentos]);
+
+  const statusOptions = useMemo(() => {
+    const map = new Map();
+    for (const [key, label] of Object.entries(PAGAMENTO_STATUS_LABELS)) {
+      map.set(key.toLowerCase(), {
+        value: key.toLowerCase(),
+        label,
+        count: 0,
+      });
+    }
+    for (const p of pagamentos) {
+      const key = String(p.status || "pendente").toLowerCase();
+      const prev = map.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(key, {
+          value: key,
+          label: PAGAMENTO_STATUS_LABELS[p.status] || p.status || "Pendente",
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values()).filter(
+      (opt) => opt.count > 0 || opt.value === "pendente" || opt.value === "lancado"
+    );
+  }, [pagamentos]);
+
+  // Filtros de cabeçalho + busca textual rápida + ordenação sobre os itens carregados
   const filteredPagamentos = useMemo(() => {
     const term = normalizeSearchText(searchTerm).trim();
-    if (!term) return pagamentos;
+    const refTerm = normalizeSearchText(refFilter).trim();
+    const tipoSet = new Set(tipoFilter);
+    const adicionaisSet = new Set(adicionaisFilter);
+    const nfSet = new Set(nfFilter);
+    const statusSet = new Set(statusFilter);
 
-    return pagamentos.filter((p) => {
+    const list = pagamentos.filter((p) => {
+      if (refTerm) {
+        const refHaystack = normalizeSearchText(
+          [
+            p.ticketProtocolo,
+            p.ticketId,
+            p.sindicanciaNumero,
+            p.sindicanciaPlaca,
+            p.relatorioSiteNome,
+            p.relatorioId,
+            p.id,
+          ].join(" ")
+        );
+        if (!refHaystack.includes(refTerm)) return false;
+      }
+
+      if (tipoSet.size > 0) {
+        if (!p.tipo || !tipoSet.has(String(p.tipo))) return false;
+      }
+
+      if (adicionaisSet.size > 0) {
+        const temHora = Boolean(p.horaAdicional);
+        const temKm = Boolean(p.kmAdicional);
+        const temExtra = Boolean(p.valorExtra);
+        const semAdic = !temHora && !temKm && !temExtra;
+        const matched =
+          (adicionaisSet.has("hora") && temHora) ||
+          (adicionaisSet.has("km") && temKm) ||
+          (adicionaisSet.has("extra") && temExtra) ||
+          (adicionaisSet.has("sem_adicionais") && semAdic);
+        if (!matched) return false;
+      }
+
+      if (nfSet.size > 0) {
+        const key = p.notaFiscalUrl ? "com_nf" : "sem_nf";
+        if (!nfSet.has(key)) return false;
+      }
+
+      if (statusSet.size > 0) {
+        const stKey = String(p.status || "pendente").toLowerCase();
+        if (!statusSet.has(stKey)) return false;
+      }
+
+      if (!term) return true;
       const haystack = normalizeSearchText(
         [
           podeVerDadosSensiveis ? p.id : "",
@@ -496,7 +659,31 @@ export default function InteligenciaFinanceiroLancamentosPage() {
       );
       return haystack.includes(term);
     });
-  }, [pagamentos, searchTerm, podeVerDadosSensiveis]);
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === "valor_desc") {
+        return (Number(b.valor) || 0) - (Number(a.valor) || 0);
+      }
+      if (sortBy === "valor_asc") {
+        return (Number(a.valor) || 0) - (Number(b.valor) || 0);
+      }
+      const tA = a.criadoEm ? new Date(a.criadoEm).getTime() : 0;
+      const tB = b.criadoEm ? new Date(b.criadoEm).getTime() : 0;
+      return sortBy === "criado_asc" ? tA - tB : tB - tA;
+    });
+    return sorted;
+  }, [
+    pagamentos,
+    searchTerm,
+    refFilter,
+    tipoFilter,
+    adicionaisFilter,
+    nfFilter,
+    statusFilter,
+    sortBy,
+    podeVerDadosSensiveis,
+  ]);
 
   // Paginação (20 itens por página)
   const totalPages = Math.max(
@@ -560,7 +747,16 @@ export default function InteligenciaFinanceiroLancamentosPage() {
   }, [filteredPagamentos]);
 
   const hasActiveFilters = Boolean(
-    searchTerm.trim() || selectedApoioId || selectedClienteId || periodoAtivo
+    searchTerm.trim() ||
+      selectedApoioId ||
+      selectedClienteId ||
+      periodoAtivo ||
+      refFilter.trim() ||
+      tipoFilter.length > 0 ||
+      adicionaisFilter.length > 0 ||
+      nfFilter.length > 0 ||
+      statusFilter.length > 0 ||
+      sortBy !== "criado_desc"
   );
 
   const handleSelectTab = (uenId) => {
@@ -577,16 +773,16 @@ export default function InteligenciaFinanceiroLancamentosPage() {
     setPeriodoAtivo(null);
     setDraftInicio("");
     setDraftFim("");
+    setRefFilter("");
+    setTipoFilter([]);
+    setAdicionaisFilter([]);
+    setNfFilter([]);
+    setStatusFilter([]);
+    setSortBy("criado_desc");
     setCurrentPage(1);
   };
 
-  const abrirPopoverPeriodo = () => {
-    setDraftInicio(periodoAtivo?.inicio || "");
-    setDraftFim(periodoAtivo?.fim || "");
-    setPeriodoPopoverOpen((prev) => !prev);
-  };
-
-  const aplicarPeriodoRapido = (preset) => {
+  const aplicarPeriodoRapido = (preset, onDone) => {
     const hojeKey = getTodayDateKeySaoPaulo();
     let inicio = hojeKey;
     let fim = hojeKey;
@@ -603,9 +799,11 @@ export default function InteligenciaFinanceiroLancamentosPage() {
     setDraftInicio(inicio);
     setDraftFim(fim);
     setPeriodoAtivo({ inicio, fim });
-    setPeriodoPopoverOpen(false);
     setCurrentPage(1);
+    onDone?.();
   };
+
+  const colSpanCount = podeLancarAlgum ? 8 : 7;
 
   const activeTabMeta =
     UEN_TABS.find((t) => t.id === activeUen) || UEN_TABS[0];
@@ -703,6 +901,7 @@ export default function InteligenciaFinanceiroLancamentosPage() {
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="lancamentos-header"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
@@ -745,7 +944,10 @@ export default function InteligenciaFinanceiroLancamentosPage() {
       </motion.div>
 
       {/* 3 Tabs Padrão por UEN */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        data-tour="lancamentos-uen-tabs"
+        className="flex flex-wrap items-center gap-2"
+      >
         {UEN_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeUen === tab.id;
@@ -788,7 +990,10 @@ export default function InteligenciaFinanceiroLancamentosPage() {
       </div>
 
       {/* Mini-Dashboard (KPIs da UEN / Filtros ativos) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div
+        data-tour="lancamentos-kpis"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+      >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
           <CardContent className="p-4 flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
@@ -890,262 +1095,650 @@ export default function InteligenciaFinanceiroLancamentosPage() {
         </Card>
       </div>
 
-      {/* Barra de Filtros: Busca, Agente, Cliente e Período (Range De–Até) */}
-      <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              <Filter className="h-3.5 w-3.5 text-emerald-500" />
-              Filtros — {activeTabMeta.label} ({activeTabMeta.sigla})
-            </span>
+      {/* Tabela de Pagamentos com Filtros nos Cabeçalhos */}
+      <Card
+        data-tour="lancamentos-tabela"
+        className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 overflow-hidden"
+      >
+        {/* Barra compacta: Contador, Dica, Busca Rápida e Chips de Filtros Ativos */}
+        <div
+          data-tour="lancamentos-filtros"
+          className="p-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 space-y-2.5"
+        >
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+              <span>
+                Exibindo{" "}
+                <strong className="text-zinc-900 dark:text-zinc-100">
+                  {filteredPagamentos.length}
+                </strong>
+                {hasActiveFilters && filteredPagamentos.length !== pagamentos.length ? (
+                  <>
+                    {" "}
+                    de{" "}
+                    <strong className="text-zinc-900 dark:text-zinc-100">
+                      {pagamentos.length}
+                    </strong>{" "}
+                    carregado(s)
+                  </>
+                ) : (
+                  <> pagamento(s)</>
+                )}{" "}
+                — {activeTabMeta.label} ({activeTabMeta.sigla})
+              </span>
+              <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                <Filter className="h-3 w-3" />
+                Clique nos cabeçalhos da tabela para filtrar
+              </span>
+            </div>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-                Limpar filtros
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3">
-            {/* Busca rápida */}
-            <div className="xl:col-span-4 relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-              <Input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder={
-                  podeVerDadosSensiveis
-                    ? "Buscar por protocolo, ID, placa, site, apoio, objetivo..."
-                    : "Buscar por protocolo, placa, site, apoio, objetivo..."
-                }
-                className="pl-9 pr-8 h-10 text-xs"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchTerm("");
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative w-full sm:w-72">
+                <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  aria-label="Limpar busca"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Filtro por Agente (Apoio) */}
-            <div className="xl:col-span-3">
-              <SearchableSelect
-                value={selectedApoioId}
-                onValueChange={(val) => {
-                  setSelectedApoioId(val || "");
-                  setCurrentPage(1);
-                }}
-                options={agenteOptions}
-                loading={loadingFiltros}
-                icon={UserCheck}
-                placeholder="Todos os agentes"
-                searchPlaceholder={
-                  podeVerDadosSensiveis
-                    ? "Buscar agente, grupo ou SCi2..."
-                    : "Buscar agente ou grupo..."
-                }
-                emptyMessage="Nenhum agente encontrado."
-                clearOptionLabel="Todos os agentes"
-                allowClear
-                className="h-10 text-xs"
-              />
-            </div>
-
-            {/* Filtro por Cliente */}
-            <div className="xl:col-span-3">
-              <SearchableSelect
-                value={selectedClienteId}
-                onValueChange={(val) => {
-                  setSelectedClienteId(val || "");
-                  setCurrentPage(1);
-                }}
-                options={clienteOptions}
-                loading={loadingFiltros}
-                icon={Building2}
-                placeholder="Todos os clientes"
-                searchPlaceholder="Buscar cliente..."
-                emptyMessage="Nenhum cliente encontrado."
-                clearOptionLabel="Todos os clientes"
-                allowClear
-                className="h-10 text-xs"
-              />
-            </div>
-
-            {/* Filtro por Período (PeriodCalendar range De–Até) */}
-            <div ref={periodoRef} className="xl:col-span-2 relative">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={abrirPopoverPeriodo}
-                  className={cn(
-                    "flex h-10 w-full items-center justify-between gap-2 rounded-md border px-3 text-xs font-medium transition-colors cursor-pointer",
-                    periodoAtivo
-                      ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <CalendarDays className="h-4 w-4 shrink-0 text-emerald-500" />
-                    <span className="truncate">
-                      {periodoAtivo
-                        ? `${formatDateBr(periodoAtivo.inicio).slice(0, 5)} – ${formatDateBr(
-                            periodoAtivo.fim
-                          ).slice(0, 5)}`
-                        : "Período (De–Até)"}
-                    </span>
-                  </span>
-                </button>
-
-                {periodoAtivo && (
+                  placeholder="Busca rápida..."
+                  className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 focus-visible:ring-emerald-500"
+                />
+                {searchTerm && (
                   <button
                     type="button"
                     onClick={() => {
-                      setPeriodoAtivo(null);
-                      setDraftInicio("");
-                      setDraftFim("");
+                      setSearchTerm("");
                       setCurrentPage(1);
                     }}
-                    aria-label="Limpar período"
-                    className="inline-flex h-10 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-200 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:border-zinc-800 dark:hover:bg-zinc-900 dark:hover:text-zinc-200 cursor-pointer"
+                    aria-label="Limpar busca rápida"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
                   </button>
                 )}
               </div>
 
-              <AnimatePresence>
-                {periodoPopoverOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                    transition={{ duration: 0.14 }}
-                    className="absolute right-0 top-12 z-40 space-y-1.5"
-                  >
-                    {/* Atalhos rápidos de período */}
-                    <div className="flex flex-wrap items-center gap-1 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-800 dark:bg-zinc-950">
-                      {[
-                        { id: "hoje", label: "Hoje" },
-                        { id: "7d", label: "7 dias" },
-                        { id: "30d", label: "30 dias" },
-                        { id: "mes", label: "Este mês" },
-                      ].map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => aplicarPeriodoRapido(preset.id)}
-                          className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-300 cursor-pointer"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <PeriodCalendar
-                      mode="range"
-                      accent="emerald"
-                      title="Período (De – Até)"
-                      inicio={draftInicio}
-                      fim={draftFim}
-                      maxDays={MAX_PERIODO_DIAS}
-                      hasActivePeriod={Boolean(periodoAtivo)}
-                      onSelectRange={({ inicio, fim }) => {
-                        setDraftInicio(inicio);
-                        setDraftFim(fim);
-                      }}
-                      onApply={({ inicio, fim }) => {
-                        setPeriodoAtivo({ inicio, fim });
-                        setPeriodoPopoverOpen(false);
-                        setCurrentPage(1);
-                      }}
-                      onClear={() => {
-                        setPeriodoAtivo(null);
-                        setDraftInicio("");
-                        setDraftFim("");
-                        setPeriodoPopoverOpen(false);
-                        setCurrentPage(1);
-                      }}
-                      onClose={() => setPeriodoPopoverOpen(false)}
-                      onExceedMaxDays={(limit) =>
-                        toast.warning(
-                          `Selecione um período de no máximo ${limit} dias.`
-                        )
-                      }
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleClearFilters}
+                  className="h-8 px-2.5 text-xs text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400 shrink-0"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                  Limpar
+                </Button>
+              )}
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Tabela de Pagamentos */}
-      <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 overflow-hidden">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-20 text-zinc-500">
-            <Loader2 className="h-7 w-7 animate-spin text-emerald-500" />
-            <span className="text-xs font-medium">
-              Carregando pagamentos de {activeTabMeta.label} ({activeTabMeta.sigla})...
-            </span>
-          </div>
-        ) : filteredPagamentos.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-20 px-4 text-center">
-            <Coins className="h-9 w-9 text-zinc-300 dark:text-zinc-700" />
-            <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-              Nenhum pagamento encontrado em {activeTabMeta.label} ({activeTabMeta.sigla})
-            </p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md">
-              {hasActiveFilters
-                ? "Tente ajustar ou limpar os filtros de agente, cliente, busca ou período."
-                : "Ainda não há solicitações de pagamento registradas para esta UEN."}
-            </p>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleClearFilters}
-                className="mt-2"
-              >
-                Limpar filtros
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <Table>
-              <TableHeader className="bg-zinc-50/80 dark:bg-zinc-900/60">
-                <TableRow>
-                  <TableHead>Referência</TableHead>
-                  <TableHead>Apoio (Agente)</TableHead>
-                  <TableHead>Cliente / Diretoria</TableHead>
-                  <TableHead>Objetivo &amp; Adicionais</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead>Solicitação</TableHead>
-                  <TableHead>Status</TableHead>
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80 text-[11px]">
+              <span className="text-zinc-500 dark:text-zinc-400 mr-1">
+                Filtros ativos:
+              </span>
+
+              {periodoAtivo && (
+                <TableFilterChip
+                  accent="emerald"
+                  onRemove={() => {
+                    setPeriodoAtivo(null);
+                    setDraftInicio("");
+                    setDraftFim("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <span>
+                    Período:{" "}
+                    {periodoAtivo.inicio === periodoAtivo.fim
+                      ? formatDateBr(periodoAtivo.inicio)
+                      : `${formatDateBr(periodoAtivo.inicio)} → ${formatDateBr(
+                          periodoAtivo.fim
+                        )}`}
+                  </span>
+                </TableFilterChip>
+              )}
+
+              {refFilter.trim() && (
+                <TableFilterChip
+                  accent="emerald"
+                  onRemove={() => {
+                    setRefFilter("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <span>Ref.: {refFilter.trim()}</span>
+                </TableFilterChip>
+              )}
+
+              {selectedApoioId && (
+                <TableFilterChip
+                  accent="emerald"
+                  onRemove={() => {
+                    setSelectedApoioId("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <span className="max-w-[180px] truncate">
+                    Agente: {selectedApoioLabel}
+                  </span>
+                </TableFilterChip>
+              )}
+
+              {selectedClienteId && (
+                <TableFilterChip
+                  accent="emerald"
+                  onRemove={() => {
+                    setSelectedClienteId("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <span className="max-w-[180px] truncate">
+                    Cliente: {selectedClienteLabel}
+                  </span>
+                </TableFilterChip>
+              )}
+
+              {tipoFilter.map((val) => (
+                <TableFilterChip
+                  key={`chip-tipo-${val}`}
+                  accent="emerald"
+                  onRemove={() => toggleArrayFilter(setTipoFilter, val)}
+                >
+                  <span>Tipo: {PAGAMENTO_TIPO_LABELS[val] || val}</span>
+                </TableFilterChip>
+              ))}
+
+              {adicionaisFilter.map((val) => (
+                <TableFilterChip
+                  key={`chip-adic-${val}`}
+                  accent="emerald"
+                  onRemove={() => toggleArrayFilter(setAdicionaisFilter, val)}
+                >
+                  <span>
+                    {ADICIONAIS_OPTIONS.find((o) => o.value === val)?.label ||
+                      val}
+                  </span>
+                </TableFilterChip>
+              ))}
+
+              {nfFilter.map((val) => (
+                <TableFilterChip
+                  key={`chip-nf-${val}`}
+                  accent="emerald"
+                  onRemove={() => toggleArrayFilter(setNfFilter, val)}
+                >
+                  <span>
+                    {NF_OPTIONS.find((o) => o.value === val)?.label || val}
+                  </span>
+                </TableFilterChip>
+              ))}
+
+              {statusFilter.map((val) => {
+                const label =
+                  statusOptions.find((o) => o.value === val)?.label || val;
+                return (
+                  <TableFilterChip
+                    key={`chip-st-${val}`}
+                    accent="emerald"
+                    onRemove={() => toggleArrayFilter(setStatusFilter, val)}
+                  >
+                    <span>Status: {label}</span>
+                  </TableFilterChip>
+                );
+              })}
+
+              {sortBy !== "criado_desc" && (
+                <TableFilterChip
+                  variant="neutral"
+                  onRemove={() => {
+                    setSortBy("criado_desc");
+                    setCurrentPage(1);
+                  }}
+                >
+                  <ArrowDownUp className="h-3 w-3" />
+                  <span>
+                    {SORT_OPTIONS.find((o) => o.value === sortBy)?.label}
+                  </span>
+                </TableFilterChip>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-zinc-50/80 dark:bg-zinc-900/60">
+              <TableRow className="border-zinc-200 dark:border-zinc-800">
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Referência"
+                    active={Boolean(refFilter.trim())}
+                    activeCount={refFilter.trim() ? 1 : 0}
+                  >
+                    {({ close }) => (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                            Filtrar Referência
+                          </span>
+                          {refFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRefFilter("");
+                                setCurrentPage(1);
+                              }}
+                              className="text-[11px] font-medium text-emerald-600 hover:underline dark:text-emerald-400 cursor-pointer"
+                            >
+                              Limpar
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="relative">
+                          <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={refFilter}
+                            onChange={(e) => {
+                              setRefFilter(e.target.value);
+                              setCurrentPage(1);
+                            }}
+                            placeholder="Protocolo, sind., placa ou site..."
+                            className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-7 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
+                          {refFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRefFilter("");
+                                setCurrentPage(1);
+                              }}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={close}
+                            className="h-7 px-2.5 text-xs"
+                          >
+                            Fechar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Apoio (Agente)"
+                    active={Boolean(selectedApoioId)}
+                    activeCount={selectedApoioId ? 1 : 0}
+                    widthClass="w-80"
+                    popoverWidth={320}
+                  >
+                    {({ close }) => (
+                      <SingleSelectHeaderFilterContent
+                        accent="emerald"
+                        title="Filtrar por Agente (Apoio)"
+                        options={agenteOptions}
+                        selectedValue={selectedApoioId}
+                        loading={loadingFiltros}
+                        searchable
+                        searchPlaceholder={
+                          podeVerDadosSensiveis
+                            ? "Buscar agente, grupo ou SCi2..."
+                            : "Buscar agente ou grupo..."
+                        }
+                        emptyText="Nenhum agente encontrado."
+                        onSelect={(val) => {
+                          setSelectedApoioId(val || "");
+                          setCurrentPage(1);
+                          close();
+                        }}
+                        onClear={() => {
+                          setSelectedApoioId("");
+                          setCurrentPage(1);
+                          close();
+                        }}
+                        onClose={close}
+                      />
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Cliente / Diretoria"
+                    active={Boolean(selectedClienteId)}
+                    activeCount={selectedClienteId ? 1 : 0}
+                    widthClass="w-80"
+                    popoverWidth={320}
+                  >
+                    {({ close }) => (
+                      <SingleSelectHeaderFilterContent
+                        accent="emerald"
+                        title="Filtrar por Cliente"
+                        options={clienteOptions}
+                        selectedValue={selectedClienteId}
+                        loading={loadingFiltros}
+                        searchable
+                        searchPlaceholder="Buscar cliente..."
+                        emptyText="Nenhum cliente encontrado."
+                        onSelect={(val) => {
+                          setSelectedClienteId(val || "");
+                          setCurrentPage(1);
+                          close();
+                        }}
+                        onClear={() => {
+                          setSelectedClienteId("");
+                          setCurrentPage(1);
+                          close();
+                        }}
+                        onClose={close}
+                      />
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Objetivo & Adicionais"
+                    active={tipoFilter.length > 0 || adicionaisFilter.length > 0}
+                    activeCount={tipoFilter.length + adicionaisFilter.length}
+                    widthClass="w-[500px]"
+                    popoverWidth={500}
+                  >
+                    {({ close }) => (
+                      <DualCheckboxHeaderFilterContent
+                        accent="emerald"
+                        left={{
+                          title: "Tipo",
+                          options: tipoOptions,
+                          selectedValues: tipoFilter,
+                          onToggleValue: (val) =>
+                            toggleArrayFilter(setTipoFilter, val),
+                          onClear: () => {
+                            setTipoFilter([]);
+                            setCurrentPage(1);
+                          },
+                          emptyText: "Nenhum tipo nos itens carregados.",
+                        }}
+                        right={{
+                          title: "Adicionais",
+                          options: adicionaisOptions,
+                          selectedValues: adicionaisFilter,
+                          onToggleValue: (val) =>
+                            toggleArrayFilter(setAdicionaisFilter, val),
+                          onClear: () => {
+                            setAdicionaisFilter([]);
+                            setCurrentPage(1);
+                          },
+                        }}
+                        onClearAll={() => {
+                          setTipoFilter([]);
+                          setAdicionaisFilter([]);
+                          setCurrentPage(1);
+                        }}
+                        onClose={close}
+                      />
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Valor"
+                    active={
+                      nfFilter.length > 0 ||
+                      sortBy === "valor_desc" ||
+                      sortBy === "valor_asc"
+                    }
+                    activeCount={nfFilter.length}
+                  >
+                    {({ close }) => (
+                      <CheckboxHeaderFilterContent
+                        accent="emerald"
+                        title="Nota Fiscal & Ordenação"
+                        options={nfOptions}
+                        selectedValues={nfFilter}
+                        onToggleValue={(val) =>
+                          toggleArrayFilter(setNfFilter, val)
+                        }
+                        onClear={() => {
+                          setNfFilter([]);
+                          if (sortBy === "valor_desc" || sortBy === "valor_asc") {
+                            setSortBy("criado_desc");
+                          }
+                          setCurrentPage(1);
+                        }}
+                        onClose={close}
+                        extraTopContent={
+                          <div className="space-y-1 pb-2 border-b border-zinc-100 dark:border-zinc-800/80">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+                              Ordenação por valor
+                            </span>
+                            {VALOR_SORT_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => {
+                                  setSortBy((prev) =>
+                                    prev === opt.value
+                                      ? "criado_desc"
+                                      : opt.value
+                                  );
+                                  setCurrentPage(1);
+                                }}
+                                className={cn(
+                                  "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors cursor-pointer",
+                                  sortBy === opt.value
+                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold"
+                                    : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                                )}
+                              >
+                                <span className="flex items-center gap-1.5">
+                                  <ArrowDownUp className="h-3 w-3" />
+                                  {opt.label}
+                                </span>
+                                {sortBy === opt.value && (
+                                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        }
+                      />
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Solicitação"
+                    active={Boolean(periodoAtivo) || sortBy === "criado_asc"}
+                    activeCount={periodoAtivo ? 1 : 0}
+                    widthClass="w-[336px]"
+                    popoverWidth={336}
+                    onOpenChange={(isOpen) => {
+                      if (isOpen) {
+                        setDraftInicio(periodoAtivo?.inicio || "");
+                        setDraftFim(periodoAtivo?.fim || "");
+                      }
+                    }}
+                  >
+                    {({ close }) => (
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {PERIOD_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => aplicarPeriodoRapido(preset.id, close)}
+                              className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-300 cursor-pointer"
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <PeriodCalendar
+                          mode="range"
+                          accent="emerald"
+                          title="Período (De – Até)"
+                          inicio={draftInicio}
+                          fim={draftFim}
+                          maxDays={MAX_PERIODO_DIAS}
+                          hasActivePeriod={Boolean(periodoAtivo)}
+                          className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent"
+                          onSelectRange={({ inicio, fim }) => {
+                            setDraftInicio(inicio);
+                            setDraftFim(fim);
+                          }}
+                          onApply={({ inicio, fim }) => {
+                            setPeriodoAtivo({ inicio, fim });
+                            setCurrentPage(1);
+                            close();
+                          }}
+                          onClear={() => {
+                            setPeriodoAtivo(null);
+                            setDraftInicio("");
+                            setDraftFim("");
+                            setCurrentPage(1);
+                            close();
+                          }}
+                          onClose={close}
+                          onExceedMaxDays={(limit) =>
+                            toast.warning(
+                              `Selecione um período de no máximo ${limit} dias.`
+                            )
+                          }
+                        />
+
+                        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-1">
+                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+                            Ordenação por data
+                          </span>
+                          {DATA_SORT_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                setSortBy(opt.value);
+                                setCurrentPage(1);
+                              }}
+                              className={cn(
+                                "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors cursor-pointer",
+                                sortBy === opt.value
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold"
+                                  : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                              )}
+                            >
+                              <span className="flex items-center gap-1.5">
+                                <ArrowDownUp className="h-3 w-3" />
+                                {opt.label}
+                              </span>
+                              {sortBy === opt.value && (
+                                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                <TableHead>
+                  <HeaderFilterPopover
+                    accent="emerald"
+                    label="Status"
+                    active={statusFilter.length > 0}
+                    activeCount={statusFilter.length}
+                  >
+                    {({ close }) => (
+                      <CheckboxHeaderFilterContent
+                        accent="emerald"
+                        title="Filtrar por Status"
+                        options={statusOptions}
+                        selectedValues={statusFilter}
+                        onToggleValue={(val) =>
+                          toggleArrayFilter(setStatusFilter, val)
+                        }
+                        onClear={() => {
+                          setStatusFilter([]);
+                          setCurrentPage(1);
+                        }}
+                        onClose={close}
+                      />
+                    )}
+                  </HeaderFilterPopover>
+                </TableHead>
+
+                {podeLancarAlgum && (
                   <TableHead className="text-right">Ações</TableHead>
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={colSpanCount} className="h-52 text-center">
+                    <div className="flex flex-col items-center justify-center gap-3 text-zinc-500">
+                      <Loader2 className="h-7 w-7 animate-spin text-emerald-500" />
+                      <span className="text-xs font-medium">
+                        Carregando pagamentos de {activeTabMeta.label} ({activeTabMeta.sigla})...
+                      </span>
+                    </div>
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginatedItems.map((pag) => {
+              ) : filteredPagamentos.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={colSpanCount} className="h-52 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 px-4 max-w-md mx-auto">
+                      <Coins className="h-9 w-9 text-zinc-300 dark:text-zinc-700" />
+                      <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                        Nenhum pagamento encontrado em {activeTabMeta.label} ({activeTabMeta.sigla})
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {hasActiveFilters
+                          ? "Tente ajustar ou limpar os filtros nos cabeçalhos ou a busca rápida."
+                          : "Ainda não há solicitações de pagamento registradas para esta UEN."}
+                      </p>
+                      {hasActiveFilters && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleClearFilters}
+                          className="mt-1"
+                        >
+                          Limpar filtros
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedItems.map((pag) => {
                   const isTicket =
                     pag.origem === PAGAMENTO_ORIGENS.TICKET ||
                     Boolean(pag.ticketId);
@@ -1159,6 +1752,11 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                     PAGAMENTO_STATUS_LABELS[pag.status] ||
                     pag.status ||
                     "Pendente";
+                  const isLancado =
+                    String(pag.status || "").toLowerCase() === "lancado";
+                  const isPendente =
+                    !pag.status ||
+                    String(pag.status).toLowerCase() === "pendente";
 
                   return (
                     <TableRow
@@ -1369,176 +1967,176 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                       <TableCell className="py-3 whitespace-nowrap">
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                            getStatusBadgeClass(pag.status)
+                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                            getPagamentoStatusBadgeClass(pag.status)
                           )}
                         >
+                          {isLancado && (
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          )}
+                          {isPendente && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                          )}
                           {statusLabel}
                         </span>
                       </TableCell>
 
                       {/* Coluna 8: Lançamento (Soft / SCi2) */}
-                      <TableCell
-                        className="py-3 text-right whitespace-nowrap"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {String(pag.status || "").toLowerCase() === "lancado" ? (
-                          <Tooltip
-                            content={
-                              pag.lancadoPor || pag.lancadoEm
-                                ? `Lançado por ${pag.lancadoPor || "—"} em ${formatDateTimeShort(pag.lancadoEm)}`
-                                : "Pagamento lançado"
-                            }
-                          >
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              {pag.lancamentoTipo === "sci2"
-                                ? "SCi2"
-                                : "Soft"}
-                            </span>
-                          </Tooltip>
-                        ) : (
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                      {podeLancarAlgum && (
+                        <TableCell
+                          className="py-3 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {isLancado ? (
                             <Tooltip
                               content={
-                                podeLancarSoft
-                                  ? "Lançamento Soft (altera status para Lançado)"
-                                  : "Sem permissão para lançamento soft"
+                                pag.lancadoPor || pag.lancadoEm
+                                  ? `Lançado por ${pag.lancadoPor || "—"} em ${formatDateTimeShort(pag.lancadoEm)}`
+                                  : "Pagamento lançado"
                               }
                             >
-                              <span>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={
-                                    !podeLancarSoft || lancandoId === pag.id
-                                  }
-                                  onClick={() => handleRequestLancarSoft(pag)}
-                                  className="h-8 px-2.5 text-xs border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-                                >
-                                  {lancandoId === pag.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                                  )}
-                                  Soft
-                                </Button>
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600 bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white dark:border-emerald-500 dark:bg-emerald-600 dark:text-white shadow-xs">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {pag.lancamentoTipo === "sci2"
+                                  ? "Lançado · SCi2"
+                                  : "Lançado · Soft"}
                               </span>
                             </Tooltip>
+                          ) : (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {podeLancarSoft && (
+                                <Tooltip content="Lançamento Soft (altera status para Lançado)">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={lancandoId === pag.id}
+                                    onClick={() => handleRequestLancarSoft(pag)}
+                                    className="h-8 px-2.5 text-xs border-emerald-500 bg-zinc-950 text-emerald-400 hover:bg-emerald-950/60 hover:text-emerald-300 hover:border-emerald-400 dark:border-emerald-500/80 dark:bg-zinc-950 dark:text-emerald-400 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300"
+                                  >
+                                    {lancandoId === pag.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                    )}
+                                    Soft
+                                  </Button>
+                                </Tooltip>
+                              )}
 
-                            <Tooltip
-                              content={
-                                podeLancarSci2
-                                  ? "Lançamento Oficial no SCi2"
-                                  : "Sem permissão para lançamento oficial no SCi2"
-                              }
-                            >
-                              <span>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  disabled={
-                                    !podeLancarSci2 || lancandoId === pag.id
-                                  }
-                                  onClick={() => handleLancarSci2(pag)}
-                                  className="h-8 px-2.5 text-xs bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
-                                >
-                                  <Send className="h-3.5 w-3.5 mr-1" />
-                                  SCi2
-                                </Button>
-                              </span>
-                            </Tooltip>
-                          </div>
-                        )}
-                      </TableCell>
+                              {podeLancarSci2 && (
+                                <Tooltip content="Lançamento Oficial no SCi2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={lancandoId === pag.id}
+                                    onClick={() => handleLancarSci2(pag)}
+                                    className="h-8 px-2.5 text-xs bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
+                                  >
+                                    <Send className="h-3.5 w-3.5 mr-1" />
+                                    SCi2
+                                  </Button>
+                                </Tooltip>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
-                })}
-              </TableBody>
-            </Table>
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
 
-            {/* Rodapé de Paginação (20 por página) + Carregar mais (+20 do banco) */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 px-4 py-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-zinc-500 dark:text-zinc-400">
-                <span>
-                  Mostrando{" "}
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {startRange}–{endRange}
-                  </strong>{" "}
-                  de{" "}
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {filteredPagamentos.length}
-                  </strong>{" "}
-                  carregado(s)
-                </span>
-                {hasMore && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={loadingMore || refreshing}
-                    onClick={handleLoadMore}
-                    className="h-7 px-2.5 text-[11px] border-emerald-500/35 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
-                  >
-                    {loadingMore ? (
-                      <>
-                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                        Carregando...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-3 w-3 mr-1" />
-                        Carregar mais (+{MORE_DB_LIMIT})
-                      </>
-                    )}
-                  </Button>
+        {/* Rodapé de Paginação (20 por página) + Carregar mais (+20 do banco) */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-zinc-500 dark:text-zinc-400">
+            {!loading && filteredPagamentos.length > 0 ? (
+              <span>
+                Mostrando{" "}
+                <strong className="text-zinc-900 dark:text-zinc-100">
+                  {startRange}–{endRange}
+                </strong>{" "}
+                de{" "}
+                <strong className="text-zinc-900 dark:text-zinc-100">
+                  {filteredPagamentos.length}
+                </strong>{" "}
+                carregado(s)
+              </span>
+            ) : (
+              <span>
+                {loading ? "Carregando..." : "0 registro(s) exibido(s)"}
+              </span>
+            )}
+            {hasMore && !loading && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loadingMore || refreshing}
+                onClick={handleLoadMore}
+                className="h-7 px-2.5 text-[11px] border-emerald-500/35 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+              >
+                {loadingMore ? (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    Carregando...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-3 w-3 mr-1" />
+                    Carregar mais (+{MORE_DB_LIMIT})
+                  </>
                 )}
-              </div>
+              </Button>
+            )}
+          </div>
 
-              <div className="flex items-center justify-end gap-2">
-                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Página{" "}
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {safeCurrentPage}
-                  </strong>{" "}
-                  de{" "}
-                  <strong className="text-zinc-900 dark:text-zinc-100">
-                    {totalPages}
-                  </strong>
-                </span>
-                <div className="inline-flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={safeCurrentPage <= 1}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(1, prev - 1))
-                    }
-                    className="h-8 px-2.5 text-xs"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5 mr-0.5" />
-                    Anterior
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={safeCurrentPage >= totalPages}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.min(totalPages, prev + 1))
-                    }
-                    className="h-8 px-2.5 text-xs"
-                  >
-                    Próxima
-                    <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
-                  </Button>
-                </div>
+          {!loading && filteredPagamentos.length > 0 && (
+            <div className="flex items-center justify-end gap-2">
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Página{" "}
+                <strong className="text-zinc-900 dark:text-zinc-100">
+                  {safeCurrentPage}
+                </strong>{" "}
+                de{" "}
+                <strong className="text-zinc-900 dark:text-zinc-100">
+                  {totalPages}
+                </strong>
+              </span>
+              <div className="inline-flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={safeCurrentPage <= 1}
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.max(1, prev - 1))
+                  }
+                  className="h-8 px-2.5 text-xs"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5 mr-0.5" />
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={safeCurrentPage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                  }
+                  className="h-8 px-2.5 text-xs"
+                >
+                  Próxima
+                  <ChevronRight className="h-3.5 w-3.5 ml-0.5" />
+                </Button>
               </div>
             </div>
-          </>
-        )}
+          )}
+        </div>
       </Card>
 
       {/* Sheet de Detalhes Completos do Pagamento */}
@@ -1555,7 +2153,7 @@ export default function InteligenciaFinanceiroLancamentosPage() {
 
       {/* Modal de Confirmação do Lançamento Soft */}
       <AnimatePresence>
-        {softConfirmPagamento && (
+        {podeLancarSoft && softConfirmPagamento && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1571,6 +2169,8 @@ export default function InteligenciaFinanceiroLancamentosPage() {
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
               className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 space-y-4"
             >
               <div className="flex items-start gap-3">

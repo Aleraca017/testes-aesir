@@ -647,7 +647,10 @@ export default function RhSchedulePage() {
         transition={{ duration: 0.25 }}
         className="flex flex-col gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3.5 shadow-sm dark:border-zinc-800/90 dark:bg-zinc-950/95 xl:flex-row xl:items-center xl:justify-between"
       >
-        <div className="flex items-center gap-2.5">
+        <div
+          data-tour="rh-schedule-header"
+          className="flex items-center gap-2.5"
+        >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
             <CalendarDays className="h-4 w-4" />
           </div>
@@ -656,7 +659,10 @@ export default function RhSchedulePage() {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          data-tour="rh-schedule-filtros"
+          className="flex flex-wrap items-center gap-2.5"
+        >
           {/* Buscar funcionário */}
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
@@ -799,6 +805,7 @@ export default function RhSchedulePage() {
 
       {/* Matriz de Escalas (Funcionários × Dias do Mês) */}
       <motion.div
+        data-tour="rh-schedule-grade"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, delay: 0.04 }}
@@ -944,7 +951,10 @@ export default function RhSchedulePage() {
         )}
 
         {/* Rodapé com legenda compacta */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 bg-zinc-50/70 px-4 py-2.5 text-[11px] text-zinc-600 dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:text-zinc-400">
+        <div
+          data-tour="rh-schedule-legenda"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 bg-zinc-50/70 px-4 py-2.5 text-[11px] text-zinc-600 dark:border-zinc-800/80 dark:bg-zinc-900/40 dark:text-zinc-400"
+        >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-emerald-500 text-white">

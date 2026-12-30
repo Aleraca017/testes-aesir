@@ -103,6 +103,7 @@ async function loadAccess(uid) {
 
   const notificacoes = {
     octadesk: Boolean(userData?.notificacoes?.octadesk),
+    tickets: Boolean(userData?.notificacoes?.tickets),
   };
 
   return { uid, email, role, isAdmin: role === "adm", rotas, acoes, notificacoes };

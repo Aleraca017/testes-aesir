@@ -514,6 +514,7 @@ export default function IntegracaoSindicanciaPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1600px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="sindicancia-integracao-header"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
@@ -535,6 +536,7 @@ export default function IntegracaoSindicanciaPage() {
 
         <div className="flex items-center gap-2">
           <Button
+            data-tour="sindicancia-integracao-importar"
             type="button"
             onClick={() => setConfirmOpen(true)}
             disabled={selectedItems.length === 0 || savingImport}
@@ -555,7 +557,10 @@ export default function IntegracaoSindicanciaPage() {
           transition={{ duration: 0.25, delay: 0.05 }}
           className="lg:col-span-4 xl:col-span-3"
         >
-          <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+          <Card
+            data-tour="sindicancia-integracao-periodo"
+            className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm"
+          >
             <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800/80">
               <div className="flex items-center gap-2">
                 <CalendarIcon className="h-4 w-4 text-red-600 dark:text-red-400" />
@@ -606,7 +611,10 @@ export default function IntegracaoSindicanciaPage() {
           className="lg:col-span-8 xl:col-span-9 space-y-4"
         >
           {/* Barra de Resumo e Filtros */}
-          <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+          <Card
+            data-tour="sindicancia-integracao-filtros"
+            className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm"
+          >
             <CardContent className="p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="relative flex-1 max-w-md">
                 <Search className="h-4 w-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -646,7 +654,10 @@ export default function IntegracaoSindicanciaPage() {
           </Card>
 
           {/* Tabela */}
-          <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
+          <Card
+            data-tour="sindicancia-integracao-tabela"
+            className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+          >
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>

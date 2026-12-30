@@ -882,6 +882,8 @@ export async function POST(request) {
       status: "pendente",
       statusTicket: "pendente",
       statusConclusao: null,
+      tratadoPor: [],
+      tratadoPorUids: [],
       tratadoPorUid: null,
       tratadoPorNome: null,
       dataAbertura: criadoEm,

@@ -315,6 +315,7 @@ export default function PadroesArquivamentoPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="dop-padroes-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -361,6 +362,7 @@ export default function PadroesArquivamentoPage() {
 
           <Button
             type="button"
+            data-tour="dop-padroes-novo"
             onClick={handleOpenCreateSheet}
             disabled={!podeGerenciarPadrao}
             title={
@@ -381,6 +383,7 @@ export default function PadroesArquivamentoPage() {
 
       {/* Navegação de Abas: Padrões Ativos vs Sugestões (com contador) */}
       <motion.div
+        data-tour="dop-padroes-abas"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.05 }}
@@ -446,7 +449,7 @@ export default function PadroesArquivamentoPage() {
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:w-80">
+              <div data-tour="dop-padroes-busca" className="relative w-full sm:w-80">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
                 <Input
                   type="search"
@@ -475,7 +478,7 @@ export default function PadroesArquivamentoPage() {
                 </span>
               </div>
             ) : listaExibida.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800 px-4">
+              <div data-tour="dop-padroes-vazio" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800 px-4">
                 {activeTab === "sugestoes" ? (
                   <>
                     <Lightbulb className="h-8 w-8 text-zinc-400 mb-2" />
@@ -502,7 +505,7 @@ export default function PadroesArquivamentoPage() {
                 )}
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div data-tour="dop-padroes-tabela" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>

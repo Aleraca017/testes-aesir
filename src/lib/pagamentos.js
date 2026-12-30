@@ -1,4 +1,9 @@
 // Módulo compartilhado (client e server) de regras, parsers e validações de Pagamentos
+import {
+  createEmptyAvaliacaoRespostas,
+  normalizeAvaliacaoRespostas,
+  validateAvaliacaoRespostas,
+} from "@/lib/agente-rating";
 
 export const PAGAMENTO_ORIGENS = {
   SINDICANCIA: "sindicancia",
@@ -24,6 +29,21 @@ export const PAGAMENTO_STATUS_LABELS = {
   rejeitado: "Rejeitado",
   cancelado: "Cancelado",
 };
+
+export function getPagamentoStatusBadgeClass(status) {
+  switch (String(status || "").toLowerCase()) {
+    case "lancado":
+      return "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-600 dark:text-white shadow-xs";
+    case "pago":
+    case "aprovado":
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    case "rejeitado":
+    case "cancelado":
+      return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
+    default:
+      return "border-emerald-500 bg-zinc-950 text-emerald-400 dark:border-emerald-500/80 dark:bg-zinc-950 dark:text-emerald-400";
+  }
+}
 
 export const PAGAMENTO_TIPO_FIXO_POR_ORIGEM = {
   [PAGAMENTO_ORIGENS.SINDICANCIA]: "sindicancia",
@@ -252,6 +272,9 @@ export function createInitialPagamentoDraft(overrides = {}) {
     notaFiscalUrl: "",
     notaFiscalNome: "",
     ...overrides,
+    avaliacao: normalizeAvaliacaoRespostas(
+      overrides?.avaliacao || createEmptyAvaliacaoRespostas()
+    ),
   };
 }
 
@@ -260,7 +283,7 @@ export function createInitialPagamentoDraft(overrides = {}) {
  */
 export function validatePagamentoDraft(
   draft = {},
-  { origem, selectedApoio = null } = {}
+  { origem, selectedApoio = null, ratingConfig = null } = {}
 ) {
   const errors = {};
 
@@ -356,6 +379,28 @@ export function validatePagamentoDraft(
     errors.notaFiscalUrl = "URL da Nota Fiscal inválida.";
   }
 
+  let avaliacaoPayload = null;
+  const ratingRequired = !(ratingConfig && ratingConfig.required === false);
+
+  if (ratingRequired) {
+    if (!ratingConfig || !ratingConfig.configured) {
+      const uenLabel = ratingConfig?.uenNome ? ` (${ratingConfig.uenNome})` : "";
+      errors.avaliacao = `Pagamento bloqueado: a UEN${uenLabel} ainda não possui as 5 perguntas de avaliação configuradas em Recrutamento > Rating.`;
+    } else {
+      const avaliacaoCheck = validateAvaliacaoRespostas(
+        draft.avaliacao,
+        ratingConfig.perguntas
+      );
+      if (!avaliacaoCheck.ok) {
+        errors.avaliacao = avaliacaoCheck.error;
+      } else {
+        avaliacaoPayload = {
+          respostas: avaliacaoCheck.respostas,
+        };
+      }
+    }
+  }
+
   const errorKeys = Object.keys(errors);
   if (errorKeys.length > 0) {
     return {
@@ -385,6 +430,7 @@ export function validatePagamentoDraft(
       objetivo,
       observacao,
       notaFiscalUrl,
+      avaliacao: avaliacaoPayload,
     },
   };
 }

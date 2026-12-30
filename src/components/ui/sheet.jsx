@@ -1,20 +1,15 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
-export function Sheet({ open, onOpenChange, children }) {
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape" && open) {
-        onOpenChange?.(false);
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
+export function Sheet({ open, onOpenChange, closeOnEscape = true, children }) {
+  useEscapeToClose(Boolean(open), () => onOpenChange?.(false), {
+    enabled: closeOnEscape,
+  });
 
   return (
     <AnimatePresence>

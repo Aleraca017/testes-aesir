@@ -610,6 +610,7 @@ export default function WebmonitoramentoDashboardsPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1520px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="webmon-dashboards-header"
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -647,7 +648,10 @@ export default function WebmonitoramentoDashboardsPage() {
 
       {/* Seletor de Cliente (apenas interno) e Módulo Contratado */}
       {(usuario?.isInterno || modulosAtivos.length > 1) && (
-        <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs">
+        <Card
+          data-tour="webmon-dashboards-contexto"
+          className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 shadow-xs"
+        >
           <CardContent className="p-4 md:p-5">
             <div
               className={cn(
@@ -800,23 +804,25 @@ export default function WebmonitoramentoDashboardsPage() {
             className="space-y-6"
           >
             {/* Filtros Globais */}
-            <DashboardsFilters
-              moduloTipo={moduloConfig?.tipo || "sentimento"}
-              presetId={presetId}
-              onSelectPreset={handleSelectPreset}
-              draftDe={draftDe}
-              draftAte={draftAte}
-              appliedDe={appliedDe}
-              appliedAte={appliedAte}
-              onDraftDeChange={handleDraftDeChange}
-              onDraftAteChange={handleDraftAteChange}
-              onApplyCustomDates={handleApplyCustomDates}
-              loading={loadingData}
-              filters={filters}
-              onFilterChange={handleFilterChange}
-              onClearFilters={handleClearFilters}
-              options={filterOptions}
-            />
+            <div data-tour="webmon-dashboards-filtros">
+              <DashboardsFilters
+                moduloTipo={moduloConfig?.tipo || "sentimento"}
+                presetId={presetId}
+                onSelectPreset={handleSelectPreset}
+                draftDe={draftDe}
+                draftAte={draftAte}
+                appliedDe={appliedDe}
+                appliedAte={appliedAte}
+                onDraftDeChange={handleDraftDeChange}
+                onDraftAteChange={handleDraftAteChange}
+                onApplyCustomDates={handleApplyCustomDates}
+                loading={loadingData}
+                filters={filters}
+                onFilterChange={handleFilterChange}
+                onClearFilters={handleClearFilters}
+                options={filterOptions}
+              />
+            </div>
 
             {loadingData ? (
               <div className="flex flex-col items-center justify-center py-20 gap-3 text-zinc-500 dark:text-zinc-400">
@@ -827,7 +833,10 @@ export default function WebmonitoramentoDashboardsPage() {
               <>
                 {/* KPIs Resumo Interativos */}
                 {isMarketplace ? (
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div
+                    data-tour="webmon-dashboards-kpis"
+                    className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+                  >
                     <Card
                       onClick={() =>
                         periodItems.length > 0 &&
@@ -958,7 +967,10 @@ export default function WebmonitoramentoDashboardsPage() {
                     </Card>
                   </div>
                 ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div
+                  data-tour="webmon-dashboards-kpis"
+                  className="grid grid-cols-2 lg:grid-cols-4 gap-4"
+                >
                   <Card
                     onClick={() =>
                       periodItems.length > 0 &&
@@ -1091,7 +1103,10 @@ export default function WebmonitoramentoDashboardsPage() {
                 )}
 
                 {/* Linha 1: Análise de Sentimento + Principais Fontes (Top 5) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <div
+                  data-tour="webmon-dashboards-graficos"
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+                >
                   <div className="lg:col-span-7">
                     <SentimentoKeywordsCard
                       items={periodItems}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -15,6 +15,7 @@ import {
   FileText,
   Search,
   Activity,
+  Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { launchAesirTour } from "@/lib/tour-engine";
+import { GERAL_PAGE_TOURS } from "@/constants/page-tours/geral";
 
 // Dicionário personalizável de mensagens de erro de autenticação
 const AUTH_ERROR_MESSAGES = {
@@ -71,6 +74,41 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const tourDriverRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (tourDriverRef.current) {
+        try {
+          tourDriverRef.current.destroy();
+        } catch {
+          // ignora erro no cleanup
+        }
+        tourDriverRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleStartTour = () => {
+    if (tourDriverRef.current) {
+      try {
+        tourDriverRef.current.destroy();
+      } catch {
+        // ignora erro no cleanup
+      }
+      tourDriverRef.current = null;
+    }
+
+    const instance = launchAesirTour({
+      ...GERAL_PAGE_TOURS["/"],
+      onDestroyed: () => {
+        if (tourDriverRef.current === instance) {
+          tourDriverRef.current = null;
+        }
+      },
+    });
+    tourDriverRef.current = instance;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -196,7 +234,7 @@ export function LoginForm() {
           </p>
 
           {/* Módulos do Sistema e Padrão Cromático do Projeto */}
-          <div className="grid grid-cols-2 gap-4 pt-4">
+          <div data-tour="login-modulos" className="grid grid-cols-2 gap-4 pt-4">
             <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 transition-colors hover:border-blue-500/40">
               <div className="flex items-center gap-2.5 text-blue-700 dark:text-blue-400 font-semibold text-sm mb-1">
                 <Radio className="h-4 w-4" />
@@ -257,8 +295,21 @@ export function LoginForm() {
         - No mobile: tela inteira, centralizado (min-h-screen w-full items-center justify-center)
       */}
       <div className="relative flex min-h-screen w-full lg:min-h-0 lg:w-[450px] xl:w-[480px] lg:shrink-0 flex-col items-center justify-center p-6 sm:p-10 lg:p-12 bg-white dark:bg-black">
-        {/* Alterador de Tema no topo */}
-        <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20">
+        {/* Alterador de Tema e Guia no topo */}
+        <div
+          data-tour="login-acoes-topo"
+          className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 flex items-center gap-2"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleStartTour}
+            aria-label="Abrir guia da página"
+            title="Guia da página"
+          >
+            <Compass className="h-4 w-4" />
+          </Button>
           <ThemeToggle />
         </div>
 
@@ -281,7 +332,10 @@ export function LoginForm() {
           transition={{ duration: 0.4, ease: "easeOut" }}
           className="w-full max-w-sm sm:max-w-md"
         >
-          <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 backdrop-blur-xs shadow-lg">
+          <Card
+            data-tour="login-formulario"
+            className="border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 backdrop-blur-xs shadow-lg"
+          >
             <CardHeader className="space-y-1">
               <CardTitle className="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
                 Acesso ao Sistema
@@ -362,6 +416,7 @@ export function LoginForm() {
                 <Button
                   type="submit"
                   disabled={loading}
+                  data-tour="login-entrar"
                   className="w-full font-semibold"
                 >
                   {loading ? (

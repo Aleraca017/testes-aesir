@@ -32,3 +32,18 @@ export async function getUsuarioDocSnapshot(uid, { role } = {}) {
   const secondarySnap = await adminDb.collection(secondary).doc(uid).get();
   return secondarySnap.exists ? secondarySnap : primarySnap;
 }
+
+export function resolveTipoUsuario(authUser, fsData = {}) {
+  const claimRole = authUser?.customClaims?.role;
+  if (fsData?.tipoUsuario === "prestador" || claimRole === "prestador") {
+    return "prestador";
+  }
+  if (
+    Boolean(fsData?.clienteId) ||
+    claimRole === "cliente" ||
+    fsData?.tipoUsuario === "cliente"
+  ) {
+    return "cliente";
+  }
+  return "interno";
+}

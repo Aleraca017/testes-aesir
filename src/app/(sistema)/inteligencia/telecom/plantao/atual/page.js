@@ -484,6 +484,7 @@ export default function PlantaoAtualPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-plantao-atual-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -509,7 +510,10 @@ export default function PlantaoAtualPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div
+          data-tour="telecom-plantao-atual-actions"
+          className="flex flex-wrap items-center gap-2.5 shrink-0"
+        >
           <Button
             type="button"
             variant="outline"
@@ -540,7 +544,10 @@ export default function PlantaoAtualPage() {
         </div>
       ) : bloqueado ? (
         /* ESTADO BLOQUEADO PARA OUTRO OPERADOR */
-        <Card className="border-amber-500/30 bg-white dark:bg-zinc-950">
+        <Card
+          data-tour="telecom-plantao-atual-bloqueado"
+          className="border-amber-500/30 bg-white dark:bg-zinc-950"
+        >
           <CardContent className="p-8 text-center space-y-4 max-w-lg mx-auto">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400">
               <Lock className="h-7 w-7" />
@@ -570,7 +577,10 @@ export default function PlantaoAtualPage() {
       ) : !plantaoAtual ? (
         /* NENHUM PLANTÃO ABERTO — BOTÃO DE ASSUMIÇÃO */
         <div className="space-y-6">
-          <Card className="border-blue-500/30 bg-white dark:bg-zinc-950">
+          <Card
+            data-tour="telecom-plantao-atual-assumir"
+            className="border-blue-500/30 bg-white dark:bg-zinc-950"
+          >
             <CardContent className="p-8 flex flex-col items-center text-center space-y-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
                 <UserCheck className="h-7 w-7" />
@@ -600,7 +610,10 @@ export default function PlantaoAtualPage() {
           </Card>
 
           {ultimosPlantoes.length > 0 && (
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+            <Card
+              data-tour="telecom-plantao-atual-ultima-passagem"
+              className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+            >
               <CardHeader className="pb-3">
                 <h3 className="text-sm font-bold">
                   Última Passagem de Turno ({ultimosPlantoes[0].usuarioNome})
@@ -640,7 +653,10 @@ export default function PlantaoAtualPage() {
         /* PLANTÃO ATIVO (DONO OU GESTOR COM gerenciar_plantao_dips) */
         <div className="space-y-6">
           {/* Card Status do Plantão Ativo */}
-          <Card className="border-blue-500/30 bg-white dark:bg-zinc-950">
+          <Card
+            data-tour="telecom-plantao-atual-status"
+            className="border-blue-500/30 bg-white dark:bg-zinc-950"
+          >
             <CardContent className="p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -729,7 +745,10 @@ export default function PlantaoAtualPage() {
           </Card>
 
           {/* Ocorrências em Sites e Passagem de Turno */}
-          <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+          <Card
+            data-tour="telecom-plantao-atual-ocorrencias"
+            className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+          >
             <CardHeader className="pb-3">
               <h2 className="text-base font-bold">
                 Ocorrências &amp; Passagem de Turno
@@ -861,7 +880,10 @@ export default function PlantaoAtualPage() {
           </Card>
 
           {/* DOIS QUADROS DE INFORMAÇÕES */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div
+            data-tour="telecom-plantao-atual-quadros"
+            className="grid grid-cols-1 gap-6 lg:grid-cols-2"
+          >
             {/* Quadro 1: Informações Gerais (Adicionadas e Lidas) */}
             <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 flex flex-col">
               <CardHeader className="pb-3">

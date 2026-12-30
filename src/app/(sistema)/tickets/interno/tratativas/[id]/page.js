@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   Clock,
   UserCheck,
+  UserPlus,
+  Users,
   User,
   Paperclip,
   MessageSquare,
@@ -49,12 +51,17 @@ import {
   GitBranch,
   SkipForward,
   Coins,
+  Pencil,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   Sheet,
   SheetContent,
@@ -63,6 +70,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
+import { TicketAdminEditSheet } from "@/components/tickets/ticket-admin-edit-sheet";
 import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 import {
@@ -73,6 +81,17 @@ import {
   doesOptionRequireConclusao,
   getTiposConclusaoForOption,
 } from "@/lib/solicitacao-trilha";
+import {
+  normalizeTicketAnalistas,
+  isUserInTicketAnalistas,
+} from "@/lib/ticket-analistas";
+import {
+  CLOUD_RUN_SSE_CLIENT_ROLLOVER_MS,
+  playTicketNotificationSound,
+  showBrowserTicketNotification,
+  buildTicketMessagePreview,
+  subscribeNotificacoesUpdated,
+} from "@/lib/ticket-notifications";
 
 const MARCO_CORES = [
   {
@@ -122,6 +141,7 @@ const USER_CHAT_PALETTE = [
     id: "sky",
     cardBorder: "border-sky-500/35 dark:border-sky-500/30",
     cardAccent: "border-l-4 border-l-sky-500",
+    cardAccentRight: "border-r-4 border-r-sky-500",
     cardBg: "bg-sky-500/[0.04] dark:bg-sky-500/[0.07]",
     avatarClass:
       "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40",
@@ -132,6 +152,7 @@ const USER_CHAT_PALETTE = [
     id: "violet",
     cardBorder: "border-violet-500/35 dark:border-violet-500/30",
     cardAccent: "border-l-4 border-l-violet-500",
+    cardAccentRight: "border-r-4 border-r-violet-500",
     cardBg: "bg-violet-500/[0.04] dark:bg-violet-500/[0.07]",
     avatarClass:
       "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/40",
@@ -142,6 +163,7 @@ const USER_CHAT_PALETTE = [
     id: "emerald",
     cardBorder: "border-emerald-500/35 dark:border-emerald-500/30",
     cardAccent: "border-l-4 border-l-emerald-500",
+    cardAccentRight: "border-r-4 border-r-emerald-500",
     cardBg: "bg-emerald-500/[0.04] dark:bg-emerald-500/[0.07]",
     avatarClass:
       "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40",
@@ -152,6 +174,7 @@ const USER_CHAT_PALETTE = [
     id: "rose",
     cardBorder: "border-rose-500/35 dark:border-rose-500/30",
     cardAccent: "border-l-4 border-l-rose-500",
+    cardAccentRight: "border-r-4 border-r-rose-500",
     cardBg: "bg-rose-500/[0.04] dark:bg-rose-500/[0.07]",
     avatarClass:
       "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40",
@@ -162,6 +185,7 @@ const USER_CHAT_PALETTE = [
     id: "cyan",
     cardBorder: "border-cyan-500/35 dark:border-cyan-500/30",
     cardAccent: "border-l-4 border-l-cyan-500",
+    cardAccentRight: "border-r-4 border-r-cyan-500",
     cardBg: "bg-cyan-500/[0.04] dark:bg-cyan-500/[0.07]",
     avatarClass:
       "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/40",
@@ -172,6 +196,7 @@ const USER_CHAT_PALETTE = [
     id: "fuchsia",
     cardBorder: "border-fuchsia-500/35 dark:border-fuchsia-500/30",
     cardAccent: "border-l-4 border-l-fuchsia-500",
+    cardAccentRight: "border-r-4 border-r-fuchsia-500",
     cardBg: "bg-fuchsia-500/[0.04] dark:bg-fuchsia-500/[0.07]",
     avatarClass:
       "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/40",
@@ -182,6 +207,7 @@ const USER_CHAT_PALETTE = [
     id: "orange",
     cardBorder: "border-orange-500/35 dark:border-orange-500/30",
     cardAccent: "border-l-4 border-l-orange-500",
+    cardAccentRight: "border-r-4 border-r-orange-500",
     cardBg: "bg-orange-500/[0.04] dark:bg-orange-500/[0.07]",
     avatarClass:
       "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/40",
@@ -192,6 +218,7 @@ const USER_CHAT_PALETTE = [
     id: "teal",
     cardBorder: "border-teal-500/35 dark:border-teal-500/30",
     cardAccent: "border-l-4 border-l-teal-500",
+    cardAccentRight: "border-r-4 border-r-teal-500",
     cardBg: "bg-teal-500/[0.04] dark:bg-teal-500/[0.07]",
     avatarClass:
       "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/40",
@@ -202,6 +229,7 @@ const USER_CHAT_PALETTE = [
     id: "indigo",
     cardBorder: "border-indigo-500/35 dark:border-indigo-500/30",
     cardAccent: "border-l-4 border-l-indigo-500",
+    cardAccentRight: "border-r-4 border-r-indigo-500",
     cardBg: "bg-indigo-500/[0.04] dark:bg-indigo-500/[0.07]",
     avatarClass:
       "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/40",
@@ -212,6 +240,7 @@ const USER_CHAT_PALETTE = [
     id: "lime",
     cardBorder: "border-lime-500/35 dark:border-lime-500/30",
     cardAccent: "border-l-4 border-l-lime-500",
+    cardAccentRight: "border-r-4 border-r-lime-500",
     cardBg: "bg-lime-500/[0.04] dark:bg-lime-500/[0.07]",
     avatarClass:
       "bg-lime-500/15 text-lime-700 dark:text-lime-300 border-lime-500/40",
@@ -219,6 +248,48 @@ const USER_CHAT_PALETTE = [
     dotClass: "bg-lime-500",
   },
 ];
+
+function isSystemCheckpoint(cp) {
+  return (
+    String(cp?.tipo || "").toLowerCase() === "sistema" ||
+    String(cp?.autorOrigem || "").toLowerCase() === "sistema"
+  );
+}
+
+function getSystemLogConfig(eventoTipo) {
+  switch (String(eventoTipo || "").toLowerCase()) {
+    case "analista_assumiu":
+      return {
+        icon: UserCheck,
+        pillClass:
+          "border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-800 dark:text-emerald-300",
+      };
+    case "analista_saiu":
+      return {
+        icon: UserX,
+        pillClass:
+          "border-amber-500/25 bg-amber-500/[0.08] text-amber-800 dark:text-amber-300",
+      };
+    case "analista_alterado":
+      return {
+        icon: Users,
+        pillClass:
+          "border-blue-500/25 bg-blue-500/[0.08] text-blue-800 dark:text-blue-300",
+      };
+    case "status_alterado":
+      return {
+        icon: GitBranch,
+        pillClass:
+          "border-zinc-300/80 dark:border-zinc-700/80 bg-zinc-200/60 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300",
+      };
+    default:
+      return {
+        icon: Clock,
+        pillClass:
+          "border-zinc-300/80 dark:border-zinc-700/80 bg-zinc-200/60 dark:bg-zinc-800/70 text-zinc-700 dark:text-zinc-300",
+      };
+  }
+}
 
 // Configuração dos grupos de origem (Interno, Cliente e futuramente Externo)
 function getAutorOrigemBadge(cp) {
@@ -390,58 +461,66 @@ function CustomChatAudioPlayer({ src, tamanho }) {
       />
 
       {/* Botão Play / Pause circular verde esmeralda */}
-      <button
-        type="button"
-        onClick={togglePlay}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-xs transition"
-        title={isPlaying ? "Pausar áudio" : "Reproduzir áudio"}
+      <Tooltip
+        content={isPlaying ? "Pausar áudio" : "Reproduzir áudio"}
+        className="inline-flex shrink-0"
       >
-        {isPlaying ? (
-          <Pause className="h-4 w-4 fill-current" />
-        ) : (
-          <Play className="h-4 w-4 fill-current translate-x-0.5" />
-        )}
-      </button>
+        <button
+          type="button"
+          onClick={togglePlay}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-xs transition"
+        >
+          {isPlaying ? (
+            <Pause className="h-4 w-4 fill-current" />
+          ) : (
+            <Play className="h-4 w-4 fill-current translate-x-0.5" />
+          )}
+        </button>
+      </Tooltip>
 
       {/* Barras de onda interativas + Tempo */}
       <div className="flex-1 min-w-0 space-y-1">
-        <div
-          onClick={handleSeek}
-          role="slider"
-          tabIndex={0}
-          aria-valuemin={0}
-          aria-valuemax={Math.round(duration) || 100}
-          aria-valuenow={Math.round(currentTime)}
-          onKeyDown={(e) => {
-            if (!audioRef.current || !duration) return;
-            if (e.key === "ArrowRight") {
-              audioRef.current.currentTime = Math.min(
-                duration,
-                currentTime + 2
-              );
-            } else if (e.key === "ArrowLeft") {
-              audioRef.current.currentTime = Math.max(0, currentTime - 2);
-            }
-          }}
-          className="group/wave relative flex h-6 w-full cursor-pointer items-center justify-between gap-[2px] px-0.5"
-          title="Clique para avançar ou retroceder o áudio"
+        <Tooltip
+          content="Clique para avançar ou retroceder o áudio"
+          className="block w-full"
         >
-          {WAVEFORM_BARS.map((heightPct, idx) => {
-            const barPct = ((idx + 1) / WAVEFORM_BARS.length) * 100;
-            const isPlayed = progressPct >= barPct;
-            return (
-              <span
-                key={idx}
-                style={{ height: `${heightPct}%` }}
-                className={`flex-1 rounded-full transition-colors duration-150 ${
-                  isPlayed
-                    ? "bg-emerald-500 dark:bg-emerald-400"
-                    : "bg-zinc-300/90 dark:bg-zinc-700/90 group-hover/wave:bg-zinc-400 dark:group-hover/wave:bg-zinc-600"
-                }`}
-              />
-            );
-          })}
-        </div>
+          <div
+            onClick={handleSeek}
+            role="slider"
+            tabIndex={0}
+            aria-valuemin={0}
+            aria-valuemax={Math.round(duration) || 100}
+            aria-valuenow={Math.round(currentTime)}
+            onKeyDown={(e) => {
+              if (!audioRef.current || !duration) return;
+              if (e.key === "ArrowRight") {
+                audioRef.current.currentTime = Math.min(
+                  duration,
+                  currentTime + 2
+                );
+              } else if (e.key === "ArrowLeft") {
+                audioRef.current.currentTime = Math.max(0, currentTime - 2);
+              }
+            }}
+            className="group/wave relative flex h-6 w-full cursor-pointer items-center justify-between gap-[2px] px-0.5"
+          >
+            {WAVEFORM_BARS.map((heightPct, idx) => {
+              const barPct = ((idx + 1) / WAVEFORM_BARS.length) * 100;
+              const isPlayed = progressPct >= barPct;
+              return (
+                <span
+                  key={idx}
+                  style={{ height: `${heightPct}%` }}
+                  className={`flex-1 rounded-full transition-colors duration-150 ${
+                    isPlayed
+                      ? "bg-emerald-500 dark:bg-emerald-400"
+                      : "bg-zinc-300/90 dark:bg-zinc-700/90 group-hover/wave:bg-zinc-400 dark:group-hover/wave:bg-zinc-600"
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </Tooltip>
 
         <div className="flex items-center justify-between text-[10px] font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
           <span>
@@ -453,14 +532,18 @@ function CustomChatAudioPlayer({ src, tamanho }) {
       </div>
 
       {/* Seletor de velocidade (1x / 1.5x / 2x) */}
-      <button
-        type="button"
-        onClick={handleCycleSpeed}
-        className="shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"
-        title="Alterar velocidade de reprodução"
+      <Tooltip
+        content="Alterar velocidade de reprodução"
+        className="inline-flex shrink-0"
       >
-        {playbackRate}x
-      </button>
+        <button
+          type="button"
+          onClick={handleCycleSpeed}
+          className="shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"
+        >
+          {playbackRate}x
+        </button>
+      </Tooltip>
     </div>
   );
 }
@@ -509,6 +592,35 @@ export default function TratativaDetalheTicketPage() {
   const [notepadOpen, setNotepadOpen] = useState(false);
   const [pagamentosOpen, setPagamentosOpen] = useState(false);
   const [pagamentosCount, setPagamentosCount] = useState(0);
+  const [adminEditOpen, setAdminEditOpen] = useState(false);
+  const [revealedDeletedIds, setRevealedDeletedIds] = useState({});
+  const [deletingCheckpointId, setDeletingCheckpointId] = useState(null);
+  const [ticketNotifEnabled, setTicketNotifEnabled] = useState(false);
+  const ticketRef = useRef(null);
+  const usuarioAtualRef = useRef(null);
+  const ticketNotifEnabledRef = useRef(false);
+  const seenCheckpointIdsRef = useRef(new Set());
+  const checkpointsInitializedRef = useRef(false);
+
+  useEffect(() => {
+    ticketRef.current = ticket;
+  }, [ticket]);
+
+  useEffect(() => {
+    usuarioAtualRef.current = usuarioAtual;
+  }, [usuarioAtual]);
+
+  useEffect(() => {
+    ticketNotifEnabledRef.current = ticketNotifEnabled;
+  }, [ticketNotifEnabled]);
+
+  useEffect(() => {
+    return subscribeNotificacoesUpdated((notificacoes) => {
+      if (typeof notificacoes?.tickets === "boolean") {
+        setTicketNotifEnabled(notificacoes.tickets);
+      }
+    });
+  }, []);
   const [notepadText, setNotepadText] = useState("");
   const [savingNotepad, setSavingNotepad] = useState(false);
   const [notepadSavedAt, setNotepadSavedAt] = useState(null);
@@ -582,18 +694,23 @@ export default function TratativaDetalheTicketPage() {
     };
   }, [selectedFilePreviews]);
 
-  // Fecha o menu de contexto do botão direito ao clicar fora, rolar ou apertar Esc
+  useEscapeToClose(Boolean(contextMenu), () => setContextMenu(null));
+  useEscapeToClose(
+    Boolean(
+      zoomGallery &&
+        Array.isArray(zoomGallery.images) &&
+        zoomGallery.images.length > 0
+    ),
+    () => setZoomGallery(null)
+  );
+
+  // Fecha o menu de contexto do botão direito ao clicar fora
   useEffect(() => {
     if (!contextMenu) return;
     const handleClose = () => setContextMenu(null);
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") setContextMenu(null);
-    };
     window.addEventListener("click", handleClose);
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("click", handleClose);
-      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [contextMenu]);
 
@@ -638,6 +755,9 @@ export default function TratativaDetalheTicketPage() {
             : 0
         );
         setUsuarioAtual(data.usuario || null);
+        if (typeof data.usuario?.notificacoes?.tickets === "boolean") {
+          setTicketNotifEnabled(data.usuario.notificacoes.tickets);
+        }
         setNotepadText(data.ticket?.blocoNotasInterno || "");
         setSelectedTarget(null);
         setSelectedConclusao(data.ticket?.statusConclusao || "");
@@ -660,15 +780,32 @@ export default function TratativaDetalheTicketPage() {
     };
   }, [ticketId, apiFetch]);
 
-  // 2. Conexão SSE em tempo real para o Chat de Checkpoints (enviando Bearer token via apiFetch)
+  // 2. Conexão SSE em tempo real para o Chat de Checkpoints + notificações + rollover Cloud Run (< 60 min)
   useEffect(() => {
     if (!ticketId) return;
 
-    const abortController = new AbortController();
+    seenCheckpointIdsRef.current = new Set();
+    checkpointsInitializedRef.current = false;
+
+    let activeAbort = null;
     let reconnectTimeout = null;
+    let clientRolloverTimer = null;
     let isUnmounted = false;
 
     async function connectChatSse() {
+      if (isUnmounted) return;
+      if (activeAbort) activeAbort.abort();
+      if (clientRolloverTimer) clearTimeout(clientRolloverTimer);
+      activeAbort = new AbortController();
+
+      let shouldFastReconnect = false;
+
+      // Guarda client-side para renovar a conexão antes do limite de 60 min do Cloud Run
+      clientRolloverTimer = setTimeout(() => {
+        shouldFastReconnect = true;
+        activeAbort?.abort();
+      }, CLOUD_RUN_SSE_CLIENT_ROLLOVER_MS);
+
       try {
         setSseError("");
         const response = await apiFetch(
@@ -678,7 +815,7 @@ export default function TratativaDetalheTicketPage() {
             headers: {
               Accept: "text/event-stream",
             },
-            signal: abortController.signal,
+            signal: activeAbort.signal,
           }
         );
 
@@ -709,6 +846,7 @@ export default function TratativaDetalheTicketPage() {
           buffer = rawBlocks.pop() || "";
 
           for (const block of rawBlocks) {
+            if (!block.trim() || block.startsWith(":")) continue;
             const lines = block.split("\n");
             let eventType = "message";
             let dataPayload = "";
@@ -721,25 +859,240 @@ export default function TratativaDetalheTicketPage() {
               }
             }
 
+            if (eventType === "reconnect") {
+              shouldFastReconnect = true;
+              try {
+                await reader.cancel();
+              } catch {
+                // ignora
+              }
+              break;
+            }
+
             if (eventType === "checkpoints" && dataPayload) {
               try {
                 const parsed = JSON.parse(dataPayload);
                 if (Array.isArray(parsed.checkpoints)) {
-                  setCheckpoints(parsed.checkpoints);
+                  const list = parsed.checkpoints;
+                  if (!checkpointsInitializedRef.current) {
+                    const initialSeen = new Set();
+                    for (const cp of list) {
+                      if (cp?.id) initialSeen.add(cp.id);
+                    }
+                    seenCheckpointIdsRef.current = initialSeen;
+                    checkpointsInitializedRef.current = true;
+                  } else {
+                    const newIncomingClientMsgs = [];
+                    const seenSet = seenCheckpointIdsRef.current;
+                    const currentUid = usuarioAtualRef.current?.uid || "";
+                    const currentTicket = ticketRef.current;
+                    const isAnalystHandling = isUserInTicketAnalistas(
+                      currentTicket,
+                      currentUid
+                    );
+
+                    for (const cp of list) {
+                      if (!cp?.id || seenSet.has(cp.id)) continue;
+                      seenSet.add(cp.id);
+                      if (
+                        !cp.excluido &&
+                        !isSystemCheckpoint(cp) &&
+                        String(cp.autorOrigem || "").toLowerCase() ===
+                          "cliente" &&
+                        cp.autorUid !== currentUid &&
+                        isAnalystHandling &&
+                        ticketNotifEnabledRef.current
+                      ) {
+                        newIncomingClientMsgs.push(cp);
+                      }
+                    }
+
+                    if (newIncomingClientMsgs.length > 0) {
+                      const primary =
+                        newIncomingClientMsgs[newIncomingClientMsgs.length - 1];
+                      const preview = buildTicketMessagePreview(primary);
+                      const title = `Ticket #${
+                        currentTicket?.protocolo || ticketId
+                      } • ${primary.autorNome || "Cliente"}`;
+                      const isBackground =
+                        typeof document !== "undefined" &&
+                        (document.visibilityState !== "visible" ||
+                          !document.hasFocus());
+
+                      playTicketNotificationSound();
+                      showBrowserTicketNotification({
+                        title,
+                        body: preview,
+                        tag: `aesir-ticket-${ticketId}`,
+                        dedupeKey: `ticket-msg:${ticketId}:${primary.id}`,
+                      });
+
+                      if (isBackground) {
+                        showToast(`${title}: ${preview}`);
+                      }
+                    }
+                  }
+
+                  setCheckpoints(list);
                 }
+              } catch {
+                // ignora chunk malformado
+              }
+            } else if (eventType === "ticket_meta" && dataPayload) {
+              try {
+                const parsed = JSON.parse(dataPayload);
+                setTicket((prev) => {
+                  if (!prev) return prev;
+                  return {
+                    ...prev,
+                    titulo:
+                      parsed.titulo !== undefined ? parsed.titulo : prev.titulo,
+                    clienteId:
+                      parsed.clienteId !== undefined
+                        ? parsed.clienteId
+                        : prev.clienteId,
+                    clienteNome:
+                      parsed.clienteNome !== undefined
+                        ? parsed.clienteNome
+                        : prev.clienteNome,
+                    clienteCor:
+                      parsed.clienteCor !== undefined
+                        ? parsed.clienteCor
+                        : prev.clienteCor,
+                    timeCliente:
+                      parsed.timeCliente !== undefined
+                        ? parsed.timeCliente
+                        : prev.timeCliente,
+                    cidade:
+                      parsed.cidade !== undefined ? parsed.cidade : prev.cidade,
+                    uf: parsed.uf !== undefined ? parsed.uf : prev.uf,
+                    cidadeUf:
+                      parsed.cidadeUf !== undefined
+                        ? parsed.cidadeUf
+                        : prev.cidadeUf,
+                    diretoriaId:
+                      parsed.diretoriaId !== undefined
+                        ? parsed.diretoriaId
+                        : prev.diretoriaId,
+                    diretoriaNome:
+                      parsed.diretoriaNome !== undefined
+                        ? parsed.diretoriaNome
+                        : prev.diretoriaNome,
+                    uenId:
+                      parsed.uenId !== undefined ? parsed.uenId : prev.uenId,
+                    uenNome:
+                      parsed.uenNome !== undefined
+                        ? parsed.uenNome
+                        : prev.uenNome,
+                    solicitacaoId:
+                      parsed.solicitacaoId !== undefined
+                        ? parsed.solicitacaoId
+                        : prev.solicitacaoId,
+                    solicitacaoNome:
+                      parsed.solicitacaoNome !== undefined
+                        ? parsed.solicitacaoNome
+                        : prev.solicitacaoNome,
+                    categoria:
+                      parsed.categoria !== undefined
+                        ? parsed.categoria
+                        : prev.categoria,
+                    dataAbertura:
+                      parsed.dataAbertura !== undefined
+                        ? parsed.dataAbertura
+                        : prev.dataAbertura,
+                    respostas:
+                      parsed.respostas !== undefined
+                        ? parsed.respostas
+                        : prev.respostas,
+                    tratadoPor:
+                      parsed.tratadoPor !== undefined
+                        ? parsed.tratadoPor
+                        : prev.tratadoPor,
+                    tratadoPorUids:
+                      parsed.tratadoPorUids !== undefined
+                        ? parsed.tratadoPorUids
+                        : prev.tratadoPorUids,
+                    tratadoPorUid:
+                      parsed.tratadoPorUid !== undefined
+                        ? parsed.tratadoPorUid
+                        : prev.tratadoPorUid,
+                    tratadoPorNome:
+                      parsed.tratadoPorNome !== undefined
+                        ? parsed.tratadoPorNome
+                        : prev.tratadoPorNome,
+                    statusTicket:
+                      parsed.statusTicket !== undefined
+                        ? parsed.statusTicket
+                        : prev.statusTicket,
+                    substatusId:
+                      parsed.substatusId !== undefined
+                        ? parsed.substatusId
+                        : prev.substatusId,
+                    substatusNome:
+                      parsed.substatusNome !== undefined
+                        ? parsed.substatusNome
+                        : prev.substatusNome,
+                    substatusCor:
+                      parsed.substatusCor !== undefined
+                        ? parsed.substatusCor
+                        : prev.substatusCor,
+                    substatusEtapaId:
+                      parsed.substatusEtapaId !== undefined
+                        ? parsed.substatusEtapaId
+                        : prev.substatusEtapaId,
+                    statusAntesSuspensao:
+                      parsed.statusAntesSuspensao !== undefined
+                        ? parsed.statusAntesSuspensao
+                        : prev.statusAntesSuspensao,
+                    substatusAntesSuspensao:
+                      parsed.substatusAntesSuspensao !== undefined
+                        ? parsed.substatusAntesSuspensao
+                        : prev.substatusAntesSuspensao,
+                    statusConclusao:
+                      parsed.statusConclusao !== undefined
+                        ? parsed.statusConclusao
+                        : prev.statusConclusao,
+                    ultimaAtualizacao:
+                      parsed.ultimaAtualizacao !== undefined
+                        ? parsed.ultimaAtualizacao
+                        : prev.ultimaAtualizacao,
+                  };
+                });
               } catch {
                 // ignora chunk malformado
               }
             }
           }
+
+          if (shouldFastReconnect) break;
+        }
+
+        if (clientRolloverTimer) {
+          clearTimeout(clientRolloverTimer);
+          clientRolloverTimer = null;
         }
 
         if (!isUnmounted) {
-          setSseConnected(false);
-          reconnectTimeout = setTimeout(connectChatSse, 3000);
+          if (!shouldFastReconnect) {
+            setSseConnected(false);
+          }
+          reconnectTimeout = setTimeout(
+            connectChatSse,
+            shouldFastReconnect ? 300 : 3000
+          );
         }
       } catch (err) {
-        if (err?.name === "AbortError" || isUnmounted) return;
+        if (clientRolloverTimer) {
+          clearTimeout(clientRolloverTimer);
+          clientRolloverTimer = null;
+        }
+        if (isUnmounted) return;
+        if (err?.name === "AbortError") {
+          if (shouldFastReconnect) {
+            reconnectTimeout = setTimeout(connectChatSse, 300);
+          }
+          return;
+        }
         setSseConnected(false);
         setSseError("Conexão em tempo real interrompida. Reconectando...");
         reconnectTimeout = setTimeout(connectChatSse, 4000);
@@ -750,8 +1103,9 @@ export default function TratativaDetalheTicketPage() {
 
     return () => {
       isUnmounted = true;
-      abortController.abort();
+      if (clientRolloverTimer) clearTimeout(clientRolloverTimer);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (activeAbort) activeAbort.abort();
     };
   }, [ticketId, apiFetch]);
 
@@ -778,10 +1132,12 @@ export default function TratativaDetalheTicketPage() {
     };
   }, []);
 
-  // Lista todos os checkpoints que possuem Marco definido
+  // Lista todos os checkpoints não excluídos que possuem Marco definido
   const marcosDoChat = useMemo(() => {
     return checkpoints.filter(
       (cp) =>
+        !cp?.excluido &&
+        !isSystemCheckpoint(cp) &&
         cp?.marco &&
         typeof cp.marco.titulo === "string" &&
         cp.marco.titulo.trim() !== ""
@@ -795,6 +1151,7 @@ export default function TratativaDetalheTicketPage() {
     let paletteIndex = 0;
 
     for (const cp of checkpoints) {
+      if (isSystemCheckpoint(cp)) continue;
       const authorKey = cp.autorUid || cp.autorEmail || cp.autorNome || "anon";
       if (usuarioAtual?.uid && cp.autorUid === usuarioAtual.uid) {
         continue; // O usuário logado tem o estilo próprio à direita
@@ -863,45 +1220,65 @@ export default function TratativaDetalheTicketPage() {
     }
   };
 
-  // Assumir tratativa ou atualizar status/substatus via Trilha/Stepper
-  const handleUpdateTicketStatus = async ({ assumir = false } = {}) => {
+  // Assumir/sair da tratativa ou atualizar status/substatus via Trilha/Stepper
+  const handleUpdateTicketStatus = async ({
+    assumir = false,
+    sair = false,
+  } = {}) => {
     if (!ticketId || updatingStatus || !ticket) return;
+
+    const analistasAntes = normalizeTicketAnalistas(ticket);
+    const podeDarAndamentoAtual =
+      isUserInTicketAnalistas(ticket, usuarioAtual?.uid) ||
+      Boolean(usuarioAtual?.podeControlarStatusSolicitacoes);
+
+    if (!assumir && !sair && !podeDarAndamentoAtual) {
+      showToast(
+        analistasAntes.length > 0
+          ? "Apenas quem assumiu a tratativa ou possui a permissão controlar_status_solicitacoes pode alterar o status."
+          : "Assuma a tratativa do ticket antes de alterar o status."
+      );
+      return;
+    }
 
     const trilhaStateAtual = computeTicketTrilhaState({
       trilhaStatus: ticket.trilhaStatusModelo,
       ticket,
+      canAct: podeDarAndamentoAtual,
     });
 
     const hasTipos =
       Array.isArray(ticket?.tiposConclusaoModelo) &&
       ticket.tiposConclusaoModelo.length > 0;
 
-    if (!assumir && !selectedTarget) return;
+    if (!assumir && !sair && !selectedTarget) return;
 
-    const tiposPermitidosTarget = !assumir && selectedTarget
-      ? selectedTarget.kind === "option"
-        ? getTiposConclusaoForOption({
-            tiposConclusao: ticket?.tiposConclusaoModelo,
-            tiposConclusaoSubstatus: ticket?.tiposConclusaoSubstatusModelo,
-            opcao: {
-              id: selectedTarget.optionId,
-              statusMacro: selectedTarget.statusMacro,
-              exigeTipoConclusao: selectedTarget.exigeTipoConclusao,
-            },
-            isPersonalizada: trilhaStateAtual.isPersonalizada,
-          })
-        : selectedTarget.kind === "global" &&
-          selectedTarget.status === "concluído" &&
-          hasTipos
-        ? ticket.tiposConclusaoModelo
-        : []
-      : [];
+    const tiposPermitidosTarget =
+      !assumir && !sair && selectedTarget
+        ? selectedTarget.kind === "option"
+          ? getTiposConclusaoForOption({
+              tiposConclusao: ticket?.tiposConclusaoModelo,
+              tiposConclusaoSubstatus: ticket?.tiposConclusaoSubstatusModelo,
+              opcao: {
+                id: selectedTarget.optionId,
+                statusMacro: selectedTarget.statusMacro,
+                exigeTipoConclusao: selectedTarget.exigeTipoConclusao,
+              },
+              isPersonalizada: trilhaStateAtual.isPersonalizada,
+            })
+          : selectedTarget.kind === "global" &&
+            selectedTarget.status === "concluído" &&
+            hasTipos
+          ? ticket.tiposConclusaoModelo
+          : []
+        : [];
 
     const isTargetRequiresConclusao =
-      !assumir && tiposPermitidosTarget.length > 0;
+      !assumir && !sair && tiposPermitidosTarget.length > 0;
 
     if (
       !assumir &&
+      !sair &&
       isTargetRequiresConclusao &&
       !(selectedConclusao || "").trim()
     ) {
@@ -911,9 +1288,11 @@ export default function TratativaDetalheTicketPage() {
 
     setUpdatingStatus(true);
     try {
-      let payload = { assumirTratativa: assumir };
+      let payload = sair
+        ? { sairTratativa: true }
+        : { assumirTratativa: assumir };
 
-      if (!assumir && selectedTarget) {
+      if (!assumir && !sair && selectedTarget) {
         if (selectedTarget.kind === "option") {
           if (trilhaStateAtual.isPersonalizada) {
             payload = {
@@ -989,22 +1368,46 @@ export default function TratativaDetalheTicketPage() {
             statusConclusao:
               data.statusConclusao !== undefined
                 ? data.statusConclusao
-                : isTargetConcluido
+                : isTargetRequiresConclusao
                 ? selectedConclusao || null
                 : prev.statusConclusao,
-            tratadoPorUid: data.tratadoPorUid || prev.tratadoPorUid,
-            tratadoPorNome: data.tratadoPorNome || prev.tratadoPorNome,
+            tratadoPor:
+              data.tratadoPor !== undefined ? data.tratadoPor : prev.tratadoPor,
+            tratadoPorUids:
+              data.tratadoPorUids !== undefined
+                ? data.tratadoPorUids
+                : prev.tratadoPorUids,
+            tratadoPorUid:
+              data.tratadoPorUid !== undefined
+                ? data.tratadoPorUid
+                : prev.tratadoPorUid,
+            tratadoPorNome:
+              data.tratadoPorNome !== undefined
+                ? data.tratadoPorNome
+                : prev.tratadoPorNome,
             ultimaAtualizacao:
               data.ultimaAtualizacao || prev.ultimaAtualizacao,
           };
         });
-        setSelectedTarget(null);
-        if (!isTargetConcluido && !assumir) {
-          setSelectedConclusao("");
+        if (!assumir && !sair) {
+          setSelectedTarget(null);
+          if (!isTargetRequiresConclusao) {
+            setSelectedConclusao("");
+          }
+        }
+        if (sair) {
+          setSelectedTarget(null);
+          setReplyingTo(null);
         }
         showToast(
-          assumir
-            ? "Você assumiu a tratativa deste ticket!"
+          sair
+            ? "Você saiu da tratativa deste ticket."
+            : assumir
+            ? data.jaEraResponsavel
+              ? "Você já está na tratativa deste ticket."
+              : analistasAntes.length > 0
+              ? "Você entrou na tratativa deste ticket!"
+              : "Você assumiu a tratativa deste ticket!"
             : "Status da solicitação atualizado!"
         );
       } else {
@@ -1040,6 +1443,15 @@ export default function TratativaDetalheTicketPage() {
 
   // Colar imagem ou arquivo diretamente da área de transferência (Ctrl+V) no campo de mensagem
   const handlePasteClipboard = (e) => {
+    const podeDarAndamentoAtual =
+      isUserInTicketAnalistas(ticket, usuarioAtual?.uid) ||
+      Boolean(usuarioAtual?.podeControlarStatusSolicitacoes);
+    if (!podeDarAndamentoAtual) {
+      showToast(
+        "Apenas quem assumiu a tratativa ou possui permissão de controle de status pode enviar anexos."
+      );
+      return;
+    }
     const clipboardItems = Array.from(e.clipboardData?.items || []);
     if (!clipboardItems.length) return;
 
@@ -1086,6 +1498,15 @@ export default function TratativaDetalheTicketPage() {
   // Gravação de áudio pelo microfone do navegador
   const handleStartAudioRecording = async () => {
     if (isRecordingAudio) return;
+    const podeDarAndamentoAtual =
+      isUserInTicketAnalistas(ticket, usuarioAtual?.uid) ||
+      Boolean(usuarioAtual?.podeControlarStatusSolicitacoes);
+    if (!podeDarAndamentoAtual) {
+      showToast(
+        "Apenas quem assumiu a tratativa ou possui permissão de controle de status pode gravar áudio."
+      );
+      return;
+    }
     try {
       if (
         typeof navigator === "undefined" ||
@@ -1195,6 +1616,19 @@ export default function TratativaDetalheTicketPage() {
     if (e) e.preventDefault();
     if (sendingCheckpoint) return;
 
+    const podeDarAndamentoAtual =
+      isUserInTicketAnalistas(ticket, usuarioAtual?.uid) ||
+      Boolean(usuarioAtual?.podeControlarStatusSolicitacoes);
+    if (!podeDarAndamentoAtual) {
+      const temAnalista = normalizeTicketAnalistas(ticket).length > 0;
+      showToast(
+        temAnalista
+          ? "Apenas quem assumiu a tratativa ou possui a permissão controlar_status_solicitacoes pode enviar mensagens."
+          : "Assuma a tratativa do ticket antes de enviar mensagens no chat."
+      );
+      return;
+    }
+
     const trimmedText = textoMensagem.trim();
     if (
       !trimmedText &&
@@ -1282,8 +1716,22 @@ export default function TratativaDetalheTicketPage() {
           prev
             ? {
                 ...prev,
-                tratadoPorUid: upd.tratadoPorUid || prev.tratadoPorUid,
-                tratadoPorNome: upd.tratadoPorNome || prev.tratadoPorNome,
+                tratadoPor:
+                  upd.tratadoPor !== undefined
+                    ? upd.tratadoPor
+                    : prev.tratadoPor,
+                tratadoPorUids:
+                  upd.tratadoPorUids !== undefined
+                    ? upd.tratadoPorUids
+                    : prev.tratadoPorUids,
+                tratadoPorUid:
+                  upd.tratadoPorUid !== undefined
+                    ? upd.tratadoPorUid
+                    : prev.tratadoPorUid,
+                tratadoPorNome:
+                  upd.tratadoPorNome !== undefined
+                    ? upd.tratadoPorNome
+                    : prev.tratadoPorNome,
                 statusTicket: upd.statusTicket || prev.statusTicket,
                 substatusId:
                   upd.substatusId !== undefined
@@ -1466,6 +1914,97 @@ export default function TratativaDetalheTicketPage() {
     }
   };
 
+  // Alternar exibição de mensagem excluída (apenas admin_tickets_geral)
+  const toggleRevealDeleted = (checkpointId) => {
+    if (!checkpointId) return;
+    setRevealedDeletedIds((prev) => ({
+      ...prev,
+      [checkpointId]: !prev[checkpointId],
+    }));
+  };
+
+  // Soft delete de mensagem do chat (apenas admin_tickets_geral)
+  const handleSoftDeleteCheckpoint = async (checkpointId) => {
+    if (!ticketId || !checkpointId || deletingCheckpointId) return;
+    setDeletingCheckpointId(checkpointId);
+    try {
+      const res = await apiFetch(
+        `/api/tickets/interno/tratativas/${encodeURIComponent(
+          ticketId
+        )}/chat?checkpointId=${encodeURIComponent(checkpointId)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setCheckpoints((prev) =>
+          prev.map((cp) =>
+            cp.id === checkpointId
+              ? {
+                  ...cp,
+                  excluido: true,
+                  excluidoEm: data.excluidoEm || new Date().toISOString(),
+                  excluidoPorUid: data.excluidoPorUid || usuarioAtual?.uid || null,
+                  excluidoPorNome:
+                    data.excluidoPorNome || usuarioAtual?.nome || null,
+                }
+              : cp
+          )
+        );
+        setRevealedDeletedIds((prev) => ({ ...prev, [checkpointId]: false }));
+        showToast("Mensagem excluída (invisível para os demais usuários).");
+      } else {
+        showToast(data?.error || "Não foi possível excluir a mensagem.");
+      }
+    } catch {
+      showToast("Falha de conexão ao excluir mensagem.");
+    } finally {
+      setDeletingCheckpointId(null);
+    }
+  };
+
+  // Restaurar mensagem excluída (apenas admin_tickets_geral)
+  const handleRestoreCheckpoint = async (checkpointId) => {
+    if (!ticketId || !checkpointId || deletingCheckpointId) return;
+    setDeletingCheckpointId(checkpointId);
+    try {
+      const res = await apiFetch(
+        `/api/tickets/interno/tratativas/${encodeURIComponent(ticketId)}/chat`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ checkpointId, restaurar: true }),
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setCheckpoints((prev) =>
+          prev.map((cp) =>
+            cp.id === checkpointId
+              ? {
+                  ...cp,
+                  excluido: false,
+                  excluidoEm: null,
+                  excluidoPorUid: null,
+                  excluidoPorNome: null,
+                }
+              : cp
+          )
+        );
+        setRevealedDeletedIds((prev) => {
+          const next = { ...prev };
+          delete next[checkpointId];
+          return next;
+        });
+        showToast("Mensagem restaurada com sucesso!");
+      } else {
+        showToast(data?.error || "Não foi possível restaurar a mensagem.");
+      }
+    } catch {
+      showToast("Falha de conexão ao restaurar mensagem.");
+    } finally {
+      setDeletingCheckpointId(null);
+    }
+  };
+
   if (loadingTicket) {
     return (
       <div className="flex min-h-full lg:h-full w-full flex-col lg:overflow-hidden px-4 sm:px-6 py-4 gap-4">
@@ -1511,9 +2050,18 @@ export default function TratativaDetalheTicketPage() {
     );
   }
 
+  const canAdminTicket = Boolean(usuarioAtual?.podeAdminTicketsGeral);
+  const canControlStatus = Boolean(
+    usuarioAtual?.podeControlarStatusSolicitacoes
+  );
+  const analistasTratando = normalizeTicketAnalistas(ticket);
+  const usuarioJaAssumiu = isUserInTicketAnalistas(ticket, usuarioAtual?.uid);
+  const podeDarAndamento = usuarioJaAssumiu || canControlStatus;
+
   const trilhaState = computeTicketTrilhaState({
     trilhaStatus: ticket.trilhaStatusModelo,
     ticket,
+    canAct: podeDarAndamento,
   });
   const statusInfo = resolveTicketStatusDisplay(
     ticket,
@@ -1632,68 +2180,105 @@ export default function TratativaDetalheTicketPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant={marcosOpen ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setMarcosOpen((prev) => !prev)}
-                    className={
-                      marcosOpen
-                        ? "h-8 px-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-500/30"
-                        : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs"
-                    }
-                    title="Exibir ou ocultar linha do tempo de Marcos"
-                  >
-                    <Bookmark className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-                    Marcos ({marcosDoChat.length})
-                  </Button>
+                <div
+                  data-tour="tratativa-detalhe-ferramentas"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {canAdminTicket && (
+                    <Tooltip
+                      content="Editar dados da solicitação (admin_tickets_geral)"
+                      className="inline-flex"
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAdminEditOpen(true)}
+                        className="h-8 px-2.5 border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 text-xs font-semibold"
+                      >
+                        <Pencil className="h-3.5 w-3.5 mr-1 text-amber-500" />
+                        Editar
+                      </Button>
+                    </Tooltip>
+                  )}
 
-                  <Button
-                    type="button"
-                    variant={notepadOpen ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setNotepadOpen((prev) => !prev)}
-                    className={
-                      notepadOpen
-                        ? "h-8 px-2.5 bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-amber-300 font-semibold text-xs hover:bg-amber-500/30"
-                        : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-amber-500/40 hover:text-amber-600 dark:hover:text-amber-300 text-xs"
-                    }
-                    title="Exibir ou ocultar bloco de notas interno"
+                  <Tooltip
+                    content="Exibir ou ocultar linha do tempo de Marcos"
+                    className="inline-flex"
                   >
-                    <StickyNote className="h-3.5 w-3.5 mr-1 text-amber-500" />
-                    Notas
-                    {notepadText.trim().length > 0 && (
-                      <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-                    )}
-                  </Button>
+                    <Button
+                      type="button"
+                      variant={marcosOpen ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setMarcosOpen((prev) => !prev)}
+                      className={
+                        marcosOpen
+                          ? "h-8 px-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-500/30"
+                          : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs"
+                      }
+                    >
+                      <Bookmark className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                      Marcos ({marcosDoChat.length})
+                    </Button>
+                  </Tooltip>
 
-                  <Button
-                    type="button"
-                    variant={pagamentosOpen ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setPagamentosOpen(true)}
-                    className={
-                      pagamentosOpen
-                        ? "h-8 px-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-500/30"
-                        : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs"
-                    }
-                    title="Gerenciar e solicitar pagamentos deste ticket"
+                  <Tooltip
+                    content="Exibir ou ocultar bloco de notas interno"
+                    className="inline-flex"
                   >
-                    <Coins className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-                    Pagamentos ({pagamentosCount})
-                    {ticket.pagamentoLiberado && isSavedFinalOutcome && (
-                      <span
-                        className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse"
-                        title="Liberação excepcional de 1 pagamento ativa"
-                      />
-                    )}
-                  </Button>
+                    <Button
+                      type="button"
+                      variant={notepadOpen ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setNotepadOpen((prev) => !prev)}
+                      className={
+                        notepadOpen
+                          ? "h-8 px-2.5 bg-amber-500/20 border border-amber-500/50 text-amber-700 dark:text-amber-300 font-semibold text-xs hover:bg-amber-500/30"
+                          : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-amber-500/40 hover:text-amber-600 dark:hover:text-amber-300 text-xs"
+                      }
+                    >
+                      <StickyNote className="h-3.5 w-3.5 mr-1 text-amber-500" />
+                      Notas
+                      {notepadText.trim().length > 0 && (
+                        <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                      )}
+                    </Button>
+                  </Tooltip>
+
+                  <Tooltip
+                    content={
+                      ticket.pagamentoLiberado && isSavedFinalOutcome
+                        ? "Gerenciar pagamentos (liberação excepcional de 1 pagamento ativa)"
+                        : "Gerenciar e solicitar pagamentos deste ticket"
+                    }
+                    className="inline-flex"
+                  >
+                    <Button
+                      type="button"
+                      variant={pagamentosOpen ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setPagamentosOpen(true)}
+                      className={
+                        pagamentosOpen
+                          ? "h-8 px-2.5 bg-emerald-500/20 border border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-500/30"
+                          : "h-8 px-2.5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs"
+                      }
+                    >
+                      <Coins className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                      Pagamentos ({pagamentosCount})
+                      {ticket.pagamentoLiberado && isSavedFinalOutcome && (
+                        <span className="ml-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                      )}
+                    </Button>
+                  </Tooltip>
                 </div>
               </div>
 
               {/* Card Principal: Identificação, Resumo (Categoria/Abertura/Status/Criador) e Stepper de Status */}
-              <div className="shrink-0 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 p-3.5 sm:p-4 space-y-3 shadow-xs">
+              <div
+                data-tour="tratativa-detalhe-resumo"
+                className="shrink-0 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 p-3.5 sm:p-4 space-y-3 shadow-xs"
+              >
                 {/* Cliente + Atualização */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
@@ -1743,12 +2328,15 @@ export default function TratativaDetalheTicketPage() {
                       <Tag className="w-3 h-3 text-amber-500 shrink-0" />{" "}
                       Categoria
                     </span>
-                    <p
-                      className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate"
-                      title={ticket.categoria || ticket.solicitacaoNome}
+                    <Tooltip
+                      content={ticket.categoria || ticket.solicitacaoNome}
+                      onlyWhenTruncated
+                      hideFromScreenReader
                     >
-                      {ticket.categoria || ticket.solicitacaoNome}
-                    </p>
+                      <p className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
+                        {ticket.categoria || ticket.solicitacaoNome}
+                      </p>
+                    </Tooltip>
                   </div>
 
                   <div className="bg-zinc-50/70 dark:bg-zinc-950/60 px-2.5 py-2">
@@ -1767,17 +2355,23 @@ export default function TratativaDetalheTicketPage() {
                       Status atual
                     </span>
                     <div className="flex flex-col gap-0.5 min-w-0">
-                      <span
-                        className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusInfo.className}`}
-                        title={statusInfo.label}
+                      <Tooltip
+                        content={statusInfo.label}
+                        onlyWhenTruncated
+                        hideFromScreenReader
+                        className="inline-flex max-w-full"
                       >
                         <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            statusInfo.colorCfg?.dotClass || "bg-current"
-                          }`}
-                        />
-                        <span className="truncate">{statusInfo.label}</span>
-                      </span>
+                          className={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusInfo.className}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              statusInfo.colorCfg?.dotClass || "bg-current"
+                            }`}
+                          />
+                          <span className="truncate">{statusInfo.label}</span>
+                        </span>
+                      </Tooltip>
                       {statusInfo.macroLabel && (
                         <span className="text-[9px] text-zinc-500 dark:text-zinc-400 truncate pl-0.5">
                           {statusInfo.macroLabel}
@@ -1791,18 +2385,21 @@ export default function TratativaDetalheTicketPage() {
                       <User className="w-3 h-3 text-amber-500 shrink-0" />{" "}
                       Criador
                     </span>
-                    <p
-                      className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate"
-                      title={
+                    <Tooltip
+                      content={
                         ticket.criadoPorNome ||
                         ticket.criadoPorEmail ||
                         "Usuário Cliente"
                       }
+                      onlyWhenTruncated
+                      hideFromScreenReader
                     >
-                      {ticket.criadoPorNome ||
-                        ticket.criadoPorEmail ||
-                        "Usuário Cliente"}
-                    </p>
+                      <p className="text-xs text-zinc-900 dark:text-zinc-100 font-medium truncate">
+                        {ticket.criadoPorNome ||
+                          ticket.criadoPorEmail ||
+                          "Usuário Cliente"}
+                      </p>
+                    </Tooltip>
                   </div>
                 </div>
               </div>
@@ -1831,14 +2428,18 @@ export default function TratativaDetalheTicketPage() {
                           <Bookmark className="w-4 h-4 text-emerald-500" />
                           Marcos do ticket ({marcosDoChat.length})
                         </h3>
-                        <button
-                          type="button"
-                          onClick={() => setMarcosOpen(false)}
-                          className="p-1 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
-                          title="Fechar marcos"
+                        <Tooltip
+                          content="Fechar marcos"
+                          className="inline-flex"
                         >
-                          <X className="w-4 h-4" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setMarcosOpen(false)}
+                            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </Tooltip>
                       </div>
 
                       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3">
@@ -1949,16 +2550,20 @@ export default function TratativaDetalheTicketPage() {
                           </div>
                         </div>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setNotepadOpen(false)}
-                          className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                          title="Fechar bloco de notas"
+                        <Tooltip
+                          content="Fechar bloco de notas"
+                          className="inline-flex"
                         >
-                          <X className="h-4 w-4" />
-                        </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setNotepadOpen(false)}
+                            className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </Tooltip>
                       </CardHeader>
 
                       <CardContent className="p-3.5 pt-3.5 flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
@@ -2004,7 +2609,10 @@ export default function TratativaDetalheTicketPage() {
               </AnimatePresence>
 
               {/* Card Final da Coluna Esquerda: Dados Preenchidos pelo Cliente e Anexos */}
-              <div className="shrink-0 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 flex flex-col overflow-hidden shadow-xs">
+              <div
+                data-tour="tratativa-detalhe-dados"
+                className="shrink-0 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 flex flex-col overflow-hidden shadow-xs"
+              >
                 <div className="shrink-0 px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <FileText className="h-4 w-4 text-amber-500 shrink-0" />
@@ -2054,7 +2662,9 @@ export default function TratativaDetalheTicketPage() {
                           return (
                             <div key={item.id || idx} className="py-2.5">
                               <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-0.5">
-                                {item.pergunta || `Campo ${idx + 1}`}
+                                {item.pergunta ||
+                                  item.titulo ||
+                                  `Campo ${idx + 1}`}
                               </p>
                               <p className="text-sm text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap break-words">
                                 {valorFormatado || "-"}
@@ -2085,42 +2695,46 @@ export default function TratativaDetalheTicketPage() {
 
                             if (isImage && anexo.url) {
                               return (
-                                <button
+                                <Tooltip
                                   key={anexo.id || index}
-                                  type="button"
-                                  onClick={() => {
-                                    const imageAnexos = ticket.anexos
-                                      .filter(
-                                        (a) =>
-                                          typeof a.tipo === "string" &&
-                                          a.tipo.startsWith("image/") &&
-                                          a.url
-                                      )
-                                      .map((a) => ({
-                                        url: a.url,
-                                        nome: a.nome,
-                                      }));
-                                    const startIdx = Math.max(
-                                      0,
-                                      imageAnexos.findIndex(
-                                        (a) => a.url === anexo.url
-                                      )
-                                    );
-                                    setZoomGallery({
-                                      images: imageAnexos,
-                                      index: startIdx,
-                                    });
-                                  }}
-                                  className="block relative group overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-emerald-400/60 transition-colors w-20 h-20 shrink-0 bg-black/40"
-                                  title="Clique para ampliar"
+                                  content="Clique para ampliar"
+                                  className="inline-flex shrink-0"
                                 >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={anexo.url}
-                                    alt={anexo.nome || "Anexo"}
-                                    className="w-full h-full object-cover"
-                                  />
-                                </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const imageAnexos = ticket.anexos
+                                        .filter(
+                                          (a) =>
+                                            typeof a.tipo === "string" &&
+                                            a.tipo.startsWith("image/") &&
+                                            a.url
+                                        )
+                                        .map((a) => ({
+                                          url: a.url,
+                                          nome: a.nome,
+                                        }));
+                                      const startIdx = Math.max(
+                                        0,
+                                        imageAnexos.findIndex(
+                                          (a) => a.url === anexo.url
+                                        )
+                                      );
+                                      setZoomGallery({
+                                        images: imageAnexos,
+                                        index: startIdx,
+                                      });
+                                    }}
+                                    className="block relative group overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-emerald-400/60 transition-colors w-20 h-20 shrink-0 bg-black/40"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={anexo.url}
+                                      alt={anexo.nome || "Anexo"}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </button>
+                                </Tooltip>
                               );
                             }
 
@@ -2160,7 +2774,10 @@ export default function TratativaDetalheTicketPage() {
             <div className="flex-1 min-w-0 w-full lg:h-full flex flex-col min-h-0">
               <div className="flex-1 min-h-0 flex flex-col rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50 overflow-hidden shadow-xs">
                 {/* Header do Chat: Título + SSE + Analista tratando + Assumir + Stepper de Status */}
-                <div className="relative z-20 shrink-0 px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-900/70 space-y-2.5">
+                <div
+                  data-tour="tratativa-detalhe-status"
+                  className="relative z-20 shrink-0 px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-900/70 space-y-2.5"
+                >
                   <div className="flex flex-wrap justify-between items-center gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -2186,27 +2803,97 @@ export default function TratativaDetalheTicketPage() {
                       </span>
                     </div>
 
-                    {/* Analista que está tratando + botão Assumir Tratativa */}
+                    {/* Analistas que estão tratando + botões Assumir / Assumir também / Sair */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                          ticket.tratadoPorNome
-                            ? "border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-950/60 text-zinc-800 dark:text-zinc-200"
-                            : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                        }`}
-                      >
-                        <UserCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                          Analista:
+                      {analistasTratando.length === 0 ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                          <UserCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                          <span className="text-[11px] opacity-80">
+                            Analista:
+                          </span>
+                          <span className="font-semibold">
+                            Aguardando assunção
+                          </span>
                         </span>
-                        <span className="font-semibold truncate max-w-[180px]">
-                          {ticket.tratadoPorNome || "Aguardando assunção"}
-                        </span>
-                      </span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-950/60 px-2 py-1 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                          {analistasTratando.length > 1 ? (
+                            <Users className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          ) : (
+                            <UserCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          )}
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {analistasTratando.length > 1
+                              ? `Analistas (${analistasTratando.length}):`
+                              : "Analista:"}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {analistasTratando.map((analista, idx) => {
+                              const isCurrentUser =
+                                Boolean(usuarioAtual?.uid) &&
+                                analista.uid === usuarioAtual.uid;
+                              const titleText = analista.assumidoEm
+                                ? `${analista.nome} • Assumiu em ${formatDateTimeBr(
+                                    analista.assumidoEm
+                                  )}`
+                                : analista.nome;
+                              return (
+                                <span
+                                  key={
+                                    analista.uid ||
+                                    `${analista.nome}_${idx}`
+                                  }
+                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                                    isCurrentUser
+                                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+                                      : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200"
+                                  }`}
+                                >
+                                  <Tooltip
+                                    content={titleText}
+                                    className="inline-flex min-w-0 max-w-[160px]"
+                                  >
+                                    <span className="truncate max-w-[160px]">
+                                      {analista.nome}
+                                      {isCurrentUser ? " (você)" : ""}
+                                    </span>
+                                  </Tooltip>
+                                  {isCurrentUser && !isSavedFinalOutcome && (
+                                    <Tooltip
+                                      content="Sair desta tratativa"
+                                      className="inline-flex"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleUpdateTicketStatus({
+                                            sair: true,
+                                          })
+                                        }
+                                        disabled={updatingStatus}
+                                        aria-label="Sair desta tratativa"
+                                        className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded text-emerald-700/80 hover:bg-red-500/20 hover:text-red-600 dark:text-emerald-300/80 dark:hover:text-red-400 transition disabled:opacity-50"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </button>
+                                    </Tooltip>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
-                      {!isSavedFinalOutcome &&
-                        (!ticket.tratadoPorUid ||
-                          ticket.tratadoPorUid !== usuarioAtual?.uid) && (
+                      {!isSavedFinalOutcome && !usuarioJaAssumiu && (
+                        <Tooltip
+                          content={
+                            analistasTratando.length > 0
+                              ? "Adicionar você como analista responsável junto aos demais"
+                              : "Assumir a tratativa deste ticket"
+                          }
+                          className="inline-flex"
+                        >
                           <Button
                             type="button"
                             size="sm"
@@ -2218,12 +2905,17 @@ export default function TratativaDetalheTicketPage() {
                           >
                             {updatingStatus ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                            ) : analistasTratando.length > 0 ? (
+                              <UserPlus className="h-3.5 w-3.5 mr-1" />
                             ) : (
                               <UserCheck className="h-3.5 w-3.5 mr-1" />
                             )}
-                            Assumir Tratativa
+                            {analistasTratando.length > 0
+                              ? "Assumir também"
+                              : "Assumir Tratativa"}
                           </Button>
-                        )}
+                        </Tooltip>
+                      )}
                     </div>
                   </div>
 
@@ -2244,7 +2936,9 @@ export default function TratativaDetalheTicketPage() {
                       {isStepperLockedForAssume ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                           <Lock className="h-3 w-3" />
-                          Assuma a tratativa para liberar
+                          {analistasTratando.length === 0
+                            ? "Assuma a tratativa para liberar"
+                            : "Apenas quem assumiu ou tem permissão pode alterar o status"}
                         </span>
                       ) : isSavedFinalOutcome ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
@@ -2305,84 +2999,94 @@ export default function TratativaDetalheTicketPage() {
                               opt.statusMacro
                             );
                             const tooltipText = isStepperLockedForAssume
-                              ? "Clique em Assumir Tratativa para liberar"
+                              ? analistasTratando.length === 0
+                                ? "Clique em Assumir Tratativa para liberar"
+                                : "Apenas quem assumiu a tratativa ou possui permissão de controle de status pode alterar"
                               : isSavedFinalOutcome
                               ? "Solicitação finalizada"
                               : isDisabled
                               ? etapaIdx < trilhaState.baseEtapaIndex
                                 ? "Não é possível voltar para uma etapa anterior"
                                 : "Complete a etapa obrigatória anterior antes de avançar"
-                              : `${opt.nome} (Status principal: ${macroInfo.label})`;
+                              : `${opt.nome} (Status principal: ${macroInfo.label})${
+                                  etapa.pulavel && !hasMultiple
+                                    ? " • Etapa pulável"
+                                    : ""
+                                }`;
 
                             return (
-                              <button
+                              <Tooltip
                                 key={opt.id}
-                                type="button"
-                                disabled={isDisabled}
-                                title={tooltipText}
-                                onClick={() => {
-                                  if (isSavedCurrent) {
-                                    setSelectedTarget(null);
-                                    setSelectedConclusao(savedConclusao);
-                                    return;
-                                  }
-                                  const nextTarget = {
-                                    kind: "option",
-                                    optionId: opt.id,
-                                    etapaIndex: etapaIdx,
-                                    nome: opt.nome,
-                                    statusMacro: opt.statusMacro,
-                                    ticketStatusValue:
-                                      opt.ticketStatusValue || null,
-                                    cor: opt.cor,
-                                    exigeTipoConclusao:
-                                      doesOptionRequireConclusao(
-                                        opt,
-                                        trilhaState.isPersonalizada
-                                      ),
-                                  };
-                                  setSelectedTarget(nextTarget);
-                                  const nextTipos = getTiposConclusaoForOption({
-                                    tiposConclusao: ticket.tiposConclusaoModelo,
-                                    tiposConclusaoSubstatus:
-                                      ticket.tiposConclusaoSubstatusModelo,
-                                    opcao: opt,
-                                    isPersonalizada: trilhaState.isPersonalizada,
-                                  });
-                                  if (
-                                    selectedConclusao &&
-                                    !nextTipos.includes(selectedConclusao)
-                                  ) {
-                                    setSelectedConclusao("");
-                                  }
-                                }}
-                                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition ${
-                                  isDisabled
-                                    ? "cursor-not-allowed opacity-55"
-                                    : "cursor-pointer"
-                                } ${btnClass}`}
+                                content={tooltipText}
+                                className="inline-flex"
                               >
-                                {isStagePassed && !isActive ? (
-                                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                                ) : opt.statusMacro === "concluído" ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                                ) : (
-                                  <span
-                                    className={`h-2 w-2 rounded-full shrink-0 ${corCfg.dotClass}`}
-                                  />
-                                )}
-                                <span className="truncate max-w-[160px]">
-                                  {opt.nome}
-                                </span>
-                                {etapa.pulavel && !hasMultiple && (
-                                  <span
-                                    title="Etapa pulável"
-                                    className="inline-flex items-center text-[9px] opacity-70"
-                                  >
-                                    <SkipForward className="h-3 w-3" />
+                                <button
+                                  type="button"
+                                  disabled={isDisabled}
+                                  onClick={() => {
+                                    if (isSavedCurrent) {
+                                      setSelectedTarget(null);
+                                      setSelectedConclusao(savedConclusao);
+                                      return;
+                                    }
+                                    const nextTarget = {
+                                      kind: "option",
+                                      optionId: opt.id,
+                                      etapaIndex: etapaIdx,
+                                      nome: opt.nome,
+                                      statusMacro: opt.statusMacro,
+                                      ticketStatusValue:
+                                        opt.ticketStatusValue || null,
+                                      cor: opt.cor,
+                                      exigeTipoConclusao:
+                                        doesOptionRequireConclusao(
+                                          opt,
+                                          trilhaState.isPersonalizada
+                                        ),
+                                    };
+                                    setSelectedTarget(nextTarget);
+                                    const nextTipos =
+                                      getTiposConclusaoForOption({
+                                        tiposConclusao:
+                                          ticket.tiposConclusaoModelo,
+                                        tiposConclusaoSubstatus:
+                                          ticket.tiposConclusaoSubstatusModelo,
+                                        opcao: opt,
+                                        isPersonalizada:
+                                          trilhaState.isPersonalizada,
+                                      });
+                                    if (
+                                      selectedConclusao &&
+                                      !nextTipos.includes(selectedConclusao)
+                                    ) {
+                                      setSelectedConclusao("");
+                                    }
+                                  }}
+                                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs transition ${
+                                    isDisabled
+                                      ? "cursor-not-allowed opacity-55"
+                                      : "cursor-pointer"
+                                  } ${btnClass}`}
+                                >
+                                  {isStagePassed && !isActive ? (
+                                    <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                                  ) : opt.statusMacro === "concluído" ? (
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                  ) : (
+                                    <span
+                                      className={`h-2 w-2 rounded-full shrink-0 ${corCfg.dotClass}`}
+                                    />
+                                  )}
+                                  <span className="truncate max-w-[160px]">
+                                    {opt.nome}
                                   </span>
-                                )}
-                              </button>
+                                  {etapa.pulavel && !hasMultiple && (
+                                    <span className="inline-flex items-center text-[9px] opacity-70">
+                                      <SkipForward className="h-3 w-3" />
+                                    </span>
+                                  )}
+                                </button>
+                              </Tooltip>
                             );
                           };
 
@@ -2401,13 +3105,15 @@ export default function TratativaDetalheTicketPage() {
                                     </React.Fragment>
                                   ))}
                                   {etapa.pulavel && (
-                                    <span
-                                      title="Esta etapa é pulável"
-                                      className="inline-flex items-center gap-0.5 rounded-md bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300"
+                                    <Tooltip
+                                      content="Esta etapa é pulável"
+                                      className="inline-flex"
                                     >
-                                      <SkipForward className="h-2.5 w-2.5" />
-                                      Pulável
-                                    </span>
+                                      <span className="inline-flex items-center gap-0.5 rounded-md bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300">
+                                        <SkipForward className="h-2.5 w-2.5" />
+                                        Pulável
+                                      </span>
+                                    </Tooltip>
                                   )}
                                 </div>
                               ) : (
@@ -2437,42 +3143,52 @@ export default function TratativaDetalheTicketPage() {
                         </span>
 
                         {!trilhaState.hasConcluidoInEtapas && (
-                          <button
-                            type="button"
-                            disabled={
-                              updatingStatus ||
-                              isStepperLockedForAssume ||
-                              isSavedFinalOutcome ||
-                              !trilhaState.canReachGlobalConcluido
-                            }
-                            onClick={() =>
-                              setSelectedTarget({
-                                kind: "global",
-                                status: "concluído",
-                              })
-                            }
-                            title={
-                              trilhaState.canReachGlobalConcluido
+                          <Tooltip
+                            content={
+                              isStepperLockedForAssume
+                                ? analistasTratando.length === 0
+                                  ? "Clique em Assumir Tratativa para liberar"
+                                  : "Apenas quem assumiu a tratativa ou possui permissão de controle de status pode alterar"
+                                : isSavedFinalOutcome
+                                ? "Solicitação finalizada"
+                                : trilhaState.canReachGlobalConcluido
                                 ? "Finalizar solicitação como Concluído"
                                 : "Complete as etapas obrigatórias da trilha antes de concluir"
                             }
-                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
-                              updatingStatus ||
-                              isStepperLockedForAssume ||
-                              isSavedFinalOutcome ||
-                              !trilhaState.canReachGlobalConcluido
-                                ? "cursor-not-allowed opacity-55"
-                                : "cursor-pointer"
-                            } ${
-                              effectiveGlobalActive === "concluído"
-                                ? getTrilhaColorConfig("emerald")
-                                    .activeStepClass
-                                : "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 hover:border-emerald-500/40 hover:text-emerald-700 dark:hover:text-emerald-300"
-                            }`}
+                            className="inline-flex"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                            <span>Concluído</span>
-                          </button>
+                            <button
+                              type="button"
+                              disabled={
+                                updatingStatus ||
+                                isStepperLockedForAssume ||
+                                isSavedFinalOutcome ||
+                                !trilhaState.canReachGlobalConcluido
+                              }
+                              onClick={() =>
+                                setSelectedTarget({
+                                  kind: "global",
+                                  status: "concluído",
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                                updatingStatus ||
+                                isStepperLockedForAssume ||
+                                isSavedFinalOutcome ||
+                                !trilhaState.canReachGlobalConcluido
+                                  ? "cursor-not-allowed opacity-55"
+                                  : "cursor-pointer"
+                              } ${
+                                effectiveGlobalActive === "concluído"
+                                  ? getTrilhaColorConfig("emerald")
+                                      .activeStepClass
+                                  : "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 hover:border-emerald-500/40 hover:text-emerald-700 dark:hover:text-emerald-300"
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              <span>Concluído</span>
+                            </button>
+                          </Tooltip>
                         )}
 
                         {GLOBAL_EXCEPTION_ACTIONS.map((action) => {
@@ -2492,43 +3208,49 @@ export default function TratativaDetalheTicketPage() {
                           const colorCfg = getTrilhaColorConfig(action.cor);
 
                           return (
-                            <button
+                            <Tooltip
                               key={action.id}
-                              type="button"
-                              disabled={isDisabled}
-                              onClick={() => {
-                                if (isSavedThis) {
-                                  setSelectedTarget(null);
-                                  return;
-                                }
-                                setSelectedTarget({
-                                  kind: "global",
-                                  status: action.id,
-                                });
-                              }}
-                              title={
+                              content={
                                 isStepperLockedForAssume
-                                  ? "Clique em Assumir Tratativa para liberar"
+                                  ? analistasTratando.length === 0
+                                    ? "Clique em Assumir Tratativa para liberar"
+                                    : "Apenas quem assumiu a tratativa ou possui permissão de controle de status pode alterar"
                                   : action.label
                               }
-                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] leading-tight transition whitespace-nowrap ${
-                                isDisabled
-                                  ? "cursor-not-allowed opacity-55"
-                                  : "cursor-pointer"
-                              } ${
-                                isActive
-                                  ? colorCfg.activeStepClass
-                                  : `border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 ${colorCfg.hoverStepClass} hover:text-zinc-900 dark:hover:text-zinc-100`
-                              }`}
+                              className="inline-flex"
                             >
-                              <ActionIcon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="hidden sm:inline">
-                                {action.label}
-                              </span>
-                              <span className="sm:hidden">
-                                {action.shortLabel}
-                              </span>
-                            </button>
+                              <button
+                                type="button"
+                                disabled={isDisabled}
+                                onClick={() => {
+                                  if (isSavedThis) {
+                                    setSelectedTarget(null);
+                                    return;
+                                  }
+                                  setSelectedTarget({
+                                    kind: "global",
+                                    status: action.id,
+                                  });
+                                }}
+                                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] leading-tight transition whitespace-nowrap ${
+                                  isDisabled
+                                    ? "cursor-not-allowed opacity-55"
+                                    : "cursor-pointer"
+                                } ${
+                                  isActive
+                                    ? colorCfg.activeStepClass
+                                    : `border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 text-zinc-600 dark:text-zinc-400 ${colorCfg.hoverStepClass} hover:text-zinc-900 dark:hover:text-zinc-100`
+                                }`}
+                              >
+                                <ActionIcon className="h-3.5 w-3.5 shrink-0" />
+                                <span className="hidden sm:inline">
+                                  {action.label}
+                                </span>
+                                <span className="sm:hidden">
+                                  {action.shortLabel}
+                                </span>
+                              </button>
+                            </Tooltip>
                           );
                         })}
                       </div>
@@ -2633,6 +3355,7 @@ export default function TratativaDetalheTicketPage() {
                 {/* Caixa de mensagens: no desktop ocupa todo espaço disponível sem gerar segunda scroll na página */}
                 <div
                   ref={chatScrollContainerRef}
+                  data-tour="tratativa-detalhe-chat"
                   onScroll={() => {
                     if (contextMenu) setContextMenu(null);
                   }}
@@ -2654,13 +3377,63 @@ export default function TratativaDetalheTicketPage() {
                     </div>
                   ) : (
                     checkpoints.map((cp, cpIdx) => {
+                      const isDeleted = Boolean(cp?.excluido);
+                      if (isDeleted && !canAdminTicket) {
+                        return null;
+                      }
+                      const isRevealed =
+                        isDeleted && Boolean(revealedDeletedIds[cp.id]);
+
                       const prevCp =
                         cpIdx > 0 ? checkpoints[cpIdx - 1] : null;
                       const showDaySep =
                         !prevCp ||
                         getDayKey(prevCp.criadoEm) !== getDayKey(cp.criadoEm);
+
+                      if (isSystemCheckpoint(cp)) {
+                        const sysCfg = getSystemLogConfig(cp.eventoTipo);
+                        const SysIcon = sysCfg.icon;
+                        return (
+                          <React.Fragment key={cp.id}>
+                            {showDaySep && (
+                              <div className="flex items-center gap-2 py-1.5">
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                <span className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 px-2.5 py-0.5 text-[10px] font-semibold capitalize text-zinc-500 dark:text-zinc-400">
+                                  {formatDayLabel(cp.criadoEm)}
+                                </span>
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                              </div>
+                            )}
+                            <motion.div
+                              id={`checkpoint-${cp.id}`}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="flex w-full justify-center py-0.5"
+                            >
+                              <div
+                                className={`inline-flex max-w-[92%] sm:max-w-[80%] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium shadow-2xs ${sysCfg.pillClass}`}
+                              >
+                                <SysIcon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                                <span className="text-center leading-snug break-words">
+                                  {cp.texto}
+                                </span>
+                                {cp.criadoEm && (
+                                  <span className="shrink-0 text-[10px] opacity-65 tabular-nums">
+                                    • {formatTimeBr(cp.criadoEm)}
+                                  </span>
+                                )}
+                              </div>
+                            </motion.div>
+                          </React.Fragment>
+                        );
+                      }
+
                       const sameAuthorAsPrev =
                         Boolean(prevCp) &&
+                        !prevCp.excluido &&
+                        !isDeleted &&
+                        !isSystemCheckpoint(prevCp) &&
+                        !isSystemCheckpoint(cp) &&
                         (prevCp.autorUid || prevCp.autorNome) ===
                           (cp.autorUid || cp.autorNome) &&
                         !showDaySep &&
@@ -2676,6 +3449,8 @@ export default function TratativaDetalheTicketPage() {
                         ? getMarcoColorConfig(cp.marco.cor)
                         : null;
                       const origemInfo = getAutorOrigemBadge(cp);
+                      const isInternal = origemInfo.key === "interno";
+                      const alignRight = isMine || isInternal;
                       const authorKey =
                         cp.autorUid ||
                         cp.autorEmail ||
@@ -2691,10 +3466,57 @@ export default function TratativaDetalheTicketPage() {
                           }
                         : userColorMap.get(authorKey) || USER_CHAT_PALETTE[0];
 
-                      // Bolha verde esmeralda não tão forte
-                      const bubbleColorClasses = isMine
+                      // Bolha verde esmeralda para as próprias mensagens; demais internos à direita e externos/clientes à esquerda
+                      const bubbleColorClasses = isDeleted
+                        ? "border-dashed border-red-500/45 bg-red-500/[0.06] dark:bg-red-950/25"
+                        : isMine
                         ? "border-emerald-500/35 dark:border-emerald-500/30 border-r-4 border-r-emerald-500 bg-emerald-600/15 dark:bg-emerald-700/35"
+                        : alignRight
+                        ? `${authorColor.cardAccentRight} border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90`
                         : `${authorColor.cardAccent} border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90`;
+
+                      if (isDeleted && !isRevealed) {
+                        return (
+                          <React.Fragment key={cp.id}>
+                            {showDaySep && (
+                              <div className="flex items-center gap-2 py-1.5">
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                <span className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 px-2.5 py-0.5 text-[10px] font-semibold capitalize text-zinc-500 dark:text-zinc-400">
+                                  {formatDayLabel(cp.criadoEm)}
+                                </span>
+                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                              </div>
+                            )}
+                            <motion.div
+                              id={`checkpoint-${cp.id}`}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className={`flex w-full ${
+                                alignRight ? "justify-end" : "justify-start"
+                              }`}
+                            >
+                              <Tooltip
+                                content="Clique para alternar a exibição desta mensagem excluída"
+                                className="inline-flex"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRevealDeleted(cp.id)}
+                                  className="inline-flex items-center gap-2 rounded-xl border border-dashed border-red-500/40 bg-red-500/[0.05] hover:bg-red-500/10 px-3 py-1.5 text-xs text-red-700 dark:text-red-300 transition cursor-pointer"
+                                >
+                                  <EyeOff className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                                  <span className="italic font-medium">
+                                    Mensagem excluída e invisível
+                                  </span>
+                                  <span className="text-[10px] font-semibold opacity-70">
+                                    • Clique para ver
+                                  </span>
+                                </button>
+                              </Tooltip>
+                            </motion.div>
+                          </React.Fragment>
+                        );
+                      }
 
                       return (
                         <React.Fragment key={cp.id}>
@@ -2712,22 +3534,94 @@ export default function TratativaDetalheTicketPage() {
                             initial={{ opacity: 0, y: 4 }}
                             animate={{ opacity: 1, y: 0 }}
                             className={`flex w-full ${
-                              isMine ? "justify-end" : "justify-start"
+                              alignRight ? "justify-end" : "justify-start"
                             }`}
                           >
                             <div
                               onContextMenu={(e) =>
                                 handleMessageContextMenu(e, cp)
                               }
-                              title="Clique com o botão direito para opções da mensagem"
                               className={`group relative w-fit min-w-[180px] max-w-[90%] md:max-w-[75%] rounded-2xl border px-3.5 py-2.5 transition-all duration-200 shadow-xs select-text ${
                                 isHighlighted
                                   ? "ring-2 ring-emerald-500 border-emerald-500 bg-emerald-500/20"
-                                  : isMine
+                                  : alignRight
                                   ? `${bubbleColorClasses} rounded-tr-md`
                                   : `${bubbleColorClasses} rounded-tl-md`
                               }`}
                             >
+                              {/* Faixa superior para mensagem excluída revelada ao admin */}
+                              {isDeleted && (
+                                <Tooltip
+                                  content="Clique para ocultar novamente"
+                                  className="mb-2 block w-full"
+                                >
+                                  <div
+                                    onClick={() => toggleRevealDeleted(cp.id)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter" || e.key === " ") {
+                                        e.preventDefault();
+                                        toggleRevealDeleted(cp.id);
+                                      }
+                                    }}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-[11px] text-red-700 dark:text-red-300 cursor-pointer hover:bg-red-500/15 transition"
+                                  >
+                                    <span className="inline-flex items-center gap-1.5 font-medium italic">
+                                      <Eye className="h-3.5 w-3.5 shrink-0" />
+                                      Mensagem excluída e invisível • Clique
+                                      para ocultar
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      {cp.excluidoPorNome && (
+                                        <span className="text-[10px] opacity-80">
+                                          por {cp.excluidoPorNome}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          deletingCheckpointId === cp.id
+                                        }
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRestoreCheckpoint(cp.id);
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition disabled:opacity-50"
+                                      >
+                                        <RotateCcw className="h-2.5 w-2.5" />
+                                        Restaurar
+                                      </button>
+                                    </div>
+                                  </div>
+                                </Tooltip>
+                              )}
+
+                              {/* Botão rápido de exclusão no hover (apenas admin_tickets_geral em mensagens ativas) */}
+                              {canAdminTicket && !isDeleted && (
+                                <Tooltip
+                                  content="Excluir mensagem (invisível para os demais usuários)"
+                                  className="absolute -top-2.5 -right-2.5 z-10 inline-flex"
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={deletingCheckpointId === cp.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSoftDeleteCheckpoint(cp.id);
+                                    }}
+                                    aria-label="Excluir mensagem"
+                                    className="flex h-6 w-6 items-center justify-center rounded-full border border-red-500/40 bg-white dark:bg-zinc-900 text-red-600 dark:text-red-400 shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-red-500 hover:text-white transition cursor-pointer disabled:opacity-50"
+                                  >
+                                    {deletingCheckpointId === cp.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="h-3 w-3" />
+                                    )}
+                                  </button>
+                                </Tooltip>
+                              )}
+
                               {/* Badge de Marco se este checkpoint for um marco */}
                               {cp.marco && marcoCfg && (
                                 <div className="mb-1 flex items-center justify-between">
@@ -2822,60 +3716,72 @@ export default function TratativaDetalheTicketPage() {
                                   return (
                                     <div className="mt-2 w-full max-w-[300px] sm:max-w-[340px] space-y-1.5">
                                       <div className="relative group/img overflow-hidden rounded-xl border border-emerald-500/25 dark:border-emerald-500/20 bg-zinc-950/10 shadow-xs">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setZoomGallery({
-                                              images: cp.imagens.map((i) => ({
-                                                url: i.url,
-                                                nome: i.nome,
-                                              })),
-                                              index: activeIdx,
-                                            })
-                                          }
-                                          className="relative block h-44 w-full overflow-hidden bg-zinc-900/20"
-                                          title="Clique para ampliar a imagem"
+                                        <Tooltip
+                                          content="Clique para ampliar a imagem"
+                                          className="block w-full"
                                         >
-                                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                                          <img
-                                            src={activeImg.url}
-                                            alt={
-                                              activeImg.nome ||
-                                              "Imagem do checkpoint"
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setZoomGallery({
+                                                images: cp.imagens.map((i) => ({
+                                                  url: i.url,
+                                                  nome: i.nome,
+                                                })),
+                                                index: activeIdx,
+                                              })
                                             }
-                                            className="h-44 w-full object-cover transition duration-200 group-hover/img:scale-105"
-                                          />
-                                        </button>
+                                            className="relative block h-44 w-full overflow-hidden bg-zinc-900/20"
+                                          >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                              src={activeImg.url}
+                                              alt={
+                                                activeImg.nome ||
+                                                "Imagem do checkpoint"
+                                              }
+                                              className="h-44 w-full object-cover transition duration-200 group-hover/img:scale-105"
+                                            />
+                                          </button>
+                                        </Tooltip>
 
                                         {totalImgs > 1 && (
                                           <>
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                goToCheckpointImg(
-                                                  activeIdx - 1
-                                                );
-                                              }}
-                                              className="absolute left-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md backdrop-blur-xs transition hover:bg-black/85"
-                                              title="Imagem anterior"
+                                            <Tooltip
+                                              content="Imagem anterior"
+                                              className="absolute left-2 top-1/2 -translate-y-1/2 inline-flex"
                                             >
-                                              <ChevronLeft className="h-4 w-4" />
-                                            </button>
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  goToCheckpointImg(
+                                                    activeIdx - 1
+                                                  );
+                                                }}
+                                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md backdrop-blur-xs transition hover:bg-black/85"
+                                              >
+                                                <ChevronLeft className="h-4 w-4" />
+                                              </button>
+                                            </Tooltip>
 
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                goToCheckpointImg(
-                                                  activeIdx + 1
-                                                );
-                                              }}
-                                              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md backdrop-blur-xs transition hover:bg-black/85"
-                                              title="Próxima imagem"
+                                            <Tooltip
+                                              content="Próxima imagem"
+                                              className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex"
                                             >
-                                              <ChevronRight className="h-4 w-4" />
-                                            </button>
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  goToCheckpointImg(
+                                                    activeIdx + 1
+                                                  );
+                                                }}
+                                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white shadow-md backdrop-blur-xs transition hover:bg-black/85"
+                                              >
+                                                <ChevronRight className="h-4 w-4" />
+                                              </button>
+                                            </Tooltip>
 
                                             <span className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
                                               {activeIdx + 1} / {totalImgs}
@@ -2890,31 +3796,39 @@ export default function TratativaDetalheTicketPage() {
                                             const isSelectedThumb =
                                               tIdx === activeIdx;
                                             return (
-                                              <button
+                                              <Tooltip
                                                 key={`${cp.id}_thumb_${tIdx}`}
-                                                type="button"
-                                                onClick={() =>
-                                                  goToCheckpointImg(tIdx)
-                                                }
-                                                className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border transition ${
-                                                  isSelectedThumb
-                                                    ? "border-emerald-500 ring-2 ring-emerald-500/40 scale-105"
-                                                    : "border-zinc-200 dark:border-zinc-800 opacity-65 hover:opacity-100"
-                                                }`}
-                                                title={`Ver imagem ${
+                                                content={`Ver imagem ${
                                                   tIdx + 1
-                                                }: ${thumb.nome || ""}`}
+                                                }${
+                                                  thumb.nome
+                                                    ? `: ${thumb.nome}`
+                                                    : ""
+                                                }`}
+                                                className="inline-flex shrink-0"
                                               >
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img
-                                                  src={thumb.url}
-                                                  alt={
-                                                    thumb.nome ||
-                                                    `Miniatura ${tIdx + 1}`
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    goToCheckpointImg(tIdx)
                                                   }
-                                                  className="h-11 w-11 object-cover"
-                                                />
-                                              </button>
+                                                  className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border transition ${
+                                                    isSelectedThumb
+                                                      ? "border-emerald-500 ring-2 ring-emerald-500/40 scale-105"
+                                                      : "border-zinc-200 dark:border-zinc-800 opacity-65 hover:opacity-100"
+                                                  }`}
+                                                >
+                                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                  <img
+                                                    src={thumb.url}
+                                                    alt={
+                                                      thumb.nome ||
+                                                      `Miniatura ${tIdx + 1}`
+                                                    }
+                                                    className="h-11 w-11 object-cover"
+                                                  />
+                                                </button>
+                                              </Tooltip>
                                             );
                                           })}
                                         </div>
@@ -2937,29 +3851,33 @@ export default function TratativaDetalheTicketPage() {
                                             .slice(0, 5)
                                         : "ARQ";
                                     return (
-                                      <a
+                                      <Tooltip
                                         key={`${cp.id}_arq_${arqIdx}`}
-                                        href={arq.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center justify-between gap-2.5 rounded-lg border border-emerald-500/25 bg-black/5 dark:bg-black/25 px-2.5 py-1.5 text-xs transition hover:border-emerald-500/50 hover:bg-emerald-500/10"
-                                        title="Abrir ou baixar anexo"
+                                        content="Abrir ou baixar anexo"
+                                        className="block w-full"
                                       >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                          <span className="inline-flex h-7 px-2 items-center justify-center rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
-                                            {ext}
-                                          </span>
-                                          <div className="min-w-0">
-                                            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                              Documento anexado
-                                            </p>
-                                            <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                                              {formatFileSize(arq.tamanho)}
+                                        <a
+                                          href={arq.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="flex items-center justify-between gap-2.5 rounded-lg border border-emerald-500/25 bg-black/5 dark:bg-black/25 px-2.5 py-1.5 text-xs transition hover:border-emerald-500/50 hover:bg-emerald-500/10"
+                                        >
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <span className="inline-flex h-7 px-2 items-center justify-center rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                              {ext}
                                             </span>
+                                            <div className="min-w-0">
+                                              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                                Documento anexado
+                                              </p>
+                                              <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                                                {formatFileSize(arq.tamanho)}
+                                              </span>
+                                            </div>
                                           </div>
-                                        </div>
-                                        <ExternalLink className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                                      </a>
+                                          <ExternalLink className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                                        </a>
+                                      </Tooltip>
                                     );
                                   })}
                                 </div>
@@ -3011,21 +3929,27 @@ export default function TratativaDetalheTicketPage() {
 
                                     <div className="flex items-center gap-1">
                                       {MARCO_CORES.map((c) => (
-                                        <button
+                                        <Tooltip
                                           key={c.id}
-                                          type="button"
-                                          onClick={() => setEditMarcoCor(c.id)}
-                                          className={`h-6 w-6 rounded-full border flex items-center justify-center transition ${
-                                            editMarcoCor === c.id
-                                              ? "ring-2 ring-zinc-900 dark:ring-white scale-110"
-                                              : "opacity-60 hover:opacity-100"
-                                          }`}
-                                          title={c.label}
+                                          content={c.label}
+                                          className="inline-flex"
                                         >
-                                          <span
-                                            className={`h-3.5 w-3.5 rounded-full ${c.dotClass}`}
-                                          />
-                                        </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setEditMarcoCor(c.id)
+                                            }
+                                            className={`h-6 w-6 rounded-full border flex items-center justify-center transition ${
+                                              editMarcoCor === c.id
+                                                ? "ring-2 ring-zinc-900 dark:ring-white scale-110"
+                                                : "opacity-60 hover:opacity-100"
+                                            }`}
+                                          >
+                                            <span
+                                              className={`h-3.5 w-3.5 rounded-full ${c.dotClass}`}
+                                            />
+                                          </button>
+                                        </Tooltip>
                                       ))}
                                     </div>
 
@@ -3079,6 +4003,42 @@ export default function TratativaDetalheTicketPage() {
                 </div>
 
                 {/* COMPOSITOR DE CHECKPOINT (fixo na base da caixa de chat) */}
+                {!podeDarAndamento ? (
+                  <div className="shrink-0 p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-50/90 dark:bg-zinc-900/75">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <p className="text-xs text-amber-900 dark:text-amber-200 leading-snug">
+                          {analistasTratando.length === 0
+                            ? "Assuma a tratativa deste ticket para enviar mensagens no chat e alterar o status."
+                            : "Apenas quem assumiu a tratativa ou possui a permissão de controle de status (controlar_status_solicitacoes) pode enviar mensagens e alterar o status."}
+                        </p>
+                      </div>
+                      {!isSavedFinalOutcome && !usuarioJaAssumiu && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            handleUpdateTicketStatus({ assumir: true })
+                          }
+                          disabled={updatingStatus}
+                          className="h-7 px-2.5 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-semibold text-xs shrink-0"
+                        >
+                          {updatingStatus ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                          ) : analistasTratando.length > 0 ? (
+                            <UserPlus className="h-3.5 w-3.5 mr-1" />
+                          ) : (
+                            <UserCheck className="h-3.5 w-3.5 mr-1" />
+                          )}
+                          {analistasTratando.length > 0
+                            ? "Assumir também"
+                            : "Assumir Tratativa"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
                 <form
                   onSubmit={handleSendCheckpoint}
                   className="shrink-0 p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-900/75 space-y-2"
@@ -3113,7 +4073,6 @@ export default function TratativaDetalheTicketPage() {
                           <div
                             key={`${item.name}_${idx}`}
                             className="group/preview relative flex h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-900"
-                            title={item.name}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -3121,14 +4080,18 @@ export default function TratativaDetalheTicketPage() {
                               alt={item.name}
                               className="h-14 w-14 object-cover"
                             />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveSelectedFile(idx)}
-                              className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-600 transition"
-                              title="Remover arquivo"
+                            <Tooltip
+                              content="Remover arquivo"
+                              className="absolute top-1 right-1 inline-flex"
                             >
-                              <X className="h-2.5 w-2.5" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSelectedFile(idx)}
+                                className="flex h-4 w-4 items-center justify-center rounded-full bg-black/75 text-white hover:bg-red-600 transition"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </Tooltip>
                           </div>
                         ) : (
                           <div
@@ -3144,14 +4107,18 @@ export default function TratativaDetalheTicketPage() {
                                 {formatFileSize(item.size)}
                               </span>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveSelectedFile(idx)}
-                              className="text-zinc-400 hover:text-red-500"
-                              title="Remover arquivo"
+                            <Tooltip
+                              content="Remover arquivo"
+                              className="inline-flex shrink-0"
                             >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSelectedFile(idx)}
+                                className="text-zinc-400 hover:text-red-500"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </Tooltip>
                           </div>
                         )
                       )}
@@ -3184,15 +4151,19 @@ export default function TratativaDetalheTicketPage() {
 
                   <div className="flex items-end gap-2">
                     <div className="flex-1 flex items-end gap-1.5 rounded-2xl border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-950/70 px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500/50 transition">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={sendingCheckpoint || isRecordingAudio}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 transition"
-                        title="Anexar arquivos, documentos, imagens ou áudio"
+                      <Tooltip
+                        content="Anexar arquivos, documentos, imagens ou áudio"
+                        className="inline-flex shrink-0"
                       >
-                        <Paperclip className="h-4 w-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={sendingCheckpoint || isRecordingAudio}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 transition"
+                        >
+                          <Paperclip className="h-4 w-4" />
+                        </button>
+                      </Tooltip>
 
                       {isRecordingAudio ? (
                         <div className="flex-1 flex items-center justify-between gap-2 px-2 py-1 text-xs">
@@ -3247,43 +4218,52 @@ export default function TratativaDetalheTicketPage() {
                         </div>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={
-                          isRecordingAudio
-                            ? handleStopAudioRecording
-                            : handleStartAudioRecording
-                        }
-                        disabled={sendingCheckpoint}
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
-                          isRecordingAudio
-                            ? "bg-red-600 text-white animate-pulse"
-                            : "text-zinc-500 hover:bg-zinc-200/70 hover:text-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-400"
-                        }`}
-                        title={
+                      <Tooltip
+                        content={
                           isRecordingAudio
                             ? "Concluir gravação de áudio"
                             : "Gravar áudio no microfone"
                         }
+                        className="inline-flex shrink-0"
                       >
-                        <Mic className="h-4 w-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={
+                            isRecordingAudio
+                              ? handleStopAudioRecording
+                              : handleStartAudioRecording
+                          }
+                          disabled={sendingCheckpoint}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
+                            isRecordingAudio
+                              ? "bg-red-600 text-white animate-pulse"
+                              : "text-zinc-500 hover:bg-zinc-200/70 hover:text-emerald-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-emerald-400"
+                          }`}
+                        >
+                          <Mic className="h-4 w-4" />
+                        </button>
+                      </Tooltip>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={sendingCheckpoint || isRecordingAudio}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-md transition disabled:opacity-50"
-                      title="Enviar checkpoint"
+                    <Tooltip
+                      content="Enviar checkpoint"
+                      className="inline-flex shrink-0"
                     >
-                      {sendingCheckpoint ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Send className="h-4 w-4 translate-x-0.5" />
-                      )}
-                    </button>
+                      <button
+                        type="submit"
+                        disabled={sendingCheckpoint || isRecordingAudio}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-md transition disabled:opacity-50"
+                      >
+                        {sendingCheckpoint ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4 translate-x-0.5" />
+                        )}
+                      </button>
+                    </Tooltip>
                   </div>
                 </form>
+                )}
               </div>
             </div>
           </div>
@@ -3308,17 +4288,19 @@ export default function TratativaDetalheTicketPage() {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setReplyingTo(contextMenu.checkpoint);
-                setContextMenu(null);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300 transition"
-            >
-              <Reply className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Responder mensagem</span>
-            </button>
+            {podeDarAndamento && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyingTo(contextMenu.checkpoint);
+                  setContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300 transition"
+              >
+                <Reply className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Responder mensagem</span>
+              </button>
+            )}
 
             {contextMenu.checkpoint.texto && (
               <button
@@ -3372,6 +4354,33 @@ export default function TratativaDetalheTicketPage() {
                   : "Criar Marco"}
               </span>
             </button>
+
+            {canAdminTicket &&
+              (contextMenu.checkpoint.excluido ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleRestoreCheckpoint(contextMenu.checkpoint.id);
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 text-emerald-500" />
+                  <span>Restaurar mensagem</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSoftDeleteCheckpoint(contextMenu.checkpoint.id);
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/15 transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                  <span>Excluir mensagem</span>
+                </button>
+              ))}
           </motion.div>
         )}
       </AnimatePresence>
@@ -3405,6 +4414,8 @@ export default function TratativaDetalheTicketPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setZoomGallery(null)}
+                role="dialog"
+                aria-modal="true"
                 className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
               >
                 <motion.div
@@ -3467,22 +4478,30 @@ export default function TratativaDetalheTicketPage() {
 
                     {totalZoom > 1 && (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => navigateZoom(-1)}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white border border-zinc-700 hover:bg-amber-500 hover:text-zinc-950 transition"
-                          title="Imagem anterior"
+                        <Tooltip
+                          content="Imagem anterior"
+                          className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex"
                         >
-                          <ChevronLeft className="h-5 w-5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigateZoom(1)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white border border-zinc-700 hover:bg-amber-500 hover:text-zinc-950 transition"
-                          title="Próxima imagem"
+                          <button
+                            type="button"
+                            onClick={() => navigateZoom(-1)}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white border border-zinc-700 hover:bg-amber-500 hover:text-zinc-950 transition"
+                          >
+                            <ChevronLeft className="h-5 w-5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip
+                          content="Próxima imagem"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex"
                         >
-                          <ChevronRight className="h-5 w-5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => navigateZoom(1)}
+                            className="flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white border border-zinc-700 hover:bg-amber-500 hover:text-zinc-950 transition"
+                          >
+                            <ChevronRight className="h-5 w-5" />
+                          </button>
+                        </Tooltip>
                       </>
                     )}
                   </div>
@@ -3572,6 +4591,23 @@ export default function TratativaDetalheTicketPage() {
           </div>
         </SheetContent>
       </Sheet>
+
+      {/* Sheet de Edição Administrativa (permissão estrita: admin_tickets_geral) */}
+      {canAdminTicket && (
+        <TicketAdminEditSheet
+          open={adminEditOpen}
+          onOpenChange={setAdminEditOpen}
+          ticket={ticket}
+          ticketId={ticket.id}
+          apiFetch={apiFetch}
+          onSaved={(updatedTicket) => {
+            setTicket(updatedTicket);
+            setSelectedTarget(null);
+            setSelectedConclusao(updatedTicket?.statusConclusao || "");
+          }}
+          onToast={showToast}
+        />
+      )}
     </div>
   );
 }

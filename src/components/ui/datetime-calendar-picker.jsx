@@ -6,10 +6,12 @@ import { CalendarDays, Check, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PeriodCalendar } from "@/components/ui/period-calendar";
 import { cn } from "@/lib/utils";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import {
   formatDateBr,
   getTodayDateKeySaoPaulo,
   pad2,
+  parseDateParts,
 } from "@/lib/escalas-utils";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i));
@@ -21,9 +23,10 @@ function getCurrentTimeSaoPaulo() {
       timeZone: "America/Sao_Paulo",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
     }).formatToParts(new Date());
-    const h = parts.find((p) => p.type === "hour")?.value;
+    const rawH = parts.find((p) => p.type === "hour")?.value;
+    const h = rawH === "24" ? "00" : rawH;
     const m = parts.find((p) => p.type === "minute")?.value;
     if (h && m) return `${h.padStart(2, "0")}:${m.padStart(2, "0")}`;
   } catch {
@@ -47,6 +50,7 @@ export function DateTimeCalendarPicker({
   id,
   dateValue = "",
   timeValue = "",
+  defaultMonthDate = "",
   onChangeDate,
   onChangeTime,
   title = "Selecionar data e hora",
@@ -61,10 +65,17 @@ export function DateTimeCalendarPicker({
   const hourListRef = useRef(null);
   const minuteListRef = useRef(null);
 
+  const fallbackParts = useMemo(
+    () => parseDateParts(defaultMonthDate),
+    [defaultMonthDate]
+  );
+
   const { hour: selectedHour, minute: selectedMinute } = useMemo(
     () => parseTimeParts(timeValue),
     [timeValue]
   );
+
+  useEscapeToClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -73,14 +84,9 @@ export function DateTimeCalendarPicker({
         setOpen(false);
       }
     }
-    function handleEsc(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
     };
   }, [open]);
 
@@ -212,6 +218,8 @@ export function DateTimeCalendarPicker({
                 accent={accent}
                 title={title}
                 value={dateValue}
+                initialYear={fallbackParts?.year}
+                initialMonth={fallbackParts?.monthIndex}
                 onSelectDate={(d) => onChangeDate?.(d)}
                 className="border-0 shadow-none rounded-none"
               />

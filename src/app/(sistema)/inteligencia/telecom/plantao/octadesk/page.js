@@ -918,6 +918,7 @@ export default function OctadeskPlantaoPage() {
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-zinc-50 dark:bg-black">
       {/* Cabeçalho compacto padrão Telecom (Azul) */}
       <motion.header
+        data-tour="telecom-octadesk-header"
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
@@ -941,7 +942,10 @@ export default function OctadeskPlantaoPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-tour="telecom-octadesk-sync"
+          className="flex flex-wrap items-center gap-2"
+        >
           {/* Status de atualização em tempo real */}
           <div
             className={cn(
@@ -1020,6 +1024,7 @@ export default function OctadeskPlantaoPage() {
       {/* Split Workspace: Lista à esquerda + Conversa à direita */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <div
+          data-tour="telecom-octadesk-lista"
           className={cn(
             "w-full md:w-[340px] lg:w-[385px] shrink-0 border-r border-zinc-200 dark:border-zinc-800/90 min-h-0",
             selectedChatId ? "hidden md:flex md:flex-col" : "flex flex-col"
@@ -1040,6 +1045,7 @@ export default function OctadeskPlantaoPage() {
         </div>
 
         <div
+          data-tour="telecom-octadesk-conversa"
           className={cn(
             "flex-1 min-w-0 min-h-0",
             selectedChatId ? "flex flex-col" : "hidden md:flex md:flex-col"

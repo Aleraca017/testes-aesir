@@ -1102,7 +1102,10 @@ export default function MetasSindicanciasPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Seletor de Mês */}
-          <div className="flex items-center gap-1.5">
+          <div
+            data-tour="sindicancia-metas-mes"
+            className="flex items-center gap-1.5"
+          >
             <Button
               type="button"
               variant="outline"
@@ -1192,7 +1195,10 @@ export default function MetasSindicanciasPage() {
       ) : (
         <>
           {/* Card Consolidado + 3 Pilares Financeiros */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div
+            data-tour="sindicancia-metas-pilares"
+            className="grid grid-cols-1 lg:grid-cols-12 gap-4"
+          >
             {/* Consolidado do Mês */}
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -1582,7 +1588,10 @@ export default function MetasSindicanciasPage() {
           </div>
 
           {/* Linha Analítica: Evolução M-3..M + Saúde por Analista / Cliente */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div
+            data-tour="sindicancia-metas-analise"
+            className="grid grid-cols-1 lg:grid-cols-12 gap-4"
+          >
             {/* Evolução Recebimento M-3 até M */}
             <Card className="lg:col-span-5 border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
               <CardHeader className="pb-2 pt-4 px-5 flex flex-row items-center justify-between space-y-0">
@@ -1979,7 +1988,10 @@ export default function MetasSindicanciasPage() {
           </Card>
 
           {/* Seção 4: Sindicâncias Fora de Saúde de Prazos */}
-          <Card className="border-red-500/30 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
+          <Card
+            data-tour="sindicancia-metas-fora-prazo"
+            className="border-red-500/30 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+          >
             <CardHeader className="pb-3 pt-4 px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-red-500/20 bg-red-500/[0.04] dark:bg-red-500/[0.07] space-y-0">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-lg bg-red-600/15 border border-red-500/30 flex items-center justify-center shrink-0">
@@ -2153,7 +2165,10 @@ export default function MetasSindicanciasPage() {
           </Card>
 
           {/* Seção 5: Visão Geral das Sindicâncias do Mês Selecionado */}
-          <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
+          <Card
+            data-tour="sindicancia-metas-visao-geral"
+            className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+          >
             <CardHeader className="pb-3 pt-4 px-5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 space-y-3">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>

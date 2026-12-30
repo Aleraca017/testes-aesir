@@ -73,6 +73,7 @@ export function usePagamentos({
   const [pagamentos, setPagamentos] = useState([]);
   const [controle, setControle] = useState(null);
   const [contexto, setContexto] = useState(null);
+  const [ratingConfig, setRatingConfig] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -204,6 +205,7 @@ export function usePagamentos({
         setPagamentos(Array.isArray(data?.pagamentos) ? data.pagamentos : []);
         setControle(data?.controle || null);
         setContexto(data?.contexto || null);
+        setRatingConfig(data?.ratingConfig || null);
 
         // Pré-preenche apoio padrão (ex.: agente vinculado à sindicância) se o campo estiver vazio
         const suggestedApoioId =
@@ -322,6 +324,22 @@ export function usePagamentos({
     });
   }, []);
 
+  const setAvaliacaoNota = useCallback((slotId, nota) => {
+    setDraft((prev) => ({
+      ...prev,
+      avaliacao: {
+        ...(prev.avaliacao || {}),
+        [slotId]: nota,
+      },
+    }));
+    setFieldErrors((prev) => {
+      if (!prev.avaliacao) return prev;
+      const copy = { ...prev };
+      delete copy.avaliacao;
+      return copy;
+    });
+  }, []);
+
   const resetDraft = useCallback(
     (overrides = {}) => {
       skipNextWriteRef.current = true;
@@ -421,6 +439,7 @@ export function usePagamentos({
     const result = validatePagamentoDraft(draft, {
       origem,
       selectedApoio,
+      ratingConfig,
     });
     if (!result.ok) {
       setFieldErrors(result.errors);
@@ -428,7 +447,7 @@ export function usePagamentos({
     }
     setFieldErrors({});
     return result;
-  }, [draft, origem, selectedApoio]);
+  }, [draft, origem, selectedApoio, ratingConfig]);
 
   const submitPagamento = useCallback(async () => {
     if (uploadingNf) {
@@ -577,6 +596,7 @@ export function usePagamentos({
     totalValor,
     controle,
     contexto,
+    ratingConfig,
     loading,
     error,
     reload,
@@ -589,6 +609,7 @@ export function usePagamentos({
 
     draft,
     setField,
+    setAvaliacaoNota,
     resetDraft,
     fieldErrors,
     setFieldErrors,

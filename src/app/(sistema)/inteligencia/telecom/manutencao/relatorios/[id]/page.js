@@ -22,6 +22,7 @@ import {
   Camera,
   X,
   Coins,
+  FileDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,7 @@ import {
 } from "@/constants/relatorio-campo-schema";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { usePagamentos } from "@/hooks/use-pagamentos";
 import { PagamentoFormFields } from "@/components/pagamentos/pagamento-form-fields";
 import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
@@ -75,6 +77,11 @@ export default function RelatorioDetalhePage() {
 
   // Lightbox de foto
   const [zoomPhotoUrl, setZoomPhotoUrl] = useState("");
+
+  useEscapeToClose(Boolean(zoomPhotoUrl), () => setZoomPhotoUrl(""));
+
+  // Estado de download do PDF
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   // Sheet de Finalização Interna
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -187,6 +194,53 @@ export default function RelatorioDetalhePage() {
     );
   };
 
+  const handleBaixarPdf = async () => {
+    if (!id || relatorio?.status !== "Concluido" || downloadingPdf) return;
+
+    setDownloadingPdf(true);
+    try {
+      const res = await apiFetch(
+        `/api/inteligencia/telecom/manutencao/relatorios/${encodeURIComponent(id)}/pdf`,
+        { method: "GET", cache: "no-store" }
+      );
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        toast.error("Erro ao gerar PDF", {
+          description: errData.error || "Não foi possível gerar o arquivo PDF.",
+        });
+        return;
+      }
+
+      const arrayBuffer = await res.arrayBuffer();
+      const disposition = res.headers.get("content-disposition") || "";
+      const filenameMatch = disposition.match(/filename="([^"]+)"/i);
+      const fallbackMsan = String(relatorio?.dadosBasicos?.codigoMsan || "SN")
+        .trim()
+        .replace(/[^a-zA-Z0-9-_]/g, "_") || "SN";
+      const fallbackDate = new Date()
+        .toLocaleDateString("pt-BR")
+        .replace(/\//g, "-");
+      const filename = filenameMatch?.[1] || `RSC_${fallbackMsan}_${fallbackDate}.pdf`;
+
+      const blob = new Blob([arrayBuffer], { type: "application/pdf" });
+      const blobUrl = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      toast.success("Relatório PDF gerado com sucesso!");
+    } catch {
+      toast.error("Falha de conexão ao gerar o PDF.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const handleFinalizarInternamente = async (e) => {
     e.preventDefault();
     if (houveAlteracoes && !alteracoes.trim()) {
@@ -282,6 +336,7 @@ export default function RelatorioDetalhePage() {
     <div className="mx-auto max-w-6xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-manutencao-detalhe-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-6 dark:border-zinc-800"
@@ -335,6 +390,7 @@ export default function RelatorioDetalhePage() {
           {relatorio.status === "Pendente" && (
             <Button
               type="button"
+              data-tour="telecom-manutencao-detalhe-link"
               variant="outline"
               disabled={generatingLink}
               onClick={handleGerarNovoLink}
@@ -352,11 +408,29 @@ export default function RelatorioDetalhePage() {
           {relatorio.status === "campoPreenchido" && (
             <Button
               type="button"
+              data-tour="telecom-manutencao-detalhe-finalizar"
               onClick={() => setSheetOpen(true)}
               className="bg-blue-600 text-white hover:bg-blue-700"
             >
               <ShieldCheck className="h-4 w-4" />
               Finalizar Internamente
+            </Button>
+          )}
+
+          {relatorio.status === "Concluido" && (
+            <Button
+              type="button"
+              data-tour="telecom-manutencao-detalhe-pdf"
+              disabled={downloadingPdf}
+              onClick={handleBaixarPdf}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {downloadingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileDown className="h-4 w-4" />
+              )}
+              Baixar PDF
             </Button>
           )}
         </div>
@@ -389,7 +463,10 @@ export default function RelatorioDetalhePage() {
       )}
 
       {/* 1. Dados Básicos */}
-      <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+      <Card
+        data-tour="telecom-manutencao-detalhe-basicos"
+        className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+      >
         <CardHeader className="pb-3">
           <h2 className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
             Dados Básicos da Abertura
@@ -483,7 +560,10 @@ export default function RelatorioDetalhePage() {
 
       {/* 2. Preenchimento de Campo */}
       {campo && (
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+        <Card
+          data-tour="telecom-manutencao-detalhe-campo"
+          className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+        >
           <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
@@ -623,7 +703,10 @@ export default function RelatorioDetalhePage() {
 
       {/* 3. Finalização Interna (quando Concluido) */}
       {fin && (
-        <Card className="border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/10">
+        <Card
+          data-tour="telecom-manutencao-detalhe-finalizacao"
+          className="border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/10"
+        >
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -879,6 +962,9 @@ export default function RelatorioDetalhePage() {
                   onUploadNf={pagamentoHook.uploadNotaFiscal}
                   onClearNf={pagamentoHook.clearNotaFiscal}
                   contexto={pagamentoHook.contexto}
+                  ratingConfig={pagamentoHook.ratingConfig}
+                  loadingContexto={pagamentoHook.loading}
+                  onSetAvaliacaoNota={pagamentoHook.setAvaliacaoNota}
                   disabled={submittingFin}
                   idPrefix="fin-pag"
                 />
@@ -896,7 +982,22 @@ export default function RelatorioDetalhePage() {
               </Button>
               <Button
                 type="submit"
-                disabled={submittingFin || pagamentoHook.uploadingNf}
+                disabled={
+                  submittingFin ||
+                  pagamentoHook.uploadingNf ||
+                  Boolean(
+                    pagamentoHook.ratingConfig &&
+                      pagamentoHook.ratingConfig.required !== false &&
+                      !pagamentoHook.ratingConfig.configured
+                  )
+                }
+                title={
+                  pagamentoHook.ratingConfig &&
+                  pagamentoHook.ratingConfig.required !== false &&
+                  !pagamentoHook.ratingConfig.configured
+                    ? "Configure as 5 perguntas desta UEN em Recrutamento > Rating para liberar a conclusão."
+                    : undefined
+                }
                 className="bg-emerald-600 text-white hover:bg-emerald-700"
               >
                 {submittingFin && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -912,6 +1013,8 @@ export default function RelatorioDetalhePage() {
         {zoomPhotoUrl && (
           <div
             onClick={() => setZoomPhotoUrl("")}
+            role="dialog"
+            aria-modal="true"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
           >
             <button

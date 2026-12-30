@@ -2,13 +2,40 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
+import { hasPermission } from "@/lib/access";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 import {
-  sanitizeTrilhaStatus,
-  computeTicketTrilhaState,
-} from "@/lib/solicitacao-trilha";
+  PERMISSAO_ADMIN_TICKETS_GERAL,
+  PERMISSAO_CONTROLAR_STATUS_SOLICITACOES,
+  normalizeTicketAnalistas,
+  hasAnyTicketAnalista,
+  isUserInTicketAnalistas,
+  buildAnalistasUpdateFields,
+} from "@/lib/ticket-analistas";
 
 const MAX_MEDIA_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+const HEARTBEAT_INTERVAL_MS = 15000;
+// Encerra e solicita reconexão limpa antes do limite máximo de 60 min do GCP Cloud Run
+const MAX_STREAM_LIFETIME_MS = 55 * 60 * 1000;
+
+function buildUltimaMensagemPreview({ texto, imagens, arquivos, audio }) {
+  const clean = typeof texto === "string" ? texto.trim() : "";
+  if (clean) {
+    return clean.length > 180 ? `${clean.slice(0, 177)}...` : clean;
+  }
+  if (Array.isArray(imagens) && imagens.length > 0) {
+    return imagens.length > 1 ? `[${imagens.length} imagens]` : "[Imagem]";
+  }
+  if (audio && audio.url) {
+    return "[Áudio]";
+  }
+  if (Array.isArray(arquivos) && arquivos.length > 0) {
+    return arquivos.length > 1
+      ? `[${arquivos.length} arquivos]`
+      : "[Arquivo]";
+  }
+  return "Nova mensagem recebida.";
+}
 
 function sanitizeFileName(name) {
   if (typeof name !== "string" || !name.trim()) return "midia";
@@ -33,10 +60,16 @@ function toIsoStringOrNull(val) {
 }
 
 function inferAutorOrigem(data) {
+  if (String(data?.tipo || "").toLowerCase() === "sistema") {
+    return "sistema";
+  }
   if (typeof data.autorOrigem === "string" && data.autorOrigem.trim()) {
     return data.autorOrigem.trim().toLowerCase();
   }
   const role = String(data.autorRole || "").toLowerCase();
+  if (role === "sistema") {
+    return "sistema";
+  }
   if (role === "cliente" || Boolean(data.autorClienteId)) {
     return "cliente";
   }
@@ -48,14 +81,18 @@ function inferAutorOrigem(data) {
 
 function mapCheckpointDoc(doc) {
   const data = doc.data() || {};
+  const autorOrigem = inferAutorOrigem(data);
   return {
     id: doc.id,
+    tipo: data.tipo || (autorOrigem === "sistema" ? "sistema" : "mensagem"),
+    eventoTipo: data.eventoTipo || null,
+    eventoMeta: data.eventoMeta || null,
     texto: data.texto || "",
     autorUid: data.autorUid || "",
-    autorNome: data.autorNome || "Analista",
+    autorNome: data.autorNome || (autorOrigem === "sistema" ? "Sistema" : "Analista"),
     autorEmail: data.autorEmail || "",
-    autorRole: data.autorRole || "operador",
-    autorOrigem: inferAutorOrigem(data),
+    autorRole: data.autorRole || (autorOrigem === "sistema" ? "sistema" : "operador"),
+    autorOrigem,
     autorCargo: data.autorCargo || "",
     autorTimeCliente: data.autorTimeCliente || "",
     imagens: Array.isArray(data.imagens) ? data.imagens : [],
@@ -63,6 +100,10 @@ function mapCheckpointDoc(doc) {
     audio: data.audio || null,
     replyTo: data.replyTo || null,
     marco: data.marco || null,
+    excluido: Boolean(data.excluido),
+    excluidoEm: toIsoStringOrNull(data.excluidoEm),
+    excluidoPorUid: data.excluidoPorUid || null,
+    excluidoPorNome: data.excluidoPorNome || null,
     criadoEm: toIsoStringOrNull(data.criadoEm),
   };
 }
@@ -140,26 +181,67 @@ export async function GET(request, context) {
     );
   }
 
+  const canAdminTicket = hasPermission(
+    auth.access,
+    PERMISSAO_ADMIN_TICKETS_GERAL,
+    { strict: true }
+  );
+
   const encoder = new TextEncoder();
   let unsubscribe = null;
+  let unsubscribeTicket = null;
   let heartbeatTimer = null;
+  let lifetimeTimer = null;
   let isClosed = false;
 
   const stream = new ReadableStream({
     start(controller) {
+      const cleanup = () => {
+        if (isClosed) return;
+        isClosed = true;
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+        if (lifetimeTimer) {
+          clearTimeout(lifetimeTimer);
+          lifetimeTimer = null;
+        }
+        if (unsubscribe) {
+          unsubscribe();
+          unsubscribe = null;
+        }
+        if (unsubscribeTicket) {
+          unsubscribeTicket();
+          unsubscribeTicket = null;
+        }
+        try {
+          controller.close();
+        } catch {
+          // já fechado
+        }
+      };
+
       const sendEvent = (event, payload) => {
         if (isClosed) return;
         try {
           const msg = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
           controller.enqueue(encoder.encode(msg));
         } catch {
-          // stream encerrada pelo cliente
+          cleanup();
         }
       };
 
-      const collectionRef = adminDb
-        .collection("tickets")
-        .doc(ticketId)
+      // Flush imediato para abrir o canal sem buffering de proxy / Cloud Run
+      try {
+        controller.enqueue(encoder.encode(": stream-open\n\n"));
+      } catch {
+        cleanup();
+        return;
+      }
+
+      const ticketDocRef = adminDb.collection("tickets").doc(ticketId);
+      const collectionRef = ticketDocRef
         .collection("checkpoints")
         .orderBy("criadoEm", "asc");
 
@@ -167,7 +249,9 @@ export async function GET(request, context) {
         (snapshot) => {
           const checkpoints = [];
           snapshot.forEach((doc) => {
-            checkpoints.push(mapCheckpointDoc(doc));
+            const cp = mapCheckpointDoc(doc);
+            if (!canAdminTicket && cp.excluido) return;
+            checkpoints.push(cp);
           });
           sendEvent("checkpoints", { checkpoints });
         },
@@ -182,30 +266,99 @@ export async function GET(request, context) {
         }
       );
 
+      unsubscribeTicket = ticketDocRef.onSnapshot(
+        (docSnap) => {
+          if (!docSnap.exists) return;
+          const data = docSnap.data() || {};
+          const analistas = normalizeTicketAnalistas(data);
+          const analistasFields = buildAnalistasUpdateFields(analistas);
+          const rawCidade = data.cidade || data.estadoCidade?.cidade || "";
+          const rawUf = data.uf || data.estadoCidade?.uf || "";
+          const cidade = typeof rawCidade === "string" ? rawCidade.trim() : "";
+          const uf =
+            typeof rawUf === "string" ? rawUf.trim().toUpperCase() : "";
+          const rawStatusTicket =
+            typeof data.statusTicket === "string" && data.statusTicket.trim()
+              ? data.statusTicket.trim()
+              : typeof data.status === "string" && data.status.trim()
+              ? data.status.trim()
+              : "pendente";
+          const rawStatusConclusao =
+            typeof data.statusConclusao === "string" &&
+            data.statusConclusao.trim()
+              ? data.statusConclusao.trim()
+              : typeof data["statusConclusão"] === "string" &&
+                data["statusConclusão"].trim()
+              ? data["statusConclusão"].trim()
+              : null;
+
+          sendEvent("ticket_meta", {
+            ...analistasFields,
+            titulo: data.titulo || "Sem título informado",
+            clienteId: data.clienteId || "",
+            clienteNome: data.clienteNome || "Cliente não informado",
+            clienteCor: data.clienteCor || "#3b82f6",
+            timeCliente: data.timeCliente || "",
+            cidade,
+            uf,
+            cidadeUf: cidade && uf ? `${cidade} - ${uf}` : cidade || uf || "-",
+            diretoriaId: data.diretoriaId || "",
+            diretoriaNome: data.diretoriaNome || "",
+            uenId: data.uenId || "",
+            uenNome: data.uenNome || "",
+            solicitacaoId: data.solicitacaoId || "",
+            solicitacaoNome: data.solicitacaoNome || data.categoria || "Geral",
+            categoria: data.solicitacaoNome || data.categoria || "Geral",
+            dataAbertura:
+              toIsoStringOrNull(data.dataAbertura) ||
+              toIsoStringOrNull(data.criadoEm),
+            respostas: Array.isArray(data.respostas) ? data.respostas : [],
+            statusTicket: rawStatusTicket,
+            substatusId: data.substatusId || null,
+            substatusNome: data.substatusNome || null,
+            substatusCor: data.substatusCor || null,
+            substatusEtapaId: data.substatusEtapaId || null,
+            statusAntesSuspensao: data.statusAntesSuspensao || null,
+            substatusAntesSuspensao: data.substatusAntesSuspensao || null,
+            statusConclusao: rawStatusConclusao,
+            ultimaAtualizacao:
+              toIsoStringOrNull(data.ultimaAtualizacao) ||
+              toIsoStringOrNull(data.atualizadoEm),
+          });
+        },
+        (err) => {
+          console.error(
+            "[TICKET_META_SSE_ERROR]",
+            err?.code || err?.message
+          );
+        }
+      );
+
       heartbeatTimer = setInterval(() => {
         if (isClosed) return;
         try {
           controller.enqueue(encoder.encode(": keepalive\n\n"));
         } catch {
-          // ignora
+          cleanup();
         }
-      }, 15000);
+      }, HEARTBEAT_INTERVAL_MS);
 
-      request.signal.addEventListener("abort", () => {
-        isClosed = true;
-        if (heartbeatTimer) clearInterval(heartbeatTimer);
-        if (unsubscribe) unsubscribe();
-        try {
-          controller.close();
-        } catch {
-          // já fechado
-        }
-      });
+      lifetimeTimer = setTimeout(() => {
+        sendEvent("reconnect", {
+          reason: "cloud_run_rollover",
+          serverTime: new Date().toISOString(),
+        });
+        cleanup();
+      }, MAX_STREAM_LIFETIME_MS);
+
+      request.signal.addEventListener("abort", cleanup, { once: true });
     },
     cancel() {
       isClosed = true;
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (lifetimeTimer) clearTimeout(lifetimeTimer);
       if (unsubscribe) unsubscribe();
+      if (unsubscribeTicket) unsubscribeTicket();
     },
   });
 
@@ -214,6 +367,7 @@ export async function GET(request, context) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      "Content-Encoding": "none",
       "X-Accel-Buffering": "no",
     },
   });
@@ -258,7 +412,42 @@ export async function POST(request, context) {
     }
 
     const uid = auth.access.uid;
-    const userSnap = await adminDb.collection("usuarios").doc(uid).get();
+    const ticketRef = adminDb.collection("tickets").doc(ticketId);
+    const [ticketSnapPreview, userSnap] = await Promise.all([
+      ticketRef.get(),
+      adminDb.collection("usuarios").doc(uid).get(),
+    ]);
+
+    if (!ticketSnapPreview.exists) {
+      return NextResponse.json(
+        {
+          code: "NOT_FOUND",
+          error: "Solicitação não encontrada no banco de dados.",
+        },
+        { status: 404 }
+      );
+    }
+
+    const ticketPreviewData = ticketSnapPreview.data() || {};
+    const podeControlarStatusSolicitacoes = hasPermission(
+      auth.access,
+      PERMISSAO_CONTROLAR_STATUS_SOLICITACOES,
+      { strict: true }
+    );
+    const usuarioJaAssumiu = isUserInTicketAnalistas(ticketPreviewData, uid);
+    if (!usuarioJaAssumiu && !podeControlarStatusSolicitacoes) {
+      const temAnalista = hasAnyTicketAnalista(ticketPreviewData);
+      return NextResponse.json(
+        {
+          code: temAnalista ? "FORBIDDEN" : "ASSUME_REQUIRED",
+          error: temAnalista
+            ? "Apenas quem assumiu a tratativa ou possui a permissão controlar_status_solicitacoes pode enviar mensagens neste ticket."
+            : "Assuma a tratativa do ticket antes de enviar mensagens no chat.",
+        },
+        { status: 403 }
+      );
+    }
+
     const userData = userSnap.exists ? userSnap.data() || {} : {};
     const autorNome = userData.nome || userData.email || "Analista";
     const autorEmail = userData.email || "";
@@ -453,63 +642,33 @@ export async function POST(request, context) {
       criadoEm: agora,
     };
 
-    const ticketRef = adminDb.collection("tickets").doc(ticketId);
     const checkpointRef = await ticketRef
       .collection("checkpoints")
       .add(checkpointData);
 
-    // Atualiza a data de última atualização do ticket (e vincula o analista caso ainda não haja tratadoPorUid)
-    const ticketSnap = await ticketRef.get();
-    const ticketData = ticketSnap.exists ? ticketSnap.data() || {} : {};
-    const ticketUpdate = {
-      ultimaAtualizacao: agora,
-      atualizadoEm: agora,
-    };
-    if (!ticketData.tratadoPorUid) {
-      ticketUpdate.tratadoPorUid = uid;
-      ticketUpdate.tratadoPorNome = autorNome;
-    }
-    if (
-      !ticketData.statusTicket ||
-      ticketData.statusTicket === "pendente" ||
-      ticketData.statusTicket === "aberto"
-    ) {
-      let trilhaStatusModelo = { ativa: false, etapas: [] };
-      if (ticketData.solicitacaoId) {
-        const solicSnap = await adminDb
-          .collection("config_solicitacoes")
-          .doc(ticketData.solicitacaoId)
-          .get();
-        if (solicSnap.exists) {
-          trilhaStatusModelo = sanitizeTrilhaStatus(
-            solicSnap.data()?.trilhaStatus
-          );
-        }
-      }
+    // Atualiza a data de última atualização e prévia da última mensagem do ticket
+    await adminDb.runTransaction(async (tx) => {
+      const ticketSnap = await tx.get(ticketRef);
+      if (!ticketSnap.exists) return;
 
-      const trilhaState = computeTicketTrilhaState({
-        trilhaStatus: trilhaStatusModelo,
-        ticket: ticketData,
+      tx.update(ticketRef, {
+        ultimaAtualizacao: agora,
+        atualizadoEm: agora,
+        ultimaMensagem: {
+          id: checkpointRef.id,
+          texto: buildUltimaMensagemPreview({
+            texto,
+            imagens: imagensSalvas,
+            arquivos: arquivosSalvos,
+            audio: audioSalvo,
+          }),
+          autorUid: uid,
+          autorNome,
+          autorOrigem,
+          criadoEm: agora,
+        },
       });
-
-      if (trilhaState.autoPromoteOnAssume) {
-        const { etapa, opcao } = trilhaState.autoPromoteOnAssume;
-        if (trilhaState.isPersonalizada) {
-          ticketUpdate.statusTicket = opcao.statusMacro;
-          ticketUpdate.status = opcao.statusMacro;
-          ticketUpdate.substatusId = opcao.id;
-          ticketUpdate.substatusNome = opcao.nome;
-          ticketUpdate.substatusCor = opcao.cor;
-          ticketUpdate.substatusEtapaId = etapa.id;
-        } else {
-          const nextVal = opcao.ticketStatusValue || "em tratativa";
-          ticketUpdate.statusTicket = nextVal;
-          ticketUpdate.status = nextVal;
-        }
-      }
-    }
-
-    await ticketRef.update(ticketUpdate);
+    });
 
     await auditLog("ticket_checkpoint_criado", {
       ip,
@@ -528,15 +687,6 @@ export async function POST(request, context) {
           id: checkpointRef.id,
           ...checkpointData,
           criadoEm: agora.toDate().toISOString(),
-        },
-        ticketStatusUpdate: {
-          tratadoPorUid: ticketUpdate.tratadoPorUid ?? undefined,
-          tratadoPorNome: ticketUpdate.tratadoPorNome ?? undefined,
-          statusTicket: ticketUpdate.statusTicket ?? undefined,
-          substatusId: ticketUpdate.substatusId ?? undefined,
-          substatusNome: ticketUpdate.substatusNome ?? undefined,
-          substatusCor: ticketUpdate.substatusCor ?? undefined,
-          substatusEtapaId: ticketUpdate.substatusEtapaId ?? undefined,
         },
       },
       { status: 201 }
@@ -585,7 +735,7 @@ export async function PATCH(request, context) {
     const ticketId = resolvedParams?.id?.trim();
 
     const body = await request.json();
-    const { checkpointId, marco } = body ?? {};
+    const { checkpointId, marco, restaurar } = body ?? {};
 
     if (!ticketId || !checkpointId || typeof checkpointId !== "string") {
       return NextResponse.json(
@@ -595,6 +745,56 @@ export async function PATCH(request, context) {
         },
         { status: 400 }
       );
+    }
+
+    const cpRef = adminDb
+      .collection("tickets")
+      .doc(ticketId)
+      .collection("checkpoints")
+      .doc(checkpointId.trim());
+
+    if (restaurar === true) {
+      if (
+        !hasPermission(auth.access, PERMISSAO_ADMIN_TICKETS_GERAL, {
+          strict: true,
+        })
+      ) {
+        return NextResponse.json(
+          {
+            code: "FORBIDDEN",
+            error: "Você não tem permissão para restaurar mensagens excluídas.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const cpSnap = await cpRef.get();
+      if (!cpSnap.exists) {
+        return NextResponse.json(
+          { code: "NOT_FOUND", error: "Mensagem não encontrada." },
+          { status: 404 }
+        );
+      }
+
+      await cpRef.update({
+        excluido: false,
+        excluidoEm: null,
+        excluidoPorUid: null,
+        excluidoPorNome: null,
+      });
+
+      await auditLog("ticket_checkpoint_restaurado", {
+        ip,
+        restauradoPorUid: auth.access.uid,
+        ticketId,
+        checkpointId: checkpointId.trim(),
+      });
+
+      return NextResponse.json({
+        success: true,
+        checkpointId: checkpointId.trim(),
+        excluido: false,
+      });
     }
 
     const sanitizedMarco =
@@ -608,14 +808,9 @@ export async function PATCH(request, context) {
           }
         : null;
 
-    await adminDb
-      .collection("tickets")
-      .doc(ticketId)
-      .collection("checkpoints")
-      .doc(checkpointId.trim())
-      .update({
-        marco: sanitizedMarco,
-      });
+    await cpRef.update({
+      marco: sanitizedMarco,
+    });
 
     await auditLog("ticket_checkpoint_marco_atualizado", {
       ip,
@@ -635,6 +830,120 @@ export async function PATCH(request, context) {
       {
         code: "SERVER_ERROR",
         error: "Não foi possível atualizar o marco do checkpoint.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/tickets/interno/tratativas/[id]/chat -> Soft delete de mensagem (apenas admin_tickets_geral)
+export async function DELETE(request, context) {
+  const ip = getClientIp(request);
+
+  try {
+    if (!isSameOrigin(request)) {
+      return NextResponse.json(
+        { code: "FORBIDDEN", error: "Origem da requisição não autorizada." },
+        { status: 403 }
+      );
+    }
+
+    const auth = await authorize({
+      rota: "tickets-interno-tratativas",
+      acao: PERMISSAO_ADMIN_TICKETS_GERAL,
+      strict: true,
+      request,
+    });
+    if (!auth.ok) return auth.response;
+
+    if (!adminDb) {
+      return NextResponse.json(
+        {
+          code: "SERVER_ERROR",
+          error: "Serviço de banco de dados indisponível.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const resolvedParams = await context.params;
+    const ticketId = resolvedParams?.id?.trim();
+
+    let checkpointId =
+      new URL(request.url).searchParams.get("checkpointId")?.trim() || "";
+    if (!checkpointId) {
+      try {
+        const body = await request.json();
+        checkpointId =
+          typeof body?.checkpointId === "string"
+            ? body.checkpointId.trim()
+            : "";
+      } catch {
+        // sem body JSON
+      }
+    }
+
+    if (!ticketId || !checkpointId) {
+      return NextResponse.json(
+        {
+          code: "INVALID_INPUT",
+          error: "Identificadores do ticket e da mensagem são obrigatórios.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const uid = auth.access.uid;
+    const cpRef = adminDb
+      .collection("tickets")
+      .doc(ticketId)
+      .collection("checkpoints")
+      .doc(checkpointId);
+
+    const [cpSnap, userSnap] = await Promise.all([
+      cpRef.get(),
+      adminDb.collection("usuarios").doc(uid).get(),
+    ]);
+
+    if (!cpSnap.exists) {
+      return NextResponse.json(
+        { code: "NOT_FOUND", error: "Mensagem não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const userName = userData.nome || userData.email || "Administrador";
+    const agora = Timestamp.now();
+
+    await cpRef.update({
+      excluido: true,
+      excluidoEm: agora,
+      excluidoPorUid: uid,
+      excluidoPorNome: userName,
+    });
+
+    await auditLog("ticket_checkpoint_excluido", {
+      ip,
+      excluidoPorUid: uid,
+      ticketId,
+      checkpointId,
+    });
+
+    return NextResponse.json({
+      success: true,
+      checkpointId,
+      excluido: true,
+      excluidoEm: agora.toDate().toISOString(),
+      excluidoPorUid: uid,
+      excluidoPorNome: userName,
+    });
+  } catch (error) {
+    console.error("[TICKET_CHAT_DELETE]", error?.code || error?.message);
+    return NextResponse.json(
+      {
+        code: "SERVER_ERROR",
+        error: "Não foi possível excluir a mensagem.",
       },
       { status: 500 }
     );

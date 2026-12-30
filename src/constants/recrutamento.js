@@ -113,3 +113,104 @@ export function getStatusRecrutamentoBadgeClass(statusId) {
       return "border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
   }
 }
+
+// --- Solicitações de Apoio (origem SGR -> Recrutamento) ---
+
+export const APOIO_STATUS_LIST = [
+  {
+    id: "solicitado",
+    label: "Solicitado",
+    subtitulo: "Demanda aberta aguardando análise",
+    requiresSubstatus: false,
+    dotClass: "bg-amber-500",
+    headerBorderClass: "border-t-amber-500",
+    dropHighlightClass:
+      "border-amber-500/70 bg-amber-500/5 ring-2 ring-amber-500/25 dark:border-amber-400/60 dark:bg-amber-500/10",
+    badgeClass:
+      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  },
+  {
+    id: "em_buscas",
+    label: "Em buscas",
+    subtitulo: "Equipe buscando agente na localidade",
+    requiresSubstatus: false,
+    dotClass: "bg-sky-500",
+    headerBorderClass: "border-t-sky-500",
+    dropHighlightClass:
+      "border-sky-500/70 bg-sky-500/5 ring-2 ring-sky-500/25 dark:border-sky-400/60 dark:bg-sky-500/10",
+    badgeClass:
+      "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  },
+  {
+    id: "recrutado",
+    label: "Recrutado",
+    subtitulo: "Agente localizado e captado",
+    requiresSubstatus: true,
+    dotClass: "bg-emerald-500",
+    headerBorderClass: "border-t-emerald-500",
+    dropHighlightClass:
+      "border-emerald-500/70 bg-emerald-500/5 ring-2 ring-emerald-500/25 dark:border-emerald-400/60 dark:bg-emerald-500/10",
+    badgeClass:
+      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  {
+    id: "insucesso",
+    label: "Insucesso",
+    subtitulo: "Solicitação encerrada sem captação",
+    requiresSubstatus: true,
+    dotClass: "bg-red-500",
+    headerBorderClass: "border-t-red-500",
+    dropHighlightClass:
+      "border-red-500/70 bg-red-500/5 ring-2 ring-red-500/25 dark:border-red-400/60 dark:bg-red-500/10",
+    badgeClass:
+      "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400",
+  },
+];
+
+export const APOIO_STATUS_MAP = Object.fromEntries(
+  APOIO_STATUS_LIST.map((s) => [s.id, s])
+);
+
+export const APOIO_SUBSTATUS_BY_STATUS = {
+  recrutado: [
+    {
+      id: "recrutamento_ativo",
+      label: "Recrutamento ativo",
+      description: "Prospecção ativa realizada pelo time de recrutamento",
+      badgeClass:
+        "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    },
+    {
+      id: "recrutamento_passivo",
+      label: "Recrutamento passivo",
+      description: "Captação por indicação ou contato espontâneo na região",
+      badgeClass:
+        "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
+    },
+  ],
+  insucesso: [
+    {
+      id: "sem_agentes_localizados",
+      label: "Sem agentes localizados",
+      description: "Nenhum agente disponível localizado na região",
+      badgeClass:
+        "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400",
+    },
+    {
+      id: "prazo_excedido",
+      label: "Prazo excedido",
+      description: "Tempo limite da solicitação ultrapassado",
+      badgeClass:
+        "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300",
+    },
+  ],
+};
+
+export const TODOS_APOIO_SUBSTATUS = [
+  ...APOIO_SUBSTATUS_BY_STATUS.recrutado,
+  ...APOIO_SUBSTATUS_BY_STATUS.insucesso,
+];
+
+export const APOIO_SUBSTATUS_MAP = Object.fromEntries(
+  TODOS_APOIO_SUBSTATUS.map((s) => [s.id, s])
+);

@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb, FieldValue, Timestamp } from "@/lib/firebase";
+import { adminAuth, adminDb, adminStorage, FieldValue, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { canAccessRoute, invalidateAccessCache } from "@/lib/access";
+import {
+  deleteStorageFileBestEffort,
+  resolveStorageBucket,
+  uploadAvatarBufferToStorage,
+  validateAvatarUploadFile,
+} from "@/lib/avatar-server";
 import {
   USUARIOS_INTERNOS_COLLECTION,
   USUARIOS_CLIENTES_COLLECTION,
   getUsuarioDocSnapshot,
+  resolveTipoUsuario,
 } from "@/lib/usuarios-collections";
 import { sanitizeClientGroupPermissoes } from "@/lib/client-access-routes";
 import { auditLog, getClientIp, isSameOrigin, maskEmail } from "@/lib/security";
@@ -21,21 +28,6 @@ function getRouteIdForTipo(tipo) {
   if (tipo === "cliente") return "gerencia-usuarios-clientes";
   if (tipo === "prestador") return "gerencia-usuarios-prestadores";
   return "gerencia-usuarios-internos";
-}
-
-function resolveTipoUsuario(authUser, fsData = {}) {
-  const claimRole = authUser?.customClaims?.role;
-  if (fsData?.tipoUsuario === "prestador" || claimRole === "prestador") {
-    return "prestador";
-  }
-  if (
-    Boolean(fsData?.clienteId) ||
-    claimRole === "cliente" ||
-    fsData?.tipoUsuario === "cliente"
-  ) {
-    return "cliente";
-  }
-  return "interno";
 }
 
 async function listAllAuthUsers() {
@@ -194,6 +186,12 @@ function sanitizeNotificacoes(raw, existing = {}) {
     base.octadesk = false;
   }
 
+  if (typeof input.tickets === "boolean") {
+    base.tickets = input.tickets;
+  } else if (typeof base.tickets !== "boolean") {
+    base.tickets = false;
+  }
+
   return base;
 }
 
@@ -268,7 +266,7 @@ function serializeUsuario(authUser, fsData = {}, clientGroupsMap = null) {
 // ?scope=uens -> lista UENs e diretorias sob demanda (exclusivo para rota de usuários internos)
 export async function GET(request) {
   try {
-    const auth = await authorize({ rota: "gerencia-usuarios", request });
+    const auth = await authorize({ rota: "gerencia", request });
     if (!auth.ok) return auth.response;
 
     if (!adminAuth || !adminDb) {
@@ -507,7 +505,7 @@ export async function POST(request) {
     }
 
     const auth = await authorize({
-      rota: "gerencia-usuarios",
+      rota: "gerencia",
       acao: "criar_usuario",
       strict: true,
       request,
@@ -524,7 +522,37 @@ export async function POST(request) {
       );
     }
 
-    const body = await request.json();
+    let body = null;
+    let avatarFile = null;
+    const contentType = request.headers.get("content-type") || "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const rawPayload = formData.get("payload");
+      if (typeof rawPayload === "string" && rawPayload.trim()) {
+        try {
+          body = JSON.parse(rawPayload);
+        } catch {
+          return NextResponse.json(
+            {
+              code: "INVALID_INPUT",
+              title: "Dados inválidos",
+              error: "Formato inválido para os dados do usuário.",
+            },
+            { status: 400 }
+          );
+        }
+      } else {
+        body = {};
+      }
+      const candidateFile = formData.get("avatar") || formData.get("file");
+      if (candidateFile && typeof candidateFile.arrayBuffer === "function") {
+        avatarFile = candidateFile;
+      }
+    } else {
+      body = await request.json();
+    }
+
     const {
       tipo,
       nome,
@@ -557,6 +585,60 @@ export async function POST(request) {
         { code: "FORBIDDEN", error: "Você não tem acesso a este módulo." },
         { status: 403 }
       );
+    }
+
+    let pendingAvatar = null;
+    if (avatarFile) {
+      if (targetTipo !== "interno") {
+        return NextResponse.json(
+          {
+            code: "INVALID_INPUT",
+            title: "Tipo incompatível",
+            error:
+              "O envio de foto no cadastro é permitido apenas para usuários internos.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!adminStorage) {
+        return NextResponse.json(
+          {
+            code: "SERVER_ERROR",
+            error: "Serviço de Storage indisponível no momento.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const bucket = resolveStorageBucket();
+      if (!bucket) {
+        return NextResponse.json(
+          {
+            code: "SERVER_ERROR",
+            error: "Bucket de Storage não configurado no servidor.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const validation = await validateAvatarUploadFile(avatarFile);
+      if (!validation.ok) {
+        return NextResponse.json(
+          {
+            code: validation.code,
+            title: "Foto inválida",
+            error: validation.error,
+          },
+          { status: validation.status }
+        );
+      }
+
+      pendingAvatar = {
+        bucket,
+        buffer: validation.buffer,
+        detected: validation.detected,
+      };
     }
 
     if (
@@ -674,6 +756,39 @@ export async function POST(request) {
       role: normalizedRole,
     });
 
+    let avatarFields = {};
+    let avatarWarning = null;
+    if (pendingAvatar) {
+      let uploaded = null;
+      try {
+        uploaded = await uploadAvatarBufferToStorage({
+          bucket: pendingAvatar.bucket,
+          uid: userRecord.uid,
+          buffer: pendingAvatar.buffer,
+          detected: pendingAvatar.detected,
+          updatedByUid: auth.access.uid,
+        });
+        await adminAuth.updateUser(userRecord.uid, { photoURL: uploaded.url });
+        avatarFields = {
+          avatarUrl: uploaded.url,
+          avatarStoragePath: uploaded.storagePath,
+        };
+      } catch (avatarErr) {
+        if (uploaded?.storagePath) {
+          await deleteStorageFileBestEffort(
+            pendingAvatar.bucket,
+            uploaded.storagePath
+          );
+        }
+        console.error(
+          "[GERENCIA_USUARIOS_POST_AVATAR]",
+          avatarErr?.code || avatarErr?.message
+        );
+        avatarWarning =
+          "O usuário foi cadastrado, mas não foi possível salvar a foto no Storage.";
+      }
+    }
+
     const targetCollection =
       targetTipo === "cliente"
         ? USUARIOS_CLIENTES_COLLECTION
@@ -689,6 +804,7 @@ export async function POST(request) {
       cargo: normalizedCargo,
       ...clienteFields,
       ...uenFields,
+      ...avatarFields,
       ...(targetTipo === "interno" ? { notificacoes: notificacoesMap } : {}),
       criadoEm: criadoEmTimestamp,
     };
@@ -714,6 +830,7 @@ export async function POST(request) {
       email: maskEmail(normalizedEmail),
       role: normalizedRole,
       cargo: normalizedCargo,
+      hasAvatar: Boolean(avatarFields.avatarUrl),
       ...clienteFields,
       ...uenFields,
     });
@@ -722,6 +839,7 @@ export async function POST(request) {
       {
         success: true,
         defaultPassword,
+        ...(avatarWarning ? { avatarWarning } : {}),
         usuario: {
           uid: userRecord.uid,
           tipoUsuario: targetTipo,
@@ -733,6 +851,7 @@ export async function POST(request) {
           grupoAcessoNome: resolvedGrupoCliente?.nome || null,
           grupoPermissoes: resolvedGrupoCliente?.permissoes || [],
           ...uenFields,
+          avatarUrl: avatarFields.avatarUrl || "",
           ...(targetTipo === "interno" ? { notificacoes: notificacoesMap } : {}),
           disabled: false,
           criadoEm: criadoEmTimestamp.toDate().toISOString(),
@@ -789,7 +908,7 @@ export async function PATCH(request) {
       );
     }
 
-    const baseAuth = await authorize({ rota: "gerencia-usuarios", request });
+    const baseAuth = await authorize({ rota: "gerencia", request });
     if (!baseAuth.ok) return baseAuth.response;
 
     if (!adminAuth || !adminDb) {
@@ -848,7 +967,7 @@ export async function PATCH(request) {
 
     if (isTogglingBlock) {
       const blockAuth = await authorize({
-        rota: "gerencia-usuarios",
+        rota: "gerencia",
         acao: "bloquear_usuarios",
         strict: true,
         request,
@@ -858,7 +977,7 @@ export async function PATCH(request) {
 
     if (isEditingUser) {
       const editAuth = await authorize({
-        rota: "gerencia-usuarios",
+        rota: "gerencia",
         acao: "editar_usuario",
         strict: true,
         request,

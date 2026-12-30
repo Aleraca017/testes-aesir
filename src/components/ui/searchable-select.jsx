@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronsUpDown, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 /**
  * SearchableSelect / Combobox
@@ -101,6 +102,11 @@ export function SearchableSelect({
   }, [open]);
 
   // Fecha ao clicar fora
+  useEscapeToClose(open, () => {
+    setOpen(false);
+    setSearch("");
+  });
+
   React.useEffect(() => {
     if (!open) return;
 
@@ -114,18 +120,9 @@ export function SearchableSelect({
       }
     }
 
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setSearch("");
-      }
-    }
-
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
 

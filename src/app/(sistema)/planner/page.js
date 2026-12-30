@@ -63,6 +63,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const COLUNAS_KANBAN = [
   {
@@ -614,23 +615,22 @@ export default function PlannerPage() {
   }, [apiFetch]);
 
   // Fecha modais de movimentação e revisão ao pressionar ESC
-  useEffect(() => {
-    if (!moveModal && !reviewModal) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        if (moveModal && !submittingMove) {
-          setMoveModal(null);
-          setMoveMensagem("");
-        }
-        if (reviewModal && !submittingReview) {
-          setReviewModal(null);
-          setReviewMotivo("");
-        }
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [moveModal, submittingMove, reviewModal, submittingReview]);
+  useEscapeToClose(
+    Boolean(moveModal),
+    () => {
+      setMoveModal(null);
+      setMoveMensagem("");
+    },
+    { enabled: !submittingMove }
+  );
+  useEscapeToClose(
+    Boolean(reviewModal),
+    () => {
+      setReviewModal(null);
+      setReviewMotivo("");
+    },
+    { enabled: !submittingReview }
+  );
 
   // Opções dinâmicas de Diretorias e UENs conforme os usuários criadores das demandas
   const opcoesDiretorias = useMemo(() => {
@@ -1656,6 +1656,7 @@ export default function PlannerPage() {
     <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 py-8 space-y-6">
       {/* CABEÇALHO */}
       <motion.div
+        data-tour="planner-cabecalho"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
@@ -1676,7 +1677,10 @@ export default function PlannerPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          data-tour="planner-acoes"
+          className="flex flex-wrap items-center gap-2.5"
+        >
           <Button
             type="button"
             variant="outline"
@@ -1730,7 +1734,10 @@ export default function PlannerPage() {
       )}
 
       {/* INDICADORES POR ETAPA (CLICÁVEIS) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div
+        data-tour="planner-indicadores"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      >
         {COLUNAS_KANBAN.map((col, idx) => {
           const ColIcon = col.icone;
           const qtd = contadores[col.id] || 0;
@@ -1782,7 +1789,10 @@ export default function PlannerPage() {
       </div>
 
       {/* BARRA DE ABAS + FILTROS */}
-      <Card className="border-zinc-200/90 dark:border-zinc-800/80">
+      <Card
+        data-tour="planner-filtros"
+        className="border-zinc-200/90 dark:border-zinc-800/80"
+      >
         <CardContent className="p-3 sm:p-4 space-y-3.5">
           {/* Navegação das Abas solicitadas + Visão Kanban Completa */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
@@ -1982,7 +1992,10 @@ export default function PlannerPage() {
         </div>
       ) : activeTab === "kanban" ? (
         /* VISÃO KANBAN INTERATIVA (5 COLUNAS) */
-        <div className="flex gap-4 overflow-x-auto pb-4 items-stretch">
+        <div
+          data-tour="planner-quadro"
+          className="flex gap-4 overflow-x-auto pb-4 items-stretch"
+        >
           {COLUNAS_KANBAN.map((col) => {
             const ColIcon = col.icone;
             const lista = demandasPorStatus[col.id] || [];
@@ -2094,6 +2107,7 @@ export default function PlannerPage() {
       ) : (
         /* VISÃO FOCADA DE UMA DAS 5 ABAS */
         <motion.div
+          data-tour="planner-lista"
           key={activeTab}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}

@@ -278,7 +278,10 @@ export default function RhHistoricoTrocasPage() {
         transition={{ duration: 0.25 }}
         className="flex flex-col gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-3.5 shadow-sm dark:border-zinc-800/90 dark:bg-zinc-950/95 xl:flex-row xl:items-center xl:justify-between"
       >
-        <div className="flex items-center gap-2.5">
+        <div
+          data-tour="rh-historico-trocas-header"
+          className="flex items-center gap-2.5"
+        >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
             <History className="h-4 w-4" />
           </div>
@@ -296,7 +299,10 @@ export default function RhHistoricoTrocasPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          data-tour="rh-historico-trocas-filtros"
+          className="flex flex-wrap items-center gap-2.5"
+        >
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
             <Input
@@ -379,6 +385,7 @@ export default function RhHistoricoTrocasPage() {
 
       {/* Tabela de Trocas Aprovadas */}
       <motion.div
+        data-tour="rh-historico-trocas-tabela"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, delay: 0.04 }}

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   History,
@@ -13,10 +13,13 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Check,
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  SlidersHorizontal,
+  Filter,
+  RotateCcw,
+  ArrowDownUp,
   X,
   Clock,
   Plus,
@@ -24,7 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -42,6 +45,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Tooltip } from "@/components/ui/tooltip";
+import {
+  HeaderFilterPopover,
+  SingleSelectHeaderFilterContent,
+  TableFilterChip,
+} from "@/components/ui/table-header-filter";
+import { AcessosDashboard } from "@/components/inteligencia/telecom/tecnicos/acessos-dashboard";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 
@@ -64,11 +74,57 @@ const TIPOS_SERVICO = [
   "Swap",
 ];
 
-const APROVACAO_OPCOES = [
-  { value: "", label: "Todos os status" },
+const TURNO_OPCOES = [
+  { value: "Madrugada", label: "Madrugada", description: "00h–06h" },
+  { value: "Manhã", label: "Manhã", description: "06h–12h" },
+  { value: "Tarde", label: "Tarde", description: "12h–18h" },
+  { value: "Noite", label: "Noite", description: "18h–00h" },
+];
+
+const SAIDA_OPCOES = [
+  { value: "true", label: "Em andamento" },
+  { value: "false", label: "Finalizados" },
+];
+
+const STATUS_OPCOES = [
   { value: "true", label: "Aprovados" },
   { value: "false", label: "Não aprovados" },
 ];
+
+const ABERTURA_OPCOES = [
+  { value: "false", label: "Sem erro" },
+  { value: "true", label: "Com erro na abertura" },
+];
+
+const SORT_OPCOES = [
+  { value: "entrada_desc", label: "Entrada mais recente" },
+  { value: "entrada_asc", label: "Entrada mais antiga" },
+];
+
+const PERIODO_PRESET_OPCOES = [
+  { value: "7", label: "7d" },
+  { value: "30", label: "30d" },
+  { value: "90", label: "90d" },
+  { value: "all", label: "Todos" },
+];
+
+function mergeDistinctNames(prevList = [], incoming = []) {
+  const seen = new Set(prevList.map((n) => n.toLocaleLowerCase("pt-BR")));
+  let changed = false;
+  const next = [...prevList];
+  for (const raw of incoming) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLocaleLowerCase("pt-BR");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(trimmed);
+    changed = true;
+  }
+  if (!changed) return prevList;
+  return next.sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
 
 const MESES_PT = [
   "Janeiro",
@@ -116,6 +172,47 @@ function toYmd(date) {
   return `${y}-${m}-${d}`;
 }
 
+function getPresetRangeYmd(days) {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - Math.max(0, Number(days) - 1));
+  return { start: toYmd(start), end: toYmd(end) };
+}
+
+function appendAccessFilterParams(params, f = {}) {
+  if (f.siteId) params.set("siteId", f.siteId);
+  if (f.tecnicoId) params.set("tecnicoId", f.tecnicoId);
+  if (f.msan && String(f.msan).trim()) {
+    params.set("msan", String(f.msan).trim());
+  }
+  if (f.credencial && String(f.credencial).trim()) {
+    params.set("credencial", String(f.credencial).trim());
+  }
+  if (f.tipoCredencial) params.set("tipoCredencial", f.tipoCredencial);
+  if (f.tipoServico) params.set("tipoServico", f.tipoServico);
+  if (f.empresa) params.set("empresa", f.empresa);
+  if (f.turno) params.set("turno", f.turno);
+  if (f.aprovado) params.set("aprovado", f.aprovado);
+  if (f.erro) params.set("erro", f.erro);
+  if (f.emAndamento) params.set("emAndamento", f.emAndamento);
+}
+
+function hasAnySecondaryFilter(f = {}) {
+  return Boolean(
+    f.siteId ||
+      f.tecnicoId ||
+      (f.msan && String(f.msan).trim()) ||
+      (f.credencial && String(f.credencial).trim()) ||
+      f.tipoCredencial ||
+      f.tipoServico ||
+      f.empresa ||
+      f.turno ||
+      f.aprovado ||
+      f.erro ||
+      f.emAndamento
+  );
+}
+
 function isoToLocalInput(iso) {
   if (!iso) return "";
   const d = new Date(iso);
@@ -144,232 +241,550 @@ function formatDocumento(doc) {
   return clean;
 }
 
-function DateRangePicker({ startDate, endDate, onChange }) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef(null);
-  const now = new Date();
-  const [viewYear, setViewYear] = useState(now.getFullYear());
-  const [viewMonth, setViewMonth] = useState(now.getMonth());
+function MsanHeaderFilterContent({
+  value = "",
+  suggestions = [],
+  loading = false,
+  onApply,
+  onClear,
+  onClose,
+}) {
+  const [draft, setDraft] = useState(value);
 
-  useEffect(() => {
-    if (!open) return;
-    function handleOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-      }
-    }
-    function handleEsc(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [open]);
+  const filteredSuggestions = useMemo(() => {
+    const q = draft.trim().toLocaleLowerCase("pt-BR");
+    if (!q) return suggestions;
+    return suggestions.filter((item) =>
+      item.toLocaleLowerCase("pt-BR").includes(q)
+    );
+  }, [suggestions, draft]);
 
-  const handleDayClick = (day) => {
-    const clicked = toYmd(new Date(viewYear, viewMonth, day));
-    if (!startDate || (startDate && endDate)) {
-      onChange({ start: clicked, end: "" });
-    } else if (clicked < startDate) {
-      onChange({ start: clicked, end: startDate });
-    } else {
-      onChange({ start: startDate, end: clicked });
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onApply(draft.trim());
+    onClose();
   };
 
-  const applyPreset = (daysBack) => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - daysBack);
-    onChange({ start: toYmd(start), end: toYmd(end) });
-    setOpen(false);
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+          Filtrar por MSAN
+        </span>
+        {(value || draft) && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft("");
+              onClear();
+            }}
+            className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
+        <div className="relative flex-1 min-w-0">
+          <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Digite o MSAN..."
+            className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-7 text-xs font-mono text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 placeholder:font-sans focus:outline-none focus:ring-1 focus:ring-blue-500"
+          />
+          {draft && (
+            <button
+              type="button"
+              onClick={() => setDraft("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+        <Button
+          type="submit"
+          size="sm"
+          className="h-8 px-2.5 text-xs bg-blue-600 text-white hover:bg-blue-700 shrink-0"
+        >
+          Aplicar
+        </Button>
+      </form>
+
+      <div className="max-h-48 overflow-y-auto space-y-0.5 pr-0.5">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-4 text-xs text-zinc-500 dark:text-zinc-400">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+            <span>Carregando MSANs...</span>
+          </div>
+        ) : filteredSuggestions.length === 0 ? (
+          <p className="py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            Nenhum MSAN sugerido.
+          </p>
+        ) : (
+          filteredSuggestions.map((msan) => {
+            const selected =
+              value.trim().toLocaleLowerCase("pt-BR") ===
+              msan.toLocaleLowerCase("pt-BR");
+            return (
+              <button
+                key={msan}
+                type="button"
+                onClick={() => {
+                  if (selected) {
+                    setDraft("");
+                    onClear();
+                  } else {
+                    setDraft(msan);
+                    onApply(msan);
+                  }
+                  onClose();
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-mono transition-colors cursor-pointer",
+                  selected
+                    ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold"
+                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                )}
+              >
+                <span className="truncate">{msan}</span>
+                {selected && (
+                  <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          className="h-7 px-2.5 text-xs"
+        >
+          Fechar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CredencialHeaderFilterContent({
+  credencialValue = "",
+  tipoValue = "",
+  onApplyCredencial,
+  onToggleTipo,
+  onClearAll,
+  onClose,
+}) {
+  const [draft, setDraft] = useState(credencialValue);
+  const hasAny = Boolean(credencialValue || tipoValue || draft);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    onApplyCredencial(draft.trim());
+    onClose();
   };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+          Filtrar por Credencial
+        </span>
+        {hasAny && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft("");
+              onClearAll();
+            }}
+            className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-1.5">
+        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+          Código ou busca
+        </span>
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1 min-w-0">
+            <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Código da credencial..."
+              className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-7 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            {draft && (
+              <button
+                type="button"
+                onClick={() => setDraft("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            className="h-8 px-2.5 text-xs bg-blue-600 text-white hover:bg-blue-700 shrink-0"
+          >
+            Aplicar
+          </Button>
+        </div>
+      </form>
+
+      <div className="space-y-1">
+        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+          Tipo de Credencial
+        </span>
+        <div className="space-y-0.5">
+          {TIPOS_CREDENCIAL.map((tipo) => {
+            const selected = tipoValue === tipo;
+            return (
+              <button
+                key={tipo}
+                type="button"
+                onClick={() => onToggleTipo(selected ? "" : tipo)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer",
+                  selected
+                    ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold"
+                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                )}
+              >
+                <span>{tipo}</span>
+                {selected && (
+                  <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          className="h-7 px-2.5 text-xs"
+        >
+          Fechar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function EntradaHeaderFilterContent({
+  dataInicio = "",
+  dataFim = "",
+  isCustomDateZoom = false,
+  selectedPreset = "30",
+  turnoValue = "",
+  sortBy = "entrada_desc",
+  onSelectRange,
+  onSelectPreset,
+  onToggleTurno,
+  onChangeSort,
+  onClearAll,
+  onClose,
+}) {
+  const initialRefDate = useMemo(() => {
+    if (isCustomDateZoom && /^\d{4}-\d{2}-\d{2}$/.test(dataInicio)) {
+      const [y, m] = dataInicio.split("-").map(Number);
+      return { year: y, month: m - 1 };
+    }
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  }, [isCustomDateZoom, dataInicio]);
+
+  const [viewYear, setViewYear] = useState(initialRefDate.year);
+  const [viewMonth, setViewMonth] = useState(initialRefDate.month);
+  const [draftStart, setDraftStart] = useState(
+    isCustomDateZoom ? dataInicio : ""
+  );
+  const [draftEnd, setDraftEnd] = useState(isCustomDateZoom ? dataFim : "");
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
 
-  const labelText =
-    startDate && endDate
-      ? `${formatYmdBr(startDate)} → ${formatYmdBr(endDate)}`
-      : startDate
-      ? `${formatYmdBr(startDate)} → Selecione fim`
-      : "Selecionar período (De - Até)...";
+  const handleDayClick = (day) => {
+    const clicked = toYmd(new Date(viewYear, viewMonth, day));
+    if (!draftStart || (draftStart && draftEnd)) {
+      setDraftStart(clicked);
+      setDraftEnd("");
+    } else if (clicked < draftStart) {
+      const nextStart = clicked;
+      const nextEnd = draftStart;
+      setDraftStart(nextStart);
+      setDraftEnd(nextEnd);
+      onSelectRange({ dataInicio: nextStart, dataFim: nextEnd });
+    } else {
+      setDraftEnd(clicked);
+      onSelectRange({ dataInicio: draftStart, dataFim: clicked });
+    }
+  };
+
+  const hasAnyActive = Boolean(
+    isCustomDateZoom || draftStart || turnoValue || sortBy !== "entrada_desc"
+  );
 
   return (
-    <div ref={containerRef} className="relative w-full">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn(
-          "flex h-10 w-full items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900 shadow-xs transition-all hover:border-blue-500/50 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-50 cursor-pointer",
-          open && "ring-2 ring-blue-500/40 border-blue-500"
-        )}
-      >
-        <span className="flex items-center gap-2 truncate">
-          <Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-          <span
-            className={cn(
-              "truncate",
-              startDate
-                ? "font-mono font-medium"
-                : "text-zinc-400 dark:text-zinc-500"
-            )}
-          >
-            {labelText}
-          </span>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
+        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+          <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+          Período, Turno e Ordem
         </span>
-        {(startDate || endDate) && (
-          <span
-            role="button"
-            tabIndex={0}
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange({ start: "", end: "" });
+        {hasAnyActive && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraftStart("");
+              setDraftEnd("");
+              onClearAll();
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.stopPropagation();
-                onChange({ start: "", end: "" });
+            className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
+      {/* Calendário mensal */}
+      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 p-2.5">
+        <div className="flex items-center justify-between mb-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMonth === 0) {
+                setViewMonth(11);
+                setViewYear((y) => y - 1);
+              } else {
+                setViewMonth((m) => m - 1);
               }
             }}
-            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            <X className="h-3.5 w-3.5" />
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+          <span className="text-xs font-semibold">
+            {MESES_PT[viewMonth]} {viewYear}
           </span>
-        )}
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: 0.15 }}
-            className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMonth === 11) {
+                setViewMonth(0);
+                setViewYear((y) => y + 1);
+              } else {
+                setViewMonth((m) => m + 1);
+              }
+            }}
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            <div className="flex items-center justify-between mb-3">
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
+          {DIAS_SEMANA_PT.map((d, i) => (
+            <span
+              key={i}
+              className="text-[10px] font-semibold text-zinc-400 py-0.5"
+            >
+              {d}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-0.5 text-center">
+          {Array.from({ length: firstWeekday }).map((_, i) => (
+            <div key={`e-${i}`} />
+          ))}
+          {Array.from({ length: daysInMonth }).map((_, idx) => {
+            const day = idx + 1;
+            const ymd = toYmd(new Date(viewYear, viewMonth, day));
+            const isStart = ymd === draftStart;
+            const isEnd = ymd === draftEnd;
+            const inRange =
+              draftStart && draftEnd && ymd > draftStart && ymd < draftEnd;
+
+            return (
               <button
+                key={day}
+                type="button"
+                onClick={() => handleDayClick(day)}
+                className={cn(
+                  "h-7 w-full rounded-md text-xs font-medium transition-colors cursor-pointer",
+                  isStart || isEnd
+                    ? "bg-blue-600 text-white font-semibold"
+                    : inRange
+                    ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                    : "text-zinc-700 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                )}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70 flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              const today = toYmd(new Date());
+              setDraftStart(today);
+              setDraftEnd(today);
+              onSelectRange({ dataInicio: today, dataFim: today });
+            }}
+            className={cn(
+              "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+              isCustomDateZoom &&
+                dataInicio === toYmd(new Date()) &&
+                dataFim === toYmd(new Date())
+                ? "bg-blue-600 text-white"
+                : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+            )}
+          >
+            Hoje
+          </button>
+          {PERIODO_PRESET_OPCOES.map((p) => {
+            const active = !isCustomDateZoom && selectedPreset === p.value;
+            return (
+              <button
+                key={p.value}
                 type="button"
                 onClick={() => {
-                  if (viewMonth === 0) {
-                    setViewMonth(11);
-                    setViewYear((y) => y - 1);
-                  } else {
-                    setViewMonth((m) => m - 1);
-                  }
+                  setDraftStart("");
+                  setDraftEnd("");
+                  onSelectPreset(p.value);
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 cursor-pointer"
+                className={cn(
+                  "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                  active
+                    ? "bg-blue-600 text-white"
+                    : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
+                )}
               >
-                <ChevronLeft className="h-4 w-4" />
+                {p.label}
               </button>
-              <span className="text-xs font-semibold">
-                {MESES_PT[viewMonth]} {viewYear}
-              </span>
+            );
+          })}
+          {isCustomDateZoom && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraftStart("");
+                setDraftEnd("");
+                onSelectRange({ toggleOff: true });
+              }}
+              className="ml-auto px-1.5 py-0.5 rounded-md text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Limpar período
+            </button>
+          )}
+        </div>
+
+        <p className="mt-1.5 text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+          {draftStart && draftEnd
+            ? `${formatYmdBr(draftStart)} → ${formatYmdBr(draftEnd)}`
+            : draftStart
+            ? `${formatYmdBr(draftStart)} → selecione a data final`
+            : "Clique no início e fim para filtrar um período"}
+        </p>
+      </div>
+
+      {/* Turno */}
+      <div className="space-y-1.5">
+        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+          Turno
+        </span>
+        <div className="grid grid-cols-2 gap-1">
+          {TURNO_OPCOES.map((t) => {
+            const selected = turnoValue === t.value;
+            return (
               <button
+                key={t.value}
                 type="button"
-                onClick={() => {
-                  if (viewMonth === 11) {
-                    setViewMonth(0);
-                    setViewYear((y) => y + 1);
-                  } else {
-                    setViewMonth((m) => m + 1);
-                  }
-                }}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 cursor-pointer"
+                onClick={() => onToggleTurno(selected ? "" : t.value)}
+                className={cn(
+                  "flex items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer",
+                  selected
+                    ? "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold"
+                    : "border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                )}
               >
-                <ChevronRight className="h-4 w-4" />
+                <div className="min-w-0">
+                  <div className="truncate">{t.label}</div>
+                  <div className="text-[10px] text-zinc-400 font-mono">
+                    {t.description}
+                  </div>
+                </div>
+                {selected && (
+                  <Check className="h-3 w-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
               </button>
-            </div>
+            );
+          })}
+        </div>
+      </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center mb-1">
-              {DIAS_SEMANA_PT.map((d, i) => (
-                <span
-                  key={i}
-                  className="text-[10px] font-semibold text-zinc-400 py-1"
-                >
-                  {d}
-                </span>
-              ))}
-            </div>
+      {/* Ordenação */}
+      <div className="space-y-1">
+        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
+          Ordenação
+        </span>
+        {SORT_OPCOES.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChangeSort(opt.value)}
+            className={cn(
+              "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs transition-colors cursor-pointer",
+              sortBy === opt.value
+                ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold"
+                : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+            )}
+          >
+            <span className="flex items-center gap-1.5">
+              <ArrowDownUp className="h-3 w-3" />
+              {opt.label}
+            </span>
+            {sortBy === opt.value && (
+              <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            )}
+          </button>
+        ))}
+      </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {Array.from({ length: firstWeekday }).map((_, i) => (
-                <div key={`e-${i}`} />
-              ))}
-              {Array.from({ length: daysInMonth }).map((_, idx) => {
-                const day = idx + 1;
-                const ymd = toYmd(new Date(viewYear, viewMonth, day));
-                const isStart = ymd === startDate;
-                const isEnd = ymd === endDate;
-                const inRange =
-                  startDate && endDate && ymd > startDate && ymd < endDate;
-
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => handleDayClick(day)}
-                    className={cn(
-                      "h-8 w-full rounded-lg text-xs font-medium transition-colors cursor-pointer",
-                      isStart || isEnd
-                        ? "bg-blue-600 text-white font-semibold"
-                        : inRange
-                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
-                        : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                    )}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-3 pt-3 border-t border-zinc-200/70 dark:border-zinc-800/70 flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => applyPreset(0)}
-                  className="text-[11px]"
-                >
-                  Hoje
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => applyPreset(7)}
-                  className="text-[11px]"
-                >
-                  7d
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => applyPreset(30)}
-                  className="text-[11px]"
-                >
-                  30d
-                </Button>
-              </div>
-              <Button
-                type="button"
-                size="xs"
-                onClick={() => setOpen(false)}
-                className="bg-blue-600 text-white hover:bg-blue-700 text-[11px]"
-              >
-                OK
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onClose}
+          className="h-7 px-2.5 text-xs"
+        >
+          Fechar
+        </Button>
+      </div>
     </div>
   );
 }
@@ -429,23 +844,42 @@ export default function HistoricoAcessosPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Dashboard
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
+  const [dashboardPreset, setDashboardPreset] = useState("30");
+  const [lastBasePreset, setLastBasePreset] = useState("30");
+  const [isCustomDateZoom, setIsCustomDateZoom] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState(null);
+
   const podeEditar = Boolean(minhasPermissoes?.editar_acessos_tecnicos);
   const podeExcluir = Boolean(minhasPermissoes?.excluir_acesso_tecnicos);
 
   // Auxiliares carregados sob demanda
   const [sitesAux, setSitesAux] = useState([]);
   const [tecnicosAux, setTecnicosAux] = useState([]);
+  const [sitesLoaded, setSitesLoaded] = useState(false);
+  const [tecnicosLoaded, setTecnicosLoaded] = useState(false);
   const [loadingSites, setLoadingSites] = useState(false);
   const [loadingTecnicos, setLoadingTecnicos] = useState(false);
 
-  // Filtros de consulta ao banco
+  // Filtros de consulta ao banco + cross-filters da dashboard
   const [siteFilter, setSiteFilter] = useState("");
   const [tecnicoFilter, setTecnicoFilter] = useState("");
+  const [msanFilter, setMsanFilter] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
   const [credencialFilter, setCredencialFilter] = useState("");
   const [aprovadoFilter, setAprovadoFilter] = useState("");
-  const [showFilters, setShowFilters] = useState(true);
+  const [erroFilter, setErroFilter] = useState("");
+  const [emAndamentoFilter, setEmAndamentoFilter] = useState("");
+  const [tipoCredencialFilter, setTipoCredencialFilter] = useState("");
+  const [tipoServicoFilter, setTipoServicoFilter] = useState("");
+  const [empresaFilter, setEmpresaFilter] = useState("");
+  const [turnoFilter, setTurnoFilter] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("entrada_desc");
+  const [empresasConhecidas, setEmpresasConhecidas] = useState([]);
 
   // Sheet de Edição
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -461,32 +895,132 @@ export default function HistoricoAcessosPage() {
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function initialFetch() {
+  const carregarDashboard = useCallback(
+    async ({ preset = "30", filters = null, silent = false } = {}) => {
+      if (!silent) setLoadingDashboard(true);
       try {
-        const response = await apiFetch(API_ENDPOINT, {
+        const params = new URLSearchParams();
+        params.set("scope", "dashboard");
+
+        if (preset === "all") {
+          params.set("days", "all");
+        } else if (
+          preset === "filtro" &&
+          filters?.dataInicio &&
+          filters?.dataFim
+        ) {
+          params.set("dataInicio", filters.dataInicio);
+          params.set("dataFim", filters.dataFim);
+        } else {
+          const validDays = ["7", "30", "90"].includes(String(preset))
+            ? String(preset)
+            : "30";
+          params.set("days", validDays);
+        }
+
+        if (filters) {
+          appendAccessFilterParams(params, filters);
+        }
+
+        const response = await apiFetch(`${API_ENDPOINT}?${params.toString()}`, {
           method: "GET",
           cache: "no-store",
         });
         const data = await response.json();
-        if (!isMounted) return;
         if (!response.ok) {
-          toast.error("Erro ao carregar histórico", {
-            description: data.error || "Não foi possível consultar o banco.",
-          });
-          setLoadingList(false);
+          if (!silent) {
+            toast.error("Erro ao carregar dashboard", {
+              description:
+                data.error || "Não foi possível carregar os indicadores.",
+            });
+          }
           return;
         }
-        setAcessos(data.acessos || []);
-        setHasMore(Boolean(data.hasMore));
-        setMinhasPermissoes(data.minhasPermissoes || {});
+        setDashboardData(data);
+        const empList = (data.empresas || data.topEmpresas || []).map(
+          (e) => e.label
+        );
+        if (empList.length > 0) {
+          setEmpresasConhecidas((prev) => mergeDistinctNames(prev, empList));
+        }
+      } catch {
+        if (!silent) {
+          toast.error("Falha de conexão ao carregar dashboard");
+        }
+      } finally {
+        if (!silent) setLoadingDashboard(false);
+      }
+    },
+    [apiFetch]
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    async function initialFetch() {
+      try {
+        const [histResult, dashResult] = await Promise.all([
+          apiFetch(API_ENDPOINT, {
+            method: "GET",
+            cache: "no-store",
+          })
+            .then(async (res) => ({ res, data: await res.json() }))
+            .catch(() => null),
+          apiFetch(`${API_ENDPOINT}?scope=dashboard&days=30`, {
+            method: "GET",
+            cache: "no-store",
+          })
+            .then(async (res) => ({ res, data: await res.json() }))
+            .catch(() => null),
+        ]);
+
+        if (!isMounted) return;
+
+        if (!histResult) {
+          toast.error("Falha de conexão");
+        } else if (!histResult.res.ok) {
+          toast.error("Erro ao carregar histórico", {
+            description:
+              histResult.data?.error || "Não foi possível consultar o banco.",
+          });
+        } else {
+          const lista = histResult.data.acessos || [];
+          setAcessos(lista);
+          setHasMore(Boolean(histResult.data.hasMore));
+          setMinhasPermissoes(histResult.data.minhasPermissoes || {});
+          setEmpresasConhecidas((prev) =>
+            mergeDistinctNames(
+              prev,
+              lista.map((a) => a.empresa)
+            )
+          );
+        }
+
+        if (dashResult?.res?.ok) {
+          setDashboardData(dashResult.data);
+          const empList = (
+            dashResult.data.empresas ||
+            dashResult.data.topEmpresas ||
+            []
+          ).map((e) => e.label);
+          if (empList.length > 0) {
+            setEmpresasConhecidas((prev) => mergeDistinctNames(prev, empList));
+          }
+        } else if (dashResult && !dashResult.res.ok) {
+          toast.error("Erro ao carregar dashboard", {
+            description:
+              dashResult.data?.error ||
+              "Não foi possível carregar os indicadores.",
+          });
+        }
       } catch {
         if (isMounted) {
           toast.error("Falha de conexão");
         }
       } finally {
-        if (isMounted) setLoadingList(false);
+        if (isMounted) {
+          setLoadingList(false);
+          setLoadingDashboard(false);
+        }
       }
     }
     initialFetch();
@@ -497,7 +1031,7 @@ export default function HistoricoAcessosPage() {
 
   const handleFetchSitesOnOpen = useCallback(
     async (isOpen) => {
-      if (!isOpen || sitesAux.length > 0) return;
+      if (!isOpen || sitesLoaded) return;
       setLoadingSites(true);
       try {
         const res = await apiFetch(`${API_ENDPOINT}?scope=sites`, {
@@ -505,19 +1039,22 @@ export default function HistoricoAcessosPage() {
           cache: "no-store",
         });
         const d = await res.json();
-        if (res.ok) setSitesAux(d.sites || []);
+        if (res.ok) {
+          setSitesAux(d.sites || []);
+          setSitesLoaded(true);
+        }
       } catch {
         toast.error("Erro ao carregar sites");
       } finally {
         setLoadingSites(false);
       }
     },
-    [apiFetch, sitesAux.length]
+    [apiFetch, sitesLoaded]
   );
 
   const handleFetchTecnicosOnOpen = useCallback(
     async (isOpen) => {
-      if (!isOpen || tecnicosAux.length > 0) return;
+      if (!isOpen || tecnicosLoaded) return;
       setLoadingTecnicos(true);
       try {
         const res = await apiFetch(`${API_ENDPOINT}?scope=tecnicos`, {
@@ -525,47 +1062,90 @@ export default function HistoricoAcessosPage() {
           cache: "no-store",
         });
         const d = await res.json();
-        if (res.ok) setTecnicosAux(d.tecnicos || []);
+        if (res.ok) {
+          setTecnicosAux(d.tecnicos || []);
+          setTecnicosLoaded(true);
+        }
       } catch {
         toast.error("Erro ao carregar técnicos");
       } finally {
         setLoadingTecnicos(false);
       }
     },
-    [apiFetch, tecnicosAux.length]
+    [apiFetch, tecnicosLoaded]
   );
 
   const hasFilterInputs = Boolean(
     siteFilter ||
       tecnicoFilter ||
+      msanFilter.trim() ||
       dataInicio ||
       dataFim ||
       credencialFilter.trim() ||
-      aprovadoFilter
+      aprovadoFilter ||
+      erroFilter ||
+      emAndamentoFilter ||
+      tipoCredencialFilter ||
+      tipoServicoFilter ||
+      empresaFilter ||
+      turnoFilter ||
+      isCustomDateZoom
   );
 
-  const executarBusca = async ({ nextLimit = 30, resetPage = true } = {}) => {
-    if (hasFilterInputs && (!dataInicio || !dataFim)) {
-      toast.error("Período obrigatório", {
-        description:
-          "Ao utilizar filtros, selecione o período (data inicial e final) para otimizar a consulta.",
-      });
-      return;
-    }
+  const hasAnyActiveState = Boolean(
+    hasFilterInputs || searchTerm.trim() || sortBy !== "entrada_desc"
+  );
 
+  const getCurrentFilterSnapshot = () => ({
+    siteId: siteFilter,
+    tecnicoId: tecnicoFilter,
+    msan: msanFilter.trim(),
+    dataInicio,
+    dataFim,
+    credencial: credencialFilter.trim(),
+    aprovado: aprovadoFilter,
+    erro: erroFilter,
+    emAndamento: emAndamentoFilter,
+    tipoCredencial: tipoCredencialFilter,
+    tipoServico: tipoServicoFilter,
+    empresa: empresaFilter,
+    turno: turnoFilter,
+  });
+
+  const applyFilterStates = (f) => {
+    setSiteFilter(f.siteId || "");
+    setTecnicoFilter(f.tecnicoId || "");
+    setMsanFilter(f.msan || "");
+    setDataInicio(f.dataInicio || "");
+    setDataFim(f.dataFim || "");
+    setCredencialFilter(f.credencial || "");
+    setAprovadoFilter(f.aprovado || "");
+    setErroFilter(f.erro || "");
+    setEmAndamentoFilter(f.emAndamento || "");
+    setTipoCredencialFilter(f.tipoCredencial || "");
+    setTipoServicoFilter(f.tipoServico || "");
+    setEmpresaFilter(f.empresa || "");
+    setTurnoFilter(f.turno || "");
+  };
+
+  const fetchTabelaDireta = async ({
+    filters = null,
+    allPeriod = false,
+    limit = 30,
+    resetPage = true,
+  } = {}) => {
     setLoadingList(true);
     try {
       const params = new URLSearchParams();
-      if (hasFilterInputs) {
-        params.set("dataInicio", dataInicio);
-        params.set("dataFim", dataFim);
-        params.set("limit", String(nextLimit));
-        if (siteFilter) params.set("siteId", siteFilter);
-        if (tecnicoFilter) params.set("tecnicoId", tecnicoFilter);
-        if (credencialFilter.trim()) {
-          params.set("credencial", credencialFilter.trim());
-        }
-        if (aprovadoFilter) params.set("aprovado", aprovadoFilter);
+      if (filters && filters.dataInicio && filters.dataFim) {
+        params.set("dataInicio", filters.dataInicio);
+        params.set("dataFim", filters.dataFim);
+        params.set("limit", String(limit));
+        appendAccessFilterParams(params, filters);
+      } else if (allPeriod || (filters && hasAnySecondaryFilter(filters))) {
+        params.set("all", "true");
+        params.set("limit", String(limit));
+        if (filters) appendAccessFilterParams(params, filters);
       }
 
       const qs = params.toString();
@@ -580,44 +1160,348 @@ export default function HistoricoAcessosPage() {
         toast.error("Erro na consulta", {
           description: data.error || "Não foi possível consultar os acessos.",
         });
-        return;
+        return false;
       }
 
-      setAcessos(data.acessos || []);
+      const lista = data.acessos || [];
+      setAcessos(lista);
       setHasMore(Boolean(data.hasMore));
-      setQueryLimit(nextLimit);
+      setQueryLimit(limit);
       setMinhasPermissoes(data.minhasPermissoes || {});
+      setEmpresasConhecidas((prev) =>
+        mergeDistinctNames(
+          prev,
+          lista.map((a) => a.empresa)
+        )
+      );
       if (resetPage) setCurrentPage(1);
+      return true;
     } catch {
       toast.error("Falha de conexão");
+      return false;
     } finally {
       setLoadingList(false);
     }
   };
 
-  const handleLimparFiltros = async () => {
-    setSiteFilter("");
-    setTecnicoFilter("");
-    setDataInicio("");
-    setDataFim("");
-    setCredencialFilter("");
-    setAprovadoFilter("");
-    setQueryLimit(30);
-    setCurrentPage(1);
-    setLoadingList(true);
-    try {
-      const res = await apiFetch(API_ENDPOINT, {
-        method: "GET",
-        cache: "no-store",
+  const executarBusca = async ({
+    nextLimit = 30,
+    resetPage = true,
+    syncDashboard = resetPage,
+    allPeriodOverride = null,
+    overrides = null,
+  } = {}) => {
+    const merged = overrides
+      ? { ...getCurrentFilterSnapshot(), ...overrides }
+      : getCurrentFilterSnapshot();
+    const hasDates = Boolean(merged.dataInicio && merged.dataFim);
+    const hasPartialDate = Boolean(merged.dataInicio) !== Boolean(merged.dataFim);
+
+    if (hasPartialDate) {
+      toast.error("Período incompleto", {
+        description:
+          "Informe tanto a data inicial quanto a data final, ou limpe o período para buscar em todo o histórico.",
       });
-      const d = await res.json();
-      if (res.ok) {
-        setAcessos(d.acessos || []);
-        setHasMore(Boolean(d.hasMore));
-      }
-    } finally {
-      setLoadingList(false);
+      return;
     }
+
+    const useAllPeriod =
+      !hasDates &&
+      (allPeriodOverride !== null ? allPeriodOverride : true);
+
+    const ok = await fetchTabelaDireta({
+      filters: hasDates || hasAnySecondaryFilter(merged) ? merged : null,
+      allPeriod: useAllPeriod,
+      limit: nextLimit,
+      resetPage,
+    });
+    if (!ok) return;
+
+    if (syncDashboard) {
+      const normalizedFilters = {
+        ...merged,
+        credencial: String(merged.credencial || "").trim(),
+      };
+      if (hasDates) {
+        setAppliedFilters(normalizedFilters);
+        setIsCustomDateZoom(true);
+        setDashboardPreset("filtro");
+        carregarDashboard({ preset: "filtro", filters: normalizedFilters });
+      } else {
+        setAppliedFilters(
+          hasAnySecondaryFilter(normalizedFilters) ? normalizedFilters : null
+        );
+        setIsCustomDateZoom(false);
+        setLastBasePreset("all");
+        setDashboardPreset("all");
+        carregarDashboard({
+          preset: "all",
+          filters: hasAnySecondaryFilter(normalizedFilters)
+            ? normalizedFilters
+            : null,
+        });
+      }
+    }
+  };
+
+  const handleToggleDashboardFilter = (patch, meta = {}) => {
+    if (meta?.site?.siteId) {
+      setSitesAux((prev) =>
+        prev.some((s) => s.id === meta.site.siteId)
+          ? prev
+          : [
+              ...prev,
+              {
+                id: meta.site.siteId,
+                nome: meta.site.nome || "Site",
+                msan: meta.site.msan || "",
+                endereco: "",
+              },
+            ]
+      );
+    }
+    if (meta?.tecnico?.tecnicoId) {
+      setTecnicosAux((prev) =>
+        prev.some((t) => t.id === meta.tecnico.tecnicoId)
+          ? prev
+          : [
+              ...prev,
+              {
+                id: meta.tecnico.tecnicoId,
+                nome: meta.tecnico.nome || "Técnico",
+                documento: "",
+              },
+            ]
+      );
+    }
+
+    const base = getCurrentFilterSnapshot();
+    const merged = { ...base, ...patch };
+    const stillHasSecondary = hasAnySecondaryFilter(merged);
+
+    if (!isCustomDateZoom && lastBasePreset === "all") {
+      const nextFilters = {
+        ...merged,
+        dataInicio: "",
+        dataFim: "",
+        credencial: String(merged.credencial || "").trim(),
+      };
+      applyFilterStates(nextFilters);
+      setAppliedFilters(stillHasSecondary ? nextFilters : null);
+      setDashboardPreset("all");
+      fetchTabelaDireta({
+        filters: stillHasSecondary ? nextFilters : null,
+        allPeriod: true,
+        limit: 30,
+        resetPage: true,
+      });
+      carregarDashboard({
+        preset: "all",
+        filters: stillHasSecondary ? nextFilters : null,
+      });
+      return;
+    }
+
+    if (!stillHasSecondary && !isCustomDateZoom) {
+      const cleanFilters = {
+        ...merged,
+        dataInicio: "",
+        dataFim: "",
+      };
+      applyFilterStates(cleanFilters);
+      setAppliedFilters(null);
+      setDashboardPreset(lastBasePreset);
+      fetchTabelaDireta({
+        filters: null,
+        allPeriod: false,
+        limit: 30,
+        resetPage: true,
+      });
+      carregarDashboard({ preset: lastBasePreset, filters: null });
+      return;
+    }
+
+    let resolvedStart = merged.dataInicio;
+    let resolvedEnd = merged.dataFim;
+    if (!isCustomDateZoom || !resolvedStart || !resolvedEnd) {
+      if (
+        !isCustomDateZoom &&
+        dashboardData?.periodo?.dataInicio &&
+        dashboardData?.periodo?.dataFim
+      ) {
+        resolvedStart = dashboardData.periodo.dataInicio;
+        resolvedEnd = dashboardData.periodo.dataFim;
+      } else {
+        const range = getPresetRangeYmd(Number(lastBasePreset) || 30);
+        resolvedStart = range.start;
+        resolvedEnd = range.end;
+      }
+    }
+
+    const nextFilters = {
+      ...merged,
+      dataInicio: resolvedStart,
+      dataFim: resolvedEnd,
+      credencial: String(merged.credencial || "").trim(),
+    };
+
+    applyFilterStates(nextFilters);
+    setAppliedFilters(nextFilters);
+
+    const dashPresetToUse = isCustomDateZoom ? "filtro" : lastBasePreset;
+    setDashboardPreset(dashPresetToUse);
+
+    fetchTabelaDireta({
+      filters: nextFilters,
+      allPeriod: false,
+      limit: 30,
+      resetPage: true,
+    });
+    carregarDashboard({ preset: dashPresetToUse, filters: nextFilters });
+  };
+
+  const handleSelectDashboardPreset = (nextPreset, extraPatch = null) => {
+    setLastBasePreset(nextPreset);
+    setDashboardPreset(nextPreset);
+    setIsCustomDateZoom(false);
+
+    const base = getCurrentFilterSnapshot();
+    const current = extraPatch ? { ...base, ...extraPatch } : base;
+    const hasSecondary = hasAnySecondaryFilter(current);
+    const wasTableFiltered = Boolean(
+      appliedFilters ||
+        isCustomDateZoom ||
+        dashboardPreset === "all" ||
+        current.dataInicio ||
+        current.dataFim
+    );
+
+    if (nextPreset === "all") {
+      const nextFilters = {
+        ...current,
+        dataInicio: "",
+        dataFim: "",
+      };
+      applyFilterStates(nextFilters);
+      setAppliedFilters(hasSecondary ? nextFilters : null);
+      fetchTabelaDireta({
+        filters: hasSecondary ? nextFilters : null,
+        allPeriod: true,
+        limit: 30,
+        resetPage: true,
+      });
+      carregarDashboard({
+        preset: "all",
+        filters: hasSecondary ? nextFilters : null,
+      });
+      return;
+    }
+
+    if (hasSecondary) {
+      const { start, end } = getPresetRangeYmd(Number(nextPreset) || 30);
+      const nextFilters = {
+        ...current,
+        dataInicio: start,
+        dataFim: end,
+      };
+      applyFilterStates(nextFilters);
+      setAppliedFilters(nextFilters);
+      fetchTabelaDireta({
+        filters: nextFilters,
+        allPeriod: false,
+        limit: 30,
+        resetPage: true,
+      });
+      carregarDashboard({ preset: nextPreset, filters: nextFilters });
+    } else {
+      const cleared = { ...current, dataInicio: "", dataFim: "" };
+      applyFilterStates(cleared);
+      setAppliedFilters(null);
+      carregarDashboard({ preset: nextPreset, filters: null });
+      if (wasTableFiltered) {
+        fetchTabelaDireta({
+          filters: null,
+          allPeriod: false,
+          limit: 30,
+          resetPage: true,
+        });
+      }
+    }
+  };
+
+  const handleSelectDateRange = ({
+    dataInicio: start,
+    dataFim: end,
+    extraPatch = null,
+    toggleOff = false,
+  }) => {
+    if (toggleOff) {
+      handleSelectDashboardPreset(lastBasePreset);
+      return;
+    }
+
+    if (!start || !end) return;
+    const base = getCurrentFilterSnapshot();
+    const nextFilters = {
+      ...base,
+      ...(extraPatch || {}),
+      dataInicio: start,
+      dataFim: end,
+    };
+
+    setIsCustomDateZoom(true);
+    setDashboardPreset("filtro");
+    applyFilterStates(nextFilters);
+    setAppliedFilters(nextFilters);
+    fetchTabelaDireta({
+      filters: nextFilters,
+      allPeriod: false,
+      limit: 30,
+      resetPage: true,
+    });
+    carregarDashboard({ preset: "filtro", filters: nextFilters });
+  };
+
+  const handleLimparFiltros = async () => {
+    const emptyFilters = {
+      siteId: "",
+      tecnicoId: "",
+      msan: "",
+      dataInicio: "",
+      dataFim: "",
+      credencial: "",
+      aprovado: "",
+      erro: "",
+      emAndamento: "",
+      tipoCredencial: "",
+      tipoServico: "",
+      empresa: "",
+      turno: "",
+    };
+    applyFilterStates(emptyFilters);
+    setSearchTerm("");
+    setSortBy("entrada_desc");
+    setAppliedFilters(null);
+    setIsCustomDateZoom(false);
+    setDashboardPreset("30");
+    setLastBasePreset("30");
+    carregarDashboard({ preset: "30", filters: null });
+    await fetchTabelaDireta({
+      filters: null,
+      allPeriod: false,
+      limit: 30,
+      resetPage: true,
+    });
+  };
+
+  const handleLimparTudo = () => {
+    if (hasFilterInputs || dashboardPreset === "all") {
+      handleLimparFiltros();
+      return;
+    }
+    setSearchTerm("");
+    setSortBy("entrada_desc");
+    setCurrentPage(1);
   };
 
   const handleOpenEdit = (ac) => {
@@ -682,6 +1566,11 @@ export default function HistoricoAcessosPage() {
         )
       );
       setSheetOpen(false);
+      carregarDashboard({
+        preset: dashboardPreset,
+        filters: appliedFilters,
+        silent: true,
+      });
     } catch {
       toast.error("Erro de conexão");
     } finally {
@@ -716,6 +1605,11 @@ export default function HistoricoAcessosPage() {
       toast.success("Acesso excluído com sucesso");
       setAcessos((prev) => prev.filter((item) => item.id !== editingAcesso.id));
       setSheetOpen(false);
+      carregarDashboard({
+        preset: dashboardPreset,
+        filters: appliedFilters,
+        silent: true,
+      });
     } catch {
       toast.error("Erro de conexão");
     } finally {
@@ -737,22 +1631,146 @@ export default function HistoricoAcessosPage() {
     () =>
       tecnicosAux.map((t) => ({
         value: t.id,
-        label: `${t.nome} - ${formatDocumento(t.documento)}`,
+        label: t.documento
+          ? `${t.nome} - ${formatDocumento(t.documento)}`
+          : t.nome,
       })),
     [tecnicosAux]
   );
 
-  const totalPages = Math.max(1, Math.ceil(acessos.length / PAGE_SIZE));
+  const selectedSiteLabel = useMemo(() => {
+    if (!siteFilter) return "";
+    return sitesAux.find((s) => s.id === siteFilter)?.nome || siteFilter;
+  }, [siteFilter, sitesAux]);
+
+  const selectedTecnicoLabel = useMemo(() => {
+    if (!tecnicoFilter) return "";
+    return (
+      tecnicosAux.find((t) => t.id === tecnicoFilter)?.nome || tecnicoFilter
+    );
+  }, [tecnicoFilter, tecnicosAux]);
+
+  const msanSuggestions = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const s of sitesAux) {
+      const m = (s.msan || "").trim();
+      if (!m) continue;
+      const key = m.toLocaleLowerCase("pt-BR");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(m);
+    }
+    for (const a of acessos) {
+      const m = (a.siteMsan || "").trim();
+      if (!m) continue;
+      const key = m.toLocaleLowerCase("pt-BR");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(m);
+    }
+    return list.sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [sitesAux, acessos]);
+
+  const empresaOptions = useMemo(() => {
+    const countMap = new Map();
+    const dashEmpresas =
+      dashboardData?.empresas || dashboardData?.topEmpresas || [];
+    for (const e of dashEmpresas) {
+      if (e?.label) countMap.set(e.label, e.total);
+    }
+    const allNames = mergeDistinctNames(
+      empresasConhecidas,
+      [
+        ...dashEmpresas.map((e) => e.label),
+        ...acessos.map((a) => a.empresa),
+        empresaFilter,
+      ].filter(Boolean)
+    );
+    return allNames.map((nome) => ({
+      value: nome,
+      label: nome,
+      count: countMap.has(nome) ? countMap.get(nome) : undefined,
+    }));
+  }, [empresasConhecidas, dashboardData, acessos, empresaFilter]);
+
+  const servicoOptions = useMemo(() => {
+    const countMap = new Map();
+    for (const s of dashboardData?.topServicos || []) {
+      if (s?.label) countMap.set(s.label, s.total);
+    }
+    const allNames = mergeDistinctNames(
+      TIPOS_SERVICO,
+      [
+        ...(dashboardData?.topServicos || []).map((s) => s.label),
+        ...acessos.map((a) => a.tipoServico),
+        tipoServicoFilter,
+      ].filter(Boolean)
+    );
+    return allNames.map((nome) => ({
+      value: nome,
+      label: nome,
+      count: countMap.has(nome) ? countMap.get(nome) : undefined,
+    }));
+  }, [dashboardData, acessos, tipoServicoFilter]);
+
+  const filteredAcessos = useMemo(() => {
+    const q = searchTerm.trim().toLocaleLowerCase("pt-BR");
+    const list = q
+      ? acessos.filter((ac) => {
+          const statusLabel = ac.aprovado ? "aprovado" : "nao aprovado não aprovado";
+          const aberturaLabel = ac.erro ? "erro na abertura com erro" : "sem erro";
+          const saidaLabel = ac.dataSaida
+            ? "finalizado"
+            : ac.erro
+            ? "erro na abertura"
+            : !ac.aprovado
+            ? "não aprovado"
+            : "em andamento";
+          const haystack = [
+            ac.tecnicoNome,
+            ac.tecnicoDocumento,
+            formatDocumento(ac.tecnicoDocumento),
+            ac.siteNome,
+            ac.siteMsan,
+            ac.empresa,
+            ac.tipoCredencial,
+            ac.codigoCredencial,
+            ac.tipoServico,
+            statusLabel,
+            aberturaLabel,
+            saidaLabel,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLocaleLowerCase("pt-BR");
+          return haystack.includes(q);
+        })
+      : acessos;
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      const tA = a.dataEntrada ? new Date(a.dataEntrada).getTime() : 0;
+      const tB = b.dataEntrada ? new Date(b.dataEntrada).getTime() : 0;
+      return sortBy === "entrada_asc" ? tA - tB : tB - tA;
+    });
+    return sorted;
+  }, [acessos, searchTerm, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAcessos.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const acessosPaginados = useMemo(() => {
     const start = (safeCurrentPage - 1) * PAGE_SIZE;
-    return acessos.slice(start, start + PAGE_SIZE);
-  }, [acessos, safeCurrentPage]);
+    return filteredAcessos.slice(start, start + PAGE_SIZE);
+  }, [filteredAcessos, safeCurrentPage]);
+
+  const colSpanCount = podeEditar ? 11 : 10;
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-tecnicos-historico-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -784,308 +1802,789 @@ export default function HistoricoAcessosPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => executarBusca({ nextLimit: queryLimit, resetPage: false })}
-            disabled={loadingList}
+            onClick={() => {
+              executarBusca({
+                nextLimit: queryLimit,
+                resetPage: false,
+                syncDashboard: false,
+                allPeriodOverride: dashboardPreset === "all",
+              });
+              carregarDashboard({
+                preset: dashboardPreset,
+                filters: appliedFilters,
+              });
+            }}
+            disabled={loadingList || loadingDashboard}
           >
             <RefreshCw
-              className={cn("h-4 w-4", loadingList && "animate-spin")}
+              className={cn(
+                "h-4 w-4",
+                (loadingList || loadingDashboard) && "animate-spin"
+              )}
             />
             Atualizar
           </Button>
         </div>
       </motion.div>
 
-      {/* Card Principal */}
+      {/* Dashboard de Acessos */}
+      <motion.div
+        data-tour="telecom-tecnicos-historico-dashboard"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, delay: 0.03 }}
+      >
+        <AcessosDashboard
+          data={dashboardData}
+          loading={loadingDashboard}
+          selectedPreset={dashboardPreset}
+          hasCustomDateRange={isCustomDateZoom}
+          activeFilters={{
+            siteId: siteFilter,
+            siteLabel: selectedSiteLabel,
+            tecnicoId: tecnicoFilter,
+            tecnicoLabel: selectedTecnicoLabel,
+            msan: msanFilter.trim(),
+            credencial: credencialFilter.trim(),
+            tipoCredencial: tipoCredencialFilter,
+            tipoServico: tipoServicoFilter,
+            empresa: empresaFilter,
+            turno: turnoFilter,
+            aprovado: aprovadoFilter,
+            erro: erroFilter,
+            emAndamento: emAndamentoFilter,
+            dataInicio,
+            dataFim,
+          }}
+          onSelectPreset={handleSelectDashboardPreset}
+          onToggleFilter={handleToggleDashboardFilter}
+          onSelectDateRange={handleSelectDateRange}
+          onClearAllFilters={handleLimparFiltros}
+        />
+      </motion.div>
+
+      {/* Tabela Principal com Filtros nos Headers */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
       >
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowFilters((v) => !v)}
-                  className={cn(
-                    "h-9 text-xs",
-                    showFilters &&
-                      "border-blue-500/40 bg-blue-500/5 text-blue-600 dark:text-blue-400"
-                  )}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Filtros de Busca (DB)
-                </Button>
+        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm overflow-hidden">
+          {/* Barra compacta: Contador, Dica, Busca Rápida e Chips de Filtros Ativos */}
+          <div
+            data-tour="telecom-tecnicos-historico-filters"
+            className="p-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 space-y-2.5"
+          >
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span>
+                  Exibindo{" "}
+                  <strong className="text-zinc-900 dark:text-zinc-100">
+                    {filteredAcessos.length}
+                  </strong>
+                  {searchTerm.trim() ? (
+                    <>
+                      {" "}
+                      de{" "}
+                      <strong className="text-zinc-900 dark:text-zinc-100">
+                        {acessos.length}
+                      </strong>
+                    </>
+                  ) : null}{" "}
+                  acesso(s)
+                </span>
+                <span className="hidden md:inline-flex items-center gap-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                  <Filter className="h-3 w-3" />
+                  Clique nos cabeçalhos da tabela para filtrar
+                </span>
+              </div>
 
-                {hasFilterInputs && (
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="relative w-full sm:w-64">
+                  <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Input
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Busca rápida..."
+                    className="h-8 pl-8 pr-7 text-xs bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 focus-visible:ring-blue-500"
+                  />
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchTerm("");
+                        setCurrentPage(1);
+                      }}
+                      aria-label="Limpar busca rápida"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+
+                {hasAnyActiveState && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={handleLimparFiltros}
-                    className="h-9 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                    onClick={handleLimparTudo}
+                    className="h-8 px-2.5 text-xs text-blue-600 hover:bg-blue-500/10 dark:text-blue-400 shrink-0"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <RotateCcw className="h-3.5 w-3.5 mr-1" />
                     Limpar
                   </Button>
                 )}
               </div>
-
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                Exibindo <strong>{acessos.length}</strong> acesso(s)
-              </span>
             </div>
 
-            {showFilters && (
-              <div className="space-y-3 pt-3 border-t border-zinc-200/70 dark:border-zinc-800/70">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      Período (De - Até) *
-                    </Label>
-                    <DateRangePicker
-                      startDate={dataInicio}
-                      endDate={dataFim}
-                      onChange={({ start, end }) => {
-                        setDataInicio(start);
-                        setDataFim(end);
-                      }}
-                    />
-                  </div>
+            {hasAnyActiveState && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80 text-[11px]">
+                <span className="text-zinc-500 dark:text-zinc-400 mr-1">
+                  Filtros ativos:
+                </span>
 
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      Site
-                    </Label>
-                    <SearchableSelect
-                      value={siteFilter}
-                      onValueChange={setSiteFilter}
-                      options={siteOptions}
-                      loading={loadingSites}
-                      onOpenChange={handleFetchSitesOnOpen}
-                      placeholder="Todos os sites"
-                      searchPlaceholder="Buscar site..."
-                      emptyMessage="Nenhum site."
-                      allowClear
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      Técnico
-                    </Label>
-                    <SearchableSelect
-                      value={tecnicoFilter}
-                      onValueChange={setTecnicoFilter}
-                      options={tecnicoOptions}
-                      loading={loadingTecnicos}
-                      onOpenChange={handleFetchTecnicosOnOpen}
-                      placeholder="Todos os técnicos"
-                      searchPlaceholder="Buscar técnico..."
-                      emptyMessage="Nenhum técnico."
-                      allowClear
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      Credencial
-                    </Label>
-                    <Input
-                      value={credencialFilter}
-                      onChange={(e) => setCredencialFilter(e.target.value)}
-                      placeholder="Código ou tipo..."
-                      className="h-10 text-xs"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      Status Aprovação
-                    </Label>
-                    <SearchableSelect
-                      value={aprovadoFilter}
-                      onValueChange={setAprovadoFilter}
-                      options={APROVACAO_OPCOES}
-                      placeholder="Todos os status"
-                      searchPlaceholder="Filtrar..."
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Para economizar consultas no banco, buscas filtradas exigem
-                    selecionar o período e retornam blocos de 30 registros.
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => executarBusca({ nextLimit: 30, resetPage: true })}
-                    disabled={loadingList}
-                    className="bg-blue-600 text-white hover:bg-blue-700 h-9 text-xs"
+                {isCustomDateZoom && dataInicio && dataFim && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleSelectDateRange({ toggleOff: true })}
                   >
-                    <Search className="h-3.5 w-3.5" />
-                    Buscar no Histórico
-                  </Button>
-                </div>
+                    <span>
+                      Período:{" "}
+                      {dataInicio === dataFim
+                        ? formatYmdBr(dataInicio)
+                        : `${formatYmdBr(dataInicio)} → ${formatYmdBr(
+                            dataFim
+                          )}`}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {tecnicoFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ tecnicoId: "" })
+                    }
+                  >
+                    <span className="max-w-[180px] truncate">
+                      Técnico: {selectedTecnicoLabel}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {siteFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleToggleDashboardFilter({ siteId: "" })}
+                  >
+                    <span className="max-w-[180px] truncate">
+                      Site: {selectedSiteLabel}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {msanFilter.trim() && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleToggleDashboardFilter({ msan: "" })}
+                  >
+                    <span>MSAN: {msanFilter.trim()}</span>
+                  </TableFilterChip>
+                )}
+
+                {empresaFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleToggleDashboardFilter({ empresa: "" })}
+                  >
+                    <span>Empresa: {empresaFilter}</span>
+                  </TableFilterChip>
+                )}
+
+                {tipoCredencialFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ tipoCredencial: "" })
+                    }
+                  >
+                    <span>Tipo Cred.: {tipoCredencialFilter}</span>
+                  </TableFilterChip>
+                )}
+
+                {credencialFilter.trim() && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ credencial: "" })
+                    }
+                  >
+                    <span>Cód. Cred.: {credencialFilter.trim()}</span>
+                  </TableFilterChip>
+                )}
+
+                {tipoServicoFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ tipoServico: "" })
+                    }
+                  >
+                    <span>Serviço: {tipoServicoFilter}</span>
+                  </TableFilterChip>
+                )}
+
+                {turnoFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleToggleDashboardFilter({ turno: "" })}
+                  >
+                    <span>Turno: {turnoFilter}</span>
+                  </TableFilterChip>
+                )}
+
+                {emAndamentoFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ emAndamento: "" })
+                    }
+                  >
+                    <span>
+                      Saída:{" "}
+                      {emAndamentoFilter === "true"
+                        ? "Em andamento"
+                        : "Finalizados"}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {aprovadoFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() =>
+                      handleToggleDashboardFilter({ aprovado: "" })
+                    }
+                  >
+                    <span>
+                      Status:{" "}
+                      {aprovadoFilter === "true"
+                        ? "Aprovados"
+                        : "Não aprovados"}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {erroFilter && (
+                  <TableFilterChip
+                    accent="blue"
+                    onRemove={() => handleToggleDashboardFilter({ erro: "" })}
+                  >
+                    <span>
+                      Abertura:{" "}
+                      {erroFilter === "true"
+                        ? "Com erro na abertura"
+                        : "Sem erro"}
+                    </span>
+                  </TableFilterChip>
+                )}
+
+                {sortBy !== "entrada_desc" && (
+                  <TableFilterChip
+                    variant="neutral"
+                    onRemove={() => {
+                      setSortBy("entrada_desc");
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <ArrowDownUp className="h-3 w-3" />
+                    <span>
+                      {SORT_OPCOES.find((o) => o.value === sortBy)?.label}
+                    </span>
+                  </TableFilterChip>
+                )}
               </div>
             )}
-          </CardHeader>
+          </div>
 
-          <CardContent className="pt-0">
-            {loadingList ? (
-              <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
-                <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-                <span className="text-xs">Consultando histórico de acessos...</span>
-              </div>
-            ) : acessos.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
-                <History className="h-8 w-8 text-blue-500/70 mb-2" />
-                <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                  Nenhum acesso encontrado
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Ajuste os filtros e período ou limpe a busca para ver os
-                  últimos 30 acessos.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
-                    <TableRow>
-                      <TableHead>Técnico</TableHead>
-                      <TableHead>Site</TableHead>
-                      <TableHead>MSAN</TableHead>
-                      <TableHead>Empresa</TableHead>
-                      <TableHead>Credencial</TableHead>
-                      <TableHead>Serviço</TableHead>
-                      <TableHead>Entrada</TableHead>
-                      <TableHead>Saída</TableHead>
-                      <TableHead className="text-center">Status</TableHead>
-                      <TableHead className="text-center">Abertura</TableHead>
-                      {podeEditar && (
-                        <TableHead className="text-right">Ações</TableHead>
+          <div
+            data-tour="telecom-tecnicos-historico-table"
+            className="overflow-x-auto"
+          >
+            <Table>
+              <TableHeader className="bg-zinc-50/80 dark:bg-zinc-950/60">
+                <TableRow className="border-zinc-200 dark:border-zinc-800">
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Técnico"
+                      active={Boolean(tecnicoFilter)}
+                      activeCount={tecnicoFilter ? 1 : 0}
+                      widthClass="w-80"
+                      popoverWidth={320}
+                      onOpenChange={handleFetchTecnicosOnOpen}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Técnico"
+                          options={tecnicoOptions}
+                          selectedValue={tecnicoFilter}
+                          loading={loadingTecnicos}
+                          searchable
+                          searchPlaceholder="Buscar técnico ou doc..."
+                          emptyText="Nenhum técnico encontrado."
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ tecnicoId: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ tecnicoId: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
                       )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {acessosPaginados.map((ac) => (
-                      <TableRow key={ac.id}>
-                        <TableCell className="whitespace-nowrap">
-                          <div className="text-xs">
-                            <p className="font-semibold text-zinc-950 dark:text-zinc-50">
-                              {ac.tecnicoNome || "—"}
-                            </p>
-                            <p className="font-mono text-[11px] text-zinc-500">
-                              {formatDocumento(ac.tecnicoDocumento)}
-                            </p>
-                          </div>
-                        </TableCell>
+                    </HeaderFilterPopover>
+                  </TableHead>
 
-                        <TableCell className="text-xs font-medium whitespace-nowrap">
-                          {ac.siteNome || "—"}
-                        </TableCell>
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Site"
+                      active={Boolean(siteFilter)}
+                      activeCount={siteFilter ? 1 : 0}
+                      widthClass="w-80"
+                      popoverWidth={320}
+                      onOpenChange={handleFetchSitesOnOpen}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Site"
+                          options={siteOptions}
+                          selectedValue={siteFilter}
+                          loading={loadingSites}
+                          searchable
+                          searchPlaceholder="Buscar site ou MSAN..."
+                          emptyText="Nenhum site encontrado."
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ siteId: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ siteId: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
 
-                        <TableCell className="font-mono text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                          {ac.siteMsan || "—"}
-                        </TableCell>
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="MSAN"
+                      active={Boolean(msanFilter.trim())}
+                      activeCount={msanFilter.trim() ? 1 : 0}
+                      onOpenChange={handleFetchSitesOnOpen}
+                    >
+                      {({ close }) => (
+                        <MsanHeaderFilterContent
+                          value={msanFilter}
+                          suggestions={msanSuggestions}
+                          loading={loadingSites}
+                          onApply={(val) =>
+                            handleToggleDashboardFilter({ msan: val })
+                          }
+                          onClear={() =>
+                            handleToggleDashboardFilter({ msan: "" })
+                          }
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
 
-                        <TableCell className="text-xs text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                          {ac.empresa || "—"}
-                        </TableCell>
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Empresa"
+                      active={Boolean(empresaFilter)}
+                      activeCount={empresaFilter ? 1 : 0}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Empresa"
+                          options={empresaOptions}
+                          selectedValue={empresaFilter}
+                          searchable
+                          searchPlaceholder="Buscar empresa..."
+                          emptyText="Nenhuma empresa encontrada."
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ empresa: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ empresa: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
 
-                        <TableCell className="text-xs whitespace-nowrap">
-                          <span className="font-medium text-zinc-800 dark:text-zinc-200">
-                            {ac.tipoCredencial}
-                            {ac.codigoCredencial
-                              ? ` - ${ac.codigoCredencial}`
-                              : ""}
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Credencial"
+                      active={Boolean(
+                        credencialFilter.trim() || tipoCredencialFilter
+                      )}
+                      activeCount={
+                        (credencialFilter.trim() ? 1 : 0) +
+                        (tipoCredencialFilter ? 1 : 0)
+                      }
+                    >
+                      {({ close }) => (
+                        <CredencialHeaderFilterContent
+                          credencialValue={credencialFilter}
+                          tipoValue={tipoCredencialFilter}
+                          onApplyCredencial={(val) =>
+                            handleToggleDashboardFilter({ credencial: val })
+                          }
+                          onToggleTipo={(val) =>
+                            handleToggleDashboardFilter({ tipoCredencial: val })
+                          }
+                          onClearAll={() =>
+                            handleToggleDashboardFilter({
+                              credencial: "",
+                              tipoCredencial: "",
+                            })
+                          }
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Serviço"
+                      active={Boolean(tipoServicoFilter)}
+                      activeCount={tipoServicoFilter ? 1 : 0}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Serviço"
+                          options={servicoOptions}
+                          selectedValue={tipoServicoFilter}
+                          searchable
+                          searchPlaceholder="Buscar serviço..."
+                          emptyText="Nenhum serviço encontrado."
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ tipoServico: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ tipoServico: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Entrada"
+                      active={Boolean(
+                        isCustomDateZoom ||
+                          turnoFilter ||
+                          sortBy !== "entrada_desc"
+                      )}
+                      activeCount={
+                        (isCustomDateZoom ? 1 : 0) + (turnoFilter ? 1 : 0)
+                      }
+                      widthClass="w-80"
+                      popoverWidth={320}
+                    >
+                      {({ close }) => (
+                        <EntradaHeaderFilterContent
+                          dataInicio={dataInicio}
+                          dataFim={dataFim}
+                          isCustomDateZoom={isCustomDateZoom}
+                          selectedPreset={dashboardPreset}
+                          turnoValue={turnoFilter}
+                          sortBy={sortBy}
+                          onSelectRange={handleSelectDateRange}
+                          onSelectPreset={handleSelectDashboardPreset}
+                          onToggleTurno={(val) =>
+                            handleToggleDashboardFilter({ turno: val })
+                          }
+                          onChangeSort={(val) => {
+                            setSortBy(val);
+                            setCurrentPage(1);
+                          }}
+                          onClearAll={() => {
+                            setSortBy("entrada_desc");
+                            setCurrentPage(1);
+                            if (isCustomDateZoom) {
+                              handleSelectDashboardPreset(lastBasePreset, {
+                                turno: "",
+                              });
+                            } else if (turnoFilter) {
+                              handleToggleDashboardFilter({ turno: "" });
+                            }
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  <TableHead>
+                    <HeaderFilterPopover
+                      label="Saída"
+                      active={Boolean(emAndamentoFilter)}
+                      activeCount={emAndamentoFilter ? 1 : 0}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Situação"
+                          options={SAIDA_OPCOES}
+                          selectedValue={emAndamentoFilter}
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ emAndamento: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ emAndamento: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  <TableHead className="text-center">
+                    <HeaderFilterPopover
+                      label="Status"
+                      align="center"
+                      active={Boolean(aprovadoFilter)}
+                      activeCount={aprovadoFilter ? 1 : 0}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Status"
+                          options={STATUS_OPCOES}
+                          selectedValue={aprovadoFilter}
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ aprovado: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ aprovado: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  <TableHead className="text-center">
+                    <HeaderFilterPopover
+                      label="Abertura"
+                      align="center"
+                      active={Boolean(erroFilter)}
+                      activeCount={erroFilter ? 1 : 0}
+                    >
+                      {({ close }) => (
+                        <SingleSelectHeaderFilterContent
+                          title="Filtrar por Abertura"
+                          options={ABERTURA_OPCOES}
+                          selectedValue={erroFilter}
+                          onSelect={(val) => {
+                            handleToggleDashboardFilter({ erro: val });
+                            close();
+                          }}
+                          onClear={() => {
+                            handleToggleDashboardFilter({ erro: "" });
+                            close();
+                          }}
+                          onClose={close}
+                        />
+                      )}
+                    </HeaderFilterPopover>
+                  </TableHead>
+
+                  {podeEditar && (
+                    <TableHead className="text-right">Ações</TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingList ? (
+                  <TableRow>
+                    <TableCell colSpan={colSpanCount} className="h-48 text-center">
+                      <div className="flex flex-col items-center justify-center gap-3 text-zinc-500 dark:text-zinc-400">
+                        <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+                        <span className="text-xs">
+                          Consultando histórico de acessos...
+                        </span>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : filteredAcessos.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={colSpanCount} className="h-48 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
+                        <History className="h-8 w-8 text-blue-500/70" />
+                        <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                          Nenhum acesso encontrado
+                        </p>
+                        <p className="text-xs">
+                          Ajuste os filtros nos cabeçalhos ou a busca rápida
+                          para visualizar outros acessos.
+                        </p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  acessosPaginados.map((ac) => (
+                    <TableRow key={ac.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="text-xs">
+                          <p className="font-semibold text-zinc-950 dark:text-zinc-50">
+                            {ac.tecnicoNome || "—"}
+                          </p>
+                          <p className="font-mono text-[11px] text-zinc-500">
+                            {formatDocumento(ac.tecnicoDocumento)}
+                          </p>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="text-xs font-medium whitespace-nowrap">
+                        {ac.siteNome || "—"}
+                      </TableCell>
+
+                      <TableCell className="font-mono text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        {ac.siteMsan || "—"}
+                      </TableCell>
+
+                      <TableCell className="text-xs text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                        {ac.empresa || "—"}
+                      </TableCell>
+
+                      <TableCell className="text-xs whitespace-nowrap">
+                        <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                          {ac.tipoCredencial}
+                          {ac.codigoCredencial
+                            ? ` - ${ac.codigoCredencial}`
+                            : ""}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="text-xs text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                        {ac.tipoServico || "—"}
+                      </TableCell>
+
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {formatDataHora(ac.dataEntrada)}
+                      </TableCell>
+
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {ac.dataSaida ? (
+                          formatDataHora(ac.dataSaida)
+                        ) : ac.erro ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                            <AlertTriangle className="h-3 w-3" />
+                            Erro na abertura
                           </span>
-                        </TableCell>
+                        ) : !ac.aprovado ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                            <XCircle className="h-3 w-3" />
+                            Não aprovado
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                            <Clock className="h-3 w-3" />
+                            Em andamento
+                          </span>
+                        )}
+                      </TableCell>
 
-                        <TableCell className="text-xs text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-                          {ac.tipoServico || "—"}
-                        </TableCell>
-
-                        <TableCell className="text-xs whitespace-nowrap">
-                          {formatDataHora(ac.dataEntrada)}
-                        </TableCell>
-
-                        <TableCell className="text-xs whitespace-nowrap">
-                          {ac.dataSaida ? (
-                            formatDataHora(ac.dataSaida)
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                              <Clock className="h-3 w-3" />
-                              Em andamento
-                            </span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="text-center">
-                          {ac.aprovado ? (
-                            <span
-                              title="Aprovado"
-                              className="inline-flex items-center justify-center rounded-full bg-emerald-500/10 p-1 text-emerald-600 dark:text-emerald-400"
-                            >
+                      <TableCell className="text-center">
+                        {ac.aprovado ? (
+                          <Tooltip content="Aprovado" className="inline-flex">
+                            <span className="inline-flex items-center justify-center rounded-full bg-emerald-500/10 p-1 text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-4 w-4" />
                             </span>
-                          ) : (
-                            <span
-                              title="Não aprovado"
-                              className="inline-flex items-center justify-center rounded-full bg-zinc-500/10 p-1 text-zinc-500"
-                            >
+                          </Tooltip>
+                        ) : (
+                          <Tooltip
+                            content="Não aprovado"
+                            className="inline-flex"
+                          >
+                            <span className="inline-flex items-center justify-center rounded-full bg-zinc-500/10 p-1 text-zinc-500">
                               <XCircle className="h-4 w-4" />
                             </span>
-                          )}
-                        </TableCell>
+                          </Tooltip>
+                        )}
+                      </TableCell>
 
-                        <TableCell className="text-center">
-                          {ac.erro ? (
-                            <span
-                              title="Com erro na abertura"
-                              className="inline-flex items-center justify-center rounded-full bg-red-500/10 p-1 text-red-600 dark:text-red-400"
-                            >
+                      <TableCell className="text-center">
+                        {ac.erro ? (
+                          <Tooltip
+                            content="Com erro na abertura"
+                            className="inline-flex"
+                          >
+                            <span className="inline-flex items-center justify-center rounded-full bg-red-500/10 p-1 text-red-600 dark:text-red-400">
                               <AlertTriangle className="h-4 w-4" />
                             </span>
-                          ) : (
-                            <span
-                              title="Abertura sem erro"
-                              className="inline-flex items-center justify-center rounded-full bg-emerald-500/10 p-1 text-emerald-600 dark:text-emerald-400"
-                            >
+                          </Tooltip>
+                        ) : (
+                          <Tooltip
+                            content="Abertura sem erro"
+                            className="inline-flex"
+                          >
+                            <span className="inline-flex items-center justify-center rounded-full bg-emerald-500/10 p-1 text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-4 w-4" />
                             </span>
-                          )}
-                        </TableCell>
+                          </Tooltip>
+                        )}
+                      </TableCell>
 
-                        {podeEditar && (
-                          <TableCell className="text-right">
+                      {podeEditar && (
+                        <TableCell className="text-right">
+                          <Tooltip
+                            content="Editar acesso"
+                            className="inline-flex"
+                          >
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              title="Editar acesso"
                               onClick={() => handleOpenEdit(ac)}
                             >
                               <Pencil className="h-4 w-4" />
                             </Button>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+                          </Tooltip>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
+          <CardContent className="px-4 py-3 border-t border-zinc-200/70 dark:border-zinc-800/70">
             {/* Paginação (10 por página) + Carregar +30 quando aplicável */}
-            {!loadingList && acessos.length > 0 && (
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-zinc-200/70 pt-4 dark:border-zinc-800/70">
+            {!loadingList && filteredAcessos.length > 0 ? (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Mostrando{" "}
                   <strong className="text-zinc-900 dark:text-zinc-100">
@@ -1093,11 +2592,14 @@ export default function HistoricoAcessosPage() {
                   </strong>
                   –
                   <strong className="text-zinc-900 dark:text-zinc-100">
-                    {Math.min(safeCurrentPage * PAGE_SIZE, acessos.length)}
+                    {Math.min(
+                      safeCurrentPage * PAGE_SIZE,
+                      filteredAcessos.length
+                    )}
                   </strong>{" "}
                   de{" "}
                   <strong className="text-zinc-900 dark:text-zinc-100">
-                    {acessos.length}
+                    {filteredAcessos.length}
                   </strong>{" "}
                   registro(s)
                 </p>
@@ -1112,6 +2614,7 @@ export default function HistoricoAcessosPage() {
                         executarBusca({
                           nextLimit: queryLimit + 30,
                           resetPage: false,
+                          allPeriodOverride: dashboardPreset === "all",
                         })
                       }
                       className="h-8 text-xs border-blue-500/30 text-blue-600 dark:text-blue-400"
@@ -1157,6 +2660,32 @@ export default function HistoricoAcessosPage() {
                     <ChevronRight className="h-3.5 w-3.5" />
                   </Button>
                 </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <span>
+                  {loadingList
+                    ? "Carregando..."
+                    : "0 registro(s) exibido(s)"}
+                </span>
+                {hasMore && !loadingList && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      executarBusca({
+                        nextLimit: queryLimit + 30,
+                        resetPage: false,
+                        allPeriodOverride: dashboardPreset === "all",
+                      })
+                    }
+                    className="h-8 text-xs border-blue-500/30 text-blue-600 dark:text-blue-400"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Buscar +30
+                  </Button>
+                )}
               </div>
             )}
           </CardContent>

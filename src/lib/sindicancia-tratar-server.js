@@ -277,6 +277,7 @@ export function formatSindicanciaResponse(
     descricaoSindicancia: toSafeString(data.descricaoSindicancia),
     criadorSindicancia: toSafeString(data.criadorSindicancia),
     nomeAnalista: toSafeString(data.nomeAnalista),
+    analistaUid: toSafeString(data.analistaUid) || null,
     status: currentStatus,
     statusParecer: toSafeString(data.statusParecer),
     statusCampo: toSafeString(data.statusCampo),

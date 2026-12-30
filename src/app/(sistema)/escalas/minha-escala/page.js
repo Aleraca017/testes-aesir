@@ -1374,6 +1374,7 @@ export default function MinhaEscalaPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="minha-escala-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -1439,6 +1440,7 @@ export default function MinhaEscalaPage() {
           {/* Pendências que exigem resposta do usuário (mesmo se o colega estiver vendo trocas recebidas) */}
           {acoesPendentesParaMim.length > 0 && (
             <motion.div
+              data-tour="minha-escala-pendencias"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               className="space-y-3"
@@ -1572,6 +1574,7 @@ export default function MinhaEscalaPage() {
             <>
               {/* Resumo da escala e indicadores do mês */}
               <motion.div
+                data-tour="minha-escala-resumo"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25 }}
@@ -1911,6 +1914,7 @@ export default function MinhaEscalaPage() {
               {/* Calendário Mensal */}
               <motion.div
                 ref={calendarioCardRef}
+                data-tour="minha-escala-calendario"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.28 }}
@@ -2598,7 +2602,10 @@ export default function MinhaEscalaPage() {
 
                     {/* Painel de detalhes do dia selecionado */}
                     {!modoTroca && diaSelecionadoInfo?.info && (
-                      <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+                      <div
+                        data-tour="minha-escala-detalhe"
+                        className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/50"
+                      >
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="space-y-1">
                             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

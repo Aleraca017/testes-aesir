@@ -31,7 +31,9 @@ import {
   PAGAMENTO_TIPO_LABELS,
   formatReaisBrl,
   formatTelefoneBr,
+  getPagamentoStatusBadgeClass,
 } from "@/lib/pagamentos";
+import { RatingStarsDisplay } from "@/components/rating/rating-stars";
 
 function formatDateTimeBr(iso) {
   if (!iso) return "—";
@@ -44,19 +46,6 @@ function formatDateTimeBr(iso) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function getStatusBadgeClass(status) {
-  switch (String(status || "").toLowerCase()) {
-    case "pago":
-    case "aprovado":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-    case "rejeitado":
-    case "cancelado":
-      return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
-    default:
-      return "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300";
-  }
 }
 
 /**
@@ -107,6 +96,7 @@ export function PagamentosPanel({
     totalValor,
     controle,
     contexto,
+    ratingConfig,
     loading,
     error,
     reload,
@@ -117,6 +107,7 @@ export function PagamentosPanel({
     selectedApoio,
     draft,
     setField,
+    setAvaliacaoNota,
     resetDraft,
     fieldErrors,
     uploadingNf,
@@ -382,6 +373,9 @@ export function PagamentosPanel({
               onUploadNf={uploadNotaFiscal}
               onClearNf={clearNotaFiscal}
               contexto={contexto}
+              ratingConfig={ratingConfig}
+              loadingContexto={loading}
+              onSetAvaliacaoNota={setAvaliacaoNota}
               disabled={submitting}
               idPrefix={`pag-${origem}`}
             />
@@ -402,7 +396,22 @@ export function PagamentosPanel({
               <Button
                 type="submit"
                 size="sm"
-                disabled={submitting || uploadingNf}
+                disabled={
+                  submitting ||
+                  uploadingNf ||
+                  Boolean(
+                    ratingConfig &&
+                      ratingConfig.required !== false &&
+                      !ratingConfig.configured
+                  )
+                }
+                title={
+                  ratingConfig &&
+                  ratingConfig.required !== false &&
+                  !ratingConfig.configured
+                    ? "Configure as 5 perguntas desta UEN em Recrutamento > Rating para liberar o envio."
+                    : undefined
+                }
                 className="bg-emerald-600 text-white hover:bg-emerald-700"
               >
                 {submitting ? (
@@ -451,7 +460,7 @@ export function PagamentosPanel({
                       <span
                         className={cn(
                           "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                          getStatusBadgeClass(pag.status)
+                          getPagamentoStatusBadgeClass(pag.status)
                         )}
                       >
                         {statusLabel}
@@ -551,15 +560,28 @@ export function PagamentosPanel({
                   )}
                 </div>
 
-                {/* Rodapé: Criador + Link NF */}
+                {/* Rodapé: Criador + Avaliação + Link NF */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800/80 pt-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  <span className="inline-flex items-center gap-1">
-                    <User className="h-3 w-3" />
-                    Solicitado por{" "}
-                    <strong className="text-zinc-700 dark:text-zinc-300">
-                      {pag.criadoPorNome || pag.criadoPorEmail}
-                    </strong>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <User className="h-3 w-3" />
+                      Solicitado por{" "}
+                      <strong className="text-zinc-700 dark:text-zinc-300">
+                        {pag.criadoPorNome || pag.criadoPorEmail}
+                      </strong>
+                    </span>
+                    {pag.avaliacaoAgente && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5">
+                        <RatingStarsDisplay
+                          estrelas={pag.avaliacaoAgente.estrelas}
+                          media={pag.avaliacaoAgente.media}
+                          quantidade={0}
+                          showCount={false}
+                          size="xs"
+                        />
+                      </span>
+                    )}
+                  </div>
 
                   {pag.notaFiscalUrl && (
                     <a

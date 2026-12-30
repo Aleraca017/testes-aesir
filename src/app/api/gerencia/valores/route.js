@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { listValoresAcionamentos } from "@/lib/valores-server";
 
 function parseNonNegativeNumber(val) {
   const num = Number(val);
@@ -25,34 +26,7 @@ export async function GET(request) {
       );
     }
 
-    const snap = await adminDb.collection("valores").get();
-    const valores = [];
-
-    snap.forEach((doc) => {
-      const data = doc.data();
-      valores.push({
-        id: doc.id,
-        tipo: data.tipo || "",
-        valorFixo: typeof data.valorFixo === "number" ? data.valorFixo : 0,
-        franquiaHoras:
-          typeof data.franquiaHoras === "number" ? data.franquiaHoras : 0,
-        franquiaKm: typeof data.franquiaKm === "number" ? data.franquiaKm : 0,
-        valorHoraAdicional:
-          typeof data.valorHoraAdicional === "number"
-            ? data.valorHoraAdicional
-            : 0,
-        valorKmAdicional:
-          typeof data.valorKmAdicional === "number" ? data.valorKmAdicional : 0,
-        criadoEm: data.criadoEm?.toDate
-          ? data.criadoEm.toDate().toISOString()
-          : null,
-        atualizadoEm: data.atualizadoEm?.toDate
-          ? data.atualizadoEm.toDate().toISOString()
-          : null,
-      });
-    });
-
-    valores.sort((a, b) => a.tipo.localeCompare(b.tipo, "pt-BR"));
+    const valores = await listValoresAcionamentos();
 
     return NextResponse.json({
       valores,

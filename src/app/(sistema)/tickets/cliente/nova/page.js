@@ -547,6 +547,7 @@ export default function NovaSolicitacaoClientePage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* CABEÇALHO DA PÁGINA */}
       <motion.div
+        data-tour="nova-solicitacao-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -589,7 +590,7 @@ export default function NovaSolicitacaoClientePage() {
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Seletor de Cliente sob demanda para operadores internos / administradores sem cliente fixo */}
           {!usuario?.clienteId && (
-            <div className="w-64">
+            <div data-tour="nova-solicitacao-cliente" className="w-64">
               <SearchableSelect
                 value={selectedClienteId}
                 onOpenChange={handleFetchClientesOnOpen}
@@ -694,6 +695,7 @@ export default function NovaSolicitacaoClientePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* COLUNA ESQUERDA: SELEÇÃO DE TIME E SOLICITAÇÃO */}
             <motion.div
+              data-tour="nova-solicitacao-parametros"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.04 }}
@@ -836,6 +838,7 @@ export default function NovaSolicitacaoClientePage() {
 
             {/* COLUNA DIREITA: FORMULÁRIO DE PREENCHIMENTO DA SOLICITAÇÃO SELECIONADA */}
             <motion.div
+              data-tour="nova-solicitacao-formulario"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.08 }}
@@ -1155,7 +1158,10 @@ export default function NovaSolicitacaoClientePage() {
                       </div>
 
                       {/* RODAPÉ DO FORMULÁRIO */}
-                      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                      <div
+                        data-tour="nova-solicitacao-enviar"
+                        className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800"
+                      >
                         <Button
                           type="button"
                           variant="outline"

@@ -1198,6 +1198,7 @@ export default function NovaSindicanciaPage() {
 
       {/* Cabeçalho */}
       <motion.div
+        data-tour="sindicancia-nova-header"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
@@ -1455,7 +1456,10 @@ export default function NovaSindicanciaPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.04 }}
           >
-            <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+            <Card
+              data-tour="sindicancia-nova-solicitacao"
+              className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm"
+            >
               <fieldset className="border-0 p-0 m-0 min-w-0">
                 <legend className="w-full px-6 pt-6 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
                   <span className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -1770,7 +1774,10 @@ export default function NovaSindicanciaPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.08 }}
           >
-            <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+            <Card
+              data-tour="sindicancia-nova-veiculo"
+              className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm"
+            >
               <fieldset className="border-0 p-0 m-0 min-w-0">
                 <legend className="w-full px-6 pt-6 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
                   <span className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -2171,7 +2178,10 @@ export default function NovaSindicanciaPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.12 }}
           >
-            <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+            <Card
+              data-tour="sindicancia-nova-relato"
+              className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm"
+            >
               <fieldset className="border-0 p-0 m-0 min-w-0">
                 <legend className="w-full px-6 pt-6 pb-4 border-b border-zinc-100 dark:border-zinc-800/80">
                   <span className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -2279,7 +2289,10 @@ export default function NovaSindicanciaPage() {
           transition={{ duration: 0.25, delay: 0.1 }}
           className="lg:col-span-4 lg:sticky lg:top-6 space-y-4"
         >
-          <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
+          <Card
+            data-tour="sindicancia-nova-resumo"
+            className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+          >
             <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950/40">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

@@ -458,6 +458,7 @@ export default function AprovarTrocasPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="aprovar-trocas-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -508,6 +509,7 @@ export default function AprovarTrocasPage() {
 
       {/* Indicadores interativos (clicáveis para filtrar por status) */}
       <motion.div
+        data-tour="aprovar-trocas-kpis"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28 }}
@@ -633,7 +635,10 @@ export default function AprovarTrocasPage() {
         transition={{ duration: 0.35, delay: 0.05 }}
       >
         <Card className="border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950">
-          <CardHeader className="space-y-4 border-b border-zinc-100 pb-5 dark:border-zinc-800/80">
+          <CardHeader
+            data-tour="aprovar-trocas-filtros"
+            className="space-y-4 border-b border-zinc-100 pb-5 dark:border-zinc-800/80"
+          >
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <CardTitle className="text-lg">
@@ -761,7 +766,10 @@ export default function AprovarTrocasPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 sm:p-6">
+          <CardContent
+            data-tour="aprovar-trocas-lista"
+            className="p-4 sm:p-6"
+          >
             {loading ? (
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-zinc-500 dark:text-zinc-400">
                 <Loader2 className="h-6 w-6 animate-spin" />

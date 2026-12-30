@@ -202,7 +202,7 @@ export default function GerenciaClientesPage() {
   const carregarDados = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true);
     try {
-      const response = await apiFetch("/api/gerencia/clientes", {
+      const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes", {
         method: "GET",
         cache: "no-store",
       });
@@ -235,7 +235,7 @@ export default function GerenciaClientesPage() {
     let isMounted = true;
     async function initialFetch() {
       try {
-        const response = await apiFetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes", {
           method: "GET",
           cache: "no-store",
         });
@@ -275,7 +275,7 @@ export default function GerenciaClientesPage() {
       if (!isOpen) return;
       setLoadingUens(true);
       try {
-        const response = await apiFetch("/api/gerencia/clientes?scope=uens", {
+        const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes?scope=uens", {
           method: "GET",
           cache: "no-store",
         });
@@ -305,7 +305,7 @@ export default function GerenciaClientesPage() {
       setLoadingSolicitacoes(true);
       try {
         const response = await apiFetch(
-          "/api/gerencia/clientes?scope=solicitacoes",
+          "/api/gerencia/portal-do-cliente/clientes?scope=solicitacoes",
           {
             method: "GET",
             cache: "no-store",
@@ -338,7 +338,7 @@ export default function GerenciaClientesPage() {
       }
       setLoadingSci2(true);
       try {
-        const response = await apiFetch("/api/gerencia/clientes?scope=sci2", {
+        const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes?scope=sci2", {
           method: "GET",
           cache: "no-store",
         });
@@ -710,7 +710,7 @@ export default function GerenciaClientesPage() {
 
     try {
       if (sheetMode === "create") {
-        const response = await apiFetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -737,7 +737,7 @@ export default function GerenciaClientesPage() {
         );
         setSheetOpen(false);
       } else if (sheetMode === "edit" && selectedCliente) {
-        const response = await apiFetch("/api/gerencia/clientes", {
+        const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -783,7 +783,7 @@ export default function GerenciaClientesPage() {
     }
     setDeletingId(cliente.id);
     try {
-      const response = await apiFetch("/api/gerencia/clientes", {
+      const response = await apiFetch("/api/gerencia/portal-do-cliente/clientes", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: cliente.id }),
@@ -923,6 +923,7 @@ export default function GerenciaClientesPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="clientes-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -931,6 +932,8 @@ export default function GerenciaClientesPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
             <span>Gerência</span>
+            <span>&bull;</span>
+            <span>Portal do Cliente</span>
             <span>&bull;</span>
             <span>Clientes</span>
           </div>
@@ -943,7 +946,7 @@ export default function GerenciaClientesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div data-tour="clientes-acoes" className="flex items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
@@ -1004,7 +1007,7 @@ export default function GerenciaClientesPage() {
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:w-80">
+              <div data-tour="clientes-busca" className="relative w-full sm:w-80">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
                 <Input
                   type="search"
@@ -1028,7 +1031,7 @@ export default function GerenciaClientesPage() {
                 <span className="text-xs">Carregando lista de clientes...</span>
               </div>
             ) : clientesFiltrados.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+              <div data-tour="clientes-vazio" className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
                 <Building className="h-8 w-8 text-zinc-400 mb-2" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Nenhum cliente cadastrado
@@ -1038,7 +1041,7 @@ export default function GerenciaClientesPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div data-tour="clientes-tabela" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>

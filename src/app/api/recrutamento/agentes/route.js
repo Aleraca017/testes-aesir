@@ -3,6 +3,8 @@ import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
 import { parseLocalizacaoGeoPoint, serializeGeoPoint } from "@/lib/geopoint";
+import { extractAgenteRatingSummary } from "@/lib/agente-rating";
+import { loadAllRatingConfigs } from "@/lib/agente-rating-server";
 
 const COLLECTION_NAME = "agentes_campo";
 
@@ -61,11 +63,13 @@ function serializeTimestamp(ts) {
   return null;
 }
 
-function formatAgenteResponse(id, data = {}) {
+function formatAgenteResponse(id, data = {}, ratingConfigs = {}) {
   const telefoneRaw =
     typeof data.telefone === "number"
       ? data.telefone
       : Number.parseInt(String(data.telefone ?? "").replace(/\D/g, ""), 10);
+
+  const rating = extractAgenteRatingSummary(data, ratingConfigs);
 
   return {
     id,
@@ -80,6 +84,9 @@ function formatAgenteResponse(id, data = {}) {
     observacoes: typeof data.observacoes === "string" ? data.observacoes : "",
     sci2Id: parseSci2Id(data.sci2Id),
     ativo: data.ativo !== false,
+    ratingTotal: rating.total,
+    ratingQuantidade: rating.quantidade,
+    rating,
     criadoEm: serializeTimestamp(data.criadoEm),
     atualizadoEm: serializeTimestamp(data.atualizadoEm),
   };
@@ -166,11 +173,14 @@ export async function GET(request) {
       );
     }
 
-    const snap = await adminDb.collection(COLLECTION_NAME).get();
+    const [snap, ratingConfigs] = await Promise.all([
+      adminDb.collection(COLLECTION_NAME).get(),
+      loadAllRatingConfigs(),
+    ]);
     const agentes = [];
 
     snap.forEach((doc) => {
-      agentes.push(formatAgenteResponse(doc.id, doc.data()));
+      agentes.push(formatAgenteResponse(doc.id, doc.data(), ratingConfigs));
     });
 
     agentes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -396,9 +406,11 @@ export async function PATCH(request) {
       ativo: updatedData.ativo !== false,
     });
 
+    const ratingConfigs = await loadAllRatingConfigs();
+
     return NextResponse.json({
       success: true,
-      agente: formatAgenteResponse(id, updatedData),
+      agente: formatAgenteResponse(id, updatedData, ratingConfigs),
     });
   } catch (error) {
     console.error("[RECRUTAMENTO_AGENTES_PATCH]", error?.code || error?.message);

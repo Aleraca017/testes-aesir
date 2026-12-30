@@ -171,29 +171,7 @@ export function Tooltip({
         createPortal(
           <AnimatePresence>
             {open && (
-              <motion.div
-                id={tooltipId}
-                role={hideFromScreenReader ? undefined : "tooltip"}
-                aria-hidden={hideFromScreenReader || undefined}
-                onMouseEnter={() => {
-                  if (closeTimerRef.current) {
-                    clearTimeout(closeTimerRef.current);
-                    closeTimerRef.current = null;
-                  }
-                }}
-                onMouseLeave={handleClose}
-                initial={{
-                  opacity: 0,
-                  y: coords.resolvedSide === "top" ? 4 : -4,
-                  scale: 0.97,
-                }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{
-                  opacity: 0,
-                  y: coords.resolvedSide === "top" ? 4 : -4,
-                  scale: 0.97,
-                }}
-                transition={{ duration: 0.14, ease: "easeOut" }}
+              <div
                 style={{
                   position: "fixed",
                   top: coords.top,
@@ -203,13 +181,32 @@ export function Tooltip({
                       ? "translate(-50%, -100%)"
                       : "translate(-50%, 0)",
                 }}
-                className={cn(
-                  "pointer-events-auto z-[100] max-w-xs break-words rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-zinc-50 shadow-lg dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
-                  contentClassName
-                )}
+                className="pointer-events-none z-[100]"
               >
-                {content}
-              </motion.div>
+                <motion.div
+                  id={tooltipId}
+                  role={hideFromScreenReader ? undefined : "tooltip"}
+                  aria-hidden={hideFromScreenReader || undefined}
+                  initial={{
+                    opacity: 0,
+                    y: coords.resolvedSide === "top" ? 4 : -4,
+                    scale: 0.97,
+                  }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{
+                    opacity: 0,
+                    y: coords.resolvedSide === "top" ? 4 : -4,
+                    scale: 0.97,
+                  }}
+                  transition={{ duration: 0.14, ease: "easeOut" }}
+                  className={cn(
+                    "pointer-events-none max-w-xs break-words rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium leading-relaxed text-zinc-50 shadow-lg dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100",
+                    contentClassName
+                  )}
+                >
+                  {content}
+                </motion.div>
+              </div>
             )}
           </AnimatePresence>,
           document.body

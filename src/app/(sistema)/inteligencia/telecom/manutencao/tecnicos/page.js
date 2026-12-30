@@ -322,6 +322,7 @@ export default function ManutencaoTecnicosPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-manutencao-tecnicos-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -364,6 +365,7 @@ export default function ManutencaoTecnicosPage() {
 
           <Button
             type="button"
+            data-tour="telecom-manutencao-tecnicos-new"
             onClick={handleOpenCreate}
             className="bg-blue-600 text-white hover:bg-blue-700"
           >
@@ -375,6 +377,7 @@ export default function ManutencaoTecnicosPage() {
 
       {/* KPIs */}
       <motion.div
+        data-tour="telecom-manutencao-tecnicos-kpis"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.03 }}
@@ -425,7 +428,10 @@ export default function ManutencaoTecnicosPage() {
 
       {/* Tabela */}
       <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-        <CardHeader className="pb-4">
+        <CardHeader
+          data-tour="telecom-manutencao-tecnicos-filters"
+          className="pb-4"
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100/70 p-1 dark:border-zinc-800 dark:bg-zinc-900">
               {STATUS_TABS.map((tab) => {
@@ -467,7 +473,10 @@ export default function ManutencaoTecnicosPage() {
           </div>
         </CardHeader>
 
-        <CardContent className="pt-0">
+        <CardContent
+          data-tour="telecom-manutencao-tecnicos-table"
+          className="pt-0"
+        >
           {loadingList ? (
             <div className="flex flex-col items-center justify-center py-16 text-zinc-500 gap-3">
               <Loader2 className="h-6 w-6 animate-spin text-blue-500" />

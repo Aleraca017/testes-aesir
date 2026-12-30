@@ -58,6 +58,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { BRASIL_UFS } from "@/constants/brasil-ufs";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const API_ENDPOINT = "/api/inteligencia/telecom/controle/sites/odeen";
 const SITES_PAGE_SIZE = 20;
@@ -230,6 +231,8 @@ export default function SitesOdeenPage() {
 
   // Modal de Verificação do Site (Mapa + Detalhes + Dispositivos)
   const [modalSite, setModalSite] = useState(null);
+
+  useEscapeToClose(Boolean(modalSite), () => setModalSite(null));
 
   // Sheet de Criação / Edição
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -838,6 +841,7 @@ export default function SitesOdeenPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="telecom-sites-odeen-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -880,6 +884,7 @@ export default function SitesOdeenPage() {
 
           <Button
             type="button"
+            data-tour="telecom-sites-odeen-new"
             disabled={!podeGerenciarSites}
             onClick={handleOpenCreateSheet}
             title={
@@ -901,6 +906,7 @@ export default function SitesOdeenPage() {
 
       {/* Cards de Resumo */}
       <motion.div
+        data-tour="telecom-sites-odeen-kpis"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, delay: 0.03 }}
@@ -978,7 +984,10 @@ export default function SitesOdeenPage() {
         transition={{ duration: 0.4, delay: 0.06 }}
       >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4 space-y-4">
+          <CardHeader
+            data-tour="telecom-sites-odeen-filters"
+            className="pb-4 space-y-4"
+          >
             {/* Linha superior: Tabs de status + Busca rápida + Botão filtros */}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2">
@@ -1154,7 +1163,7 @@ export default function SitesOdeenPage() {
             )}
           </CardHeader>
 
-          <CardContent className="pt-0">
+          <CardContent data-tour="telecom-sites-odeen-table" className="pt-0">
             {loadingList ? (
               <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                 <Loader2 className="h-6 w-6 animate-spin text-blue-500" />

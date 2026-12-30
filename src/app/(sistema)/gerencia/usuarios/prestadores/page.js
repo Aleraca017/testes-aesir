@@ -25,6 +25,7 @@ export default function GerenciaUsuariosPrestadoresPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="prestadores-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -53,7 +54,7 @@ export default function GerenciaUsuariosPrestadoresPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div data-tour="prestadores-atalhos" className="flex flex-wrap items-center gap-2.5">
           <Button variant="outline" asChild>
             <Link href="/gerencia/usuarios/internos">
               <Users className="h-4 w-4" />
@@ -61,7 +62,7 @@ export default function GerenciaUsuariosPrestadoresPage() {
             </Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/gerencia/usuarios/clientes">
+            <Link href="/gerencia/portal-do-cliente/usuarios">
               <Building className="h-4 w-4" />
               Usuários Clientes
             </Link>
@@ -75,7 +76,7 @@ export default function GerenciaUsuariosPrestadoresPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
       >
-        <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+        <Card data-tour="prestadores-aviso" className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
           <CardHeader className="pb-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 mb-3">
               <Sparkles className="h-6 w-6" />

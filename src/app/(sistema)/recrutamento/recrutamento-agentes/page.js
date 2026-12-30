@@ -34,6 +34,7 @@ import {
   ChevronRight,
   AlertCircle,
   MapPin,
+  Siren,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ import {
 } from "@/components/ui/sheet";
 import { UfCidadeSelect } from "@/components/ui/uf-cidade-select";
 import { RecrutamentoStepper } from "@/components/recrutamento/recrutamento-stepper";
+import { SolicitacoesApoioTab } from "@/components/recrutamento/solicitacoes-apoio-tab";
 import {
   CATEGORIAS_RECRUTAMENTO,
   CATEGORIAS_RECRUTAMENTO_MAP,
@@ -161,6 +163,9 @@ export default function RecrutamentoDeAgentesPage() {
   const [minhasPermissoes, setMinhasPermissoes] = useState({});
   const [loadingList, setLoadingList] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [activeTab, setActiveTab] = useState("pre_cadastros");
+  const [apoioTabOpened, setApoioTabOpened] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("todos");
@@ -401,6 +406,46 @@ export default function RecrutamentoDeAgentesPage() {
         : { ok: false, value: null, error: "" },
     [telDigits]
   );
+
+  const handleCriarPreCadastroFromApoio = (sol) => {
+    if (!podeCadastrar) {
+      toast.error("Ação bloqueada", {
+        description:
+          "Você não possui a permissão 'cadastrar_recrutamento_agentes' habilitada.",
+      });
+      return;
+    }
+
+    setSelectedDemanda(null);
+    resetForm(null);
+    setUf(sol.uf || "");
+    setCidade(sol.cidade || "");
+    setLocalizacao(
+      sol.localizacao &&
+        typeof sol.localizacao.latitude === "number" &&
+        typeof sol.localizacao.longitude === "number"
+        ? {
+            latitude: sol.localizacao.latitude,
+            longitude: sol.localizacao.longitude,
+          }
+        : null
+    );
+    setCategorias(Array.isArray(sol.categorias) ? [...sol.categorias] : []);
+    setCriticidade(sol.criticidade || "media");
+    setTipo(sol.substatus === "recrutamento_passivo" ? "passivo" : "ativo");
+    setObservacoes(
+      [
+        sol.protocolo ? `Solicitação SGR: ${sol.protocolo}` : null,
+        sol.enderecoReferencia || null,
+        sol.observacoes || null,
+      ]
+        .filter(Boolean)
+        .join(" | ")
+    );
+    setActiveTab("pre_cadastros");
+    setSheetMode("create");
+    setSheetOpen(true);
+  };
 
   const handleOpenCreateSheet = () => {
     if (!podeCadastrar) {
@@ -911,6 +956,7 @@ export default function RecrutamentoDeAgentesPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="recrutamento-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -931,50 +977,111 @@ export default function RecrutamentoDeAgentesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={loadingList || refreshing}
-          >
-            <RefreshCw
-              className={cn(
-                "h-4 w-4",
-                (loadingList || refreshing) && "animate-spin"
-              )}
-            />
-            Atualizar
-          </Button>
+        {activeTab === "pre_cadastros" && (
+          <div className="flex items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRefresh}
+              disabled={loadingList || refreshing}
+            >
+              <RefreshCw
+                className={cn(
+                  "h-4 w-4",
+                  (loadingList || refreshing) && "animate-spin"
+                )}
+              />
+              Atualizar
+            </Button>
 
-          <Button
-            type="button"
-            disabled={!podeCadastrar}
-            onClick={handleOpenCreateSheet}
-            title={
-              !podeCadastrar
-                ? "Sem permissão para criar pré-cadastros (cadastrar_recrutamento_agentes = true)"
-                : "Novo pré-cadastro de agente"
-            }
-            className={cn(
-              !podeCadastrar &&
-                "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
-            )}
-          >
-            <UserPlus className="h-4 w-4" />
-            Novo Pré-Cadastro
-          </Button>
-        </div>
+            <Button
+              type="button"
+              data-tour="recrutamento-novo"
+              disabled={!podeCadastrar}
+              onClick={handleOpenCreateSheet}
+              title={
+                !podeCadastrar
+                  ? "Sem permissão para criar pré-cadastros (cadastrar_recrutamento_agentes = true)"
+                  : "Novo pré-cadastro de agente"
+              }
+              className={cn(
+                !podeCadastrar &&
+                  "opacity-50 cursor-not-allowed disabled:pointer-events-auto disabled:cursor-not-allowed"
+              )}
+            >
+              <UserPlus className="h-4 w-4" />
+              Novo Pré-Cadastro
+            </Button>
+          </div>
+        )}
       </motion.div>
 
-      {/* Card Principal */}
+      {/* Navegação de Abas */}
+      <div
+        data-tour="recrutamento-abas"
+        className="flex border-b border-zinc-200 dark:border-zinc-800 gap-6"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab("pre_cadastros")}
+          className={cn(
+            "flex items-center gap-2 pb-3 text-sm font-semibold transition-colors relative cursor-pointer",
+            activeTab === "pre_cadastros"
+              ? "text-zinc-950 dark:text-zinc-50 border-b-2 border-zinc-950 dark:border-zinc-100 -mb-px"
+              : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+          )}
+        >
+          <ClipboardCheck className="h-4 w-4" />
+          Pré-Cadastros
+          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+            {demandas.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("apoio");
+            if (!apoioTabOpened) setApoioTabOpened(true);
+          }}
+          className={cn(
+            "flex items-center gap-2 pb-3 text-sm font-semibold transition-colors relative cursor-pointer",
+            activeTab === "apoio"
+              ? "text-zinc-950 dark:text-zinc-50 border-b-2 border-zinc-950 dark:border-zinc-100 -mb-px"
+              : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+          )}
+        >
+          <Siren className="h-4 w-4" />
+          Solicitações de Apoio (SGR)
+        </button>
+      </div>
+
+      {/* Aba de Solicitações de Apoio (carregada sob demanda) */}
+      {apoioTabOpened && (
+        <div
+          data-tour="recrutamento-apoio"
+          className={activeTab === "apoio" ? "block" : "hidden"}
+        >
+          <SolicitacoesApoioTab
+            podeEditar={podeEditar}
+            podeCadastrarPreCadastro={podeCadastrar}
+            onCriarPreCadastroFromApoio={handleCriarPreCadastroFromApoio}
+          />
+        </div>
+      )}
+
+      {/* Card Principal (Pré-Cadastros) */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.05 }}
+        className={activeTab === "pre_cadastros" ? "block" : "hidden"}
       >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4 space-y-4">
+          <CardHeader
+            data-tour="recrutamento-filtros"
+            className="pb-4 space-y-4"
+          >
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="relative w-full lg:w-96">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -1053,7 +1160,10 @@ export default function RecrutamentoDeAgentesPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="pt-0">
+          <CardContent
+            data-tour="recrutamento-lista"
+            className="pt-0"
+          >
             {loadingList ? (
               <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                 <Loader2 className="h-6 w-6 animate-spin" />

@@ -28,12 +28,16 @@ import {
   CircleDot,
   Check,
   ShieldAlert,
+  Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { launchAesirTour } from "@/lib/tour-engine";
+import { GERAL_PAGE_TOURS } from "@/constants/page-tours/geral";
 import { cn } from "@/lib/utils";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const PUBLIC_API = "/api/public/telecom/relatorios/preencher";
 
@@ -240,6 +244,41 @@ function PreencherRelatorioContent() {
   const recordedChunksRef = useRef([]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const tourDriverRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (tourDriverRef.current) {
+        try {
+          tourDriverRef.current.destroy();
+        } catch {
+          // ignora erro no cleanup
+        }
+        tourDriverRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleStartTour = () => {
+    if (tourDriverRef.current) {
+      try {
+        tourDriverRef.current.destroy();
+      } catch {
+        // ignora erro no cleanup
+      }
+      tourDriverRef.current = null;
+    }
+
+    const instance = launchAesirTour({
+      ...GERAL_PAGE_TOURS["/public/telecom/relatorios/preencher"],
+      onDestroyed: () => {
+        if (tourDriverRef.current === instance) {
+          tourDriverRef.current = null;
+        }
+      },
+    });
+    tourDriverRef.current = instance;
+  };
 
   const publicFetch = useCallback(
     (url, init = {}) => {
@@ -561,6 +600,24 @@ function PreencherRelatorioContent() {
       stopVideoRecStream();
     };
   }, [stopCameraStream, stopVideoRecStream]);
+
+  useEscapeToClose(
+    Boolean(cameraTarget),
+    () => {
+      stopCameraStream();
+      setCameraTarget(null);
+    },
+    { enabled: !capturingPhoto }
+  );
+  useEscapeToClose(
+    Boolean(videoModalTarget),
+    () => {
+      stopVideoRecStream();
+      setVideoModalTarget(null);
+      setIsRecording(false);
+    },
+    { enabled: !isRecording }
+  );
 
   const setCampoResposta = (faseId, campoId, updater) => {
     setRespostas((prev) => {
@@ -1104,7 +1161,10 @@ function PreencherRelatorioContent() {
   return (
     <div className="min-h-screen pb-16">
       {/* Topbar pública com alternador de tema */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-950/90">
+      <header
+        data-tour="preencher-relatorio-cabecalho"
+        className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur-xs dark:border-zinc-800 dark:bg-zinc-950/90"
+      >
         <div className="mx-auto max-w-3xl px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400">
@@ -1120,7 +1180,19 @@ function PreencherRelatorioContent() {
             </div>
           </div>
 
-          <ThemeToggle />
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={handleStartTour}
+              aria-label="Abrir guia da página"
+              title="Guia da página"
+            >
+              <Compass className="h-4 w-4" />
+            </Button>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
@@ -1152,6 +1224,7 @@ function PreencherRelatorioContent() {
         {/* Status GPS no Mobile */}
         {isMobile && (
           <div
+            data-tour="preencher-relatorio-gps"
             className={cn(
               "rounded-xl border px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs",
               geoInfo.status === "insecure"
@@ -1223,7 +1296,7 @@ function PreencherRelatorioContent() {
         )}
 
         {/* Stepper das 5 Fases */}
-        <div className="grid grid-cols-5 gap-1.5">
+        <div data-tour="preencher-relatorio-fases" className="grid grid-cols-5 gap-1.5">
           {schema.map((f, i) => {
             const active = i === faseIdx;
             const done = i < faseIdx;
@@ -1251,7 +1324,10 @@ function PreencherRelatorioContent() {
 
         {/* Card da Fase Atual */}
         {faseAtual && (
-          <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+          <Card
+            data-tour="preencher-relatorio-campos"
+            className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm"
+          >
             <CardHeader className="pb-3">
               <h2 className="text-lg font-bold">{faseAtual.titulo}</h2>
               {faseAtual.subtitulo && (
@@ -1579,7 +1655,10 @@ function PreencherRelatorioContent() {
               })}
 
               {/* Botões de Navegação entre Fases */}
-              <div className="flex items-center justify-between pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80">
+              <div
+                data-tour="preencher-relatorio-navegacao"
+                className="flex items-center justify-between pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80"
+              >
                 <Button
                   type="button"
                   variant="outline"

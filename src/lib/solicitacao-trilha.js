@@ -1,4 +1,5 @@
 // Módulo compartilhado (client e server) para Trilha Personalizável de Status de Solicitações
+import { hasAnyTicketAnalista } from "@/lib/ticket-analistas";
 
 export const STATUS_MACRO_OPCOES = [
   {
@@ -705,7 +706,7 @@ export function findOptionInEtapas(etapas, { substatusId, substatusNome, statusT
  * Calcula o estado completo de transições permitidas para um ticket,
  * funcionando tanto para a trilha personalizada quanto para o fluxo padrão.
  */
-export function computeTicketTrilhaState({ trilhaStatus, ticket }) {
+export function computeTicketTrilhaState({ trilhaStatus, ticket, canAct = null }) {
   const { isPersonalizada, etapas } = getEffectiveTrilhaEtapas(trilhaStatus);
   const rawStatus = ticket?.statusTicket || ticket?.status || "pendente";
   const globalStatus = normalizeGlobalStatus(rawStatus);
@@ -714,7 +715,7 @@ export function computeTicketTrilhaState({ trilhaStatus, ticket }) {
   const isSuspenso = isGlobalSuspensoStatus(globalStatus);
   const isConcluido = isGlobalConcluidoStatus(globalStatus);
   const isTerminal = isConcluido || isCancelled;
-  const isAssumed = Boolean(ticket?.tratadoPorUid);
+  const isAssumed = hasAnyTicketAnalista(ticket);
 
   const hasConcluidoInEtapas = etapas.some((et) =>
     (et.opcoes || []).some((o) => o.statusMacro === "concluído")
@@ -753,7 +754,7 @@ export function computeTicketTrilhaState({ trilhaStatus, ticket }) {
   const allowedStageIndices = new Set();
   let canReachGlobalConcluido = false;
 
-  const isLockedForAssume = !isAssumed;
+  const isLockedForAssume = canAct === null ? !isAssumed : !Boolean(canAct);
 
   if (!isTerminal && !isLockedForAssume) {
     if (isSuspenso) {

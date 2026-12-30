@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Building2,
@@ -10,10 +11,12 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  Lock,
   Navigation,
   Phone,
   Receipt,
   RefreshCw,
+  Star,
   Tag,
   Trash2,
   Upload,
@@ -37,6 +40,16 @@ import {
   isNotaFiscalObrigatoria,
   parseDecimalReais,
 } from "@/lib/pagamentos";
+import {
+  RATING_PERGUNTA_SLOTS,
+  RATING_PERGUNTAS_COUNT,
+  formatRatingMedia,
+  roundRatingToHalfStar,
+} from "@/lib/agente-rating";
+import {
+  RatingStarsDisplay,
+  RatingStarsInput,
+} from "@/components/rating/rating-stars";
 
 /**
  * Campos reutilizáveis do formulário de solicitação de pagamento.
@@ -57,6 +70,9 @@ export function PagamentoFormFields({
   onUploadNf,
   onClearNf,
   contexto = null,
+  ratingConfig = null,
+  loadingContexto = false,
+  onSetAvaliacaoNota,
   disabled = false,
   idPrefix = "pag",
 }) {
@@ -96,6 +112,23 @@ export function PagamentoFormFields({
     const parsed = parseDecimalReais(draft.valorExtraQtd);
     return parsed !== null && parsed > 0 ? formatReaisBrl(parsed) : null;
   }, [draft.valorExtraQtd]);
+
+  const avaliacaoPreview = useMemo(() => {
+    const res = draft.avaliacao || {};
+    const vals = RATING_PERGUNTA_SLOTS.map((slot) => Number(res[slot]) || 0);
+    const respondidas = vals.filter((v) => v >= 1 && v <= 5).length;
+    if (respondidas === 0) {
+      return { respondidas: 0, completa: false, media: null, estrelas: 0 };
+    }
+    const soma = vals.reduce((acc, v) => acc + v, 0);
+    const media = Math.round((soma / respondidas) * 100) / 100;
+    return {
+      respondidas,
+      completa: respondidas === RATING_PERGUNTAS_COUNT,
+      media,
+      estrelas: roundRatingToHalfStar(media),
+    };
+  }, [draft.avaliacao]);
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -763,6 +796,133 @@ export function PagamentoFormFields({
           className="w-full rounded-md border border-zinc-200 bg-transparent px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-100 dark:focus-visible:ring-zinc-300"
         />
       </div>
+
+      {/* Avaliação Obrigatória do Agente por UEN (apenas Diretoria de Inteligência / DIPS) */}
+      {(!ratingConfig || ratingConfig.required !== false) && (
+      <div
+        className={cn(
+          "rounded-xl border p-3.5 space-y-3",
+          fieldErrors.avaliacao
+            ? "border-red-500/60 bg-red-500/5"
+            : ratingConfig && !ratingConfig.configured
+            ? "border-amber-500/50 bg-amber-500/10"
+            : "border-amber-500/30 bg-amber-500/[0.03] dark:bg-amber-950/10"
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
+          <div className="flex items-center gap-2">
+            <Star className="h-4 w-4 text-amber-500 shrink-0" />
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
+                Avaliação do Agente{" "}
+                <span className="text-red-500">*</span>
+              </h4>
+              <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400">
+                UEN:{" "}
+                <strong>
+                  {contexto?.uenNome || ratingConfig?.uenNome || "—"}
+                </strong>{" "}
+                • 5 perguntas obrigatórias (1 a 5 estrelas)
+              </p>
+            </div>
+          </div>
+
+          {ratingConfig?.configured && avaliacaoPreview.respondidas > 0 && (
+            <div className="flex flex-col items-end">
+              <RatingStarsDisplay
+                estrelas={avaliacaoPreview.estrelas}
+                media={avaliacaoPreview.media}
+                quantidade={0}
+                showCount={false}
+                size="xs"
+              />
+              <span className="text-[10px] text-zinc-500 font-mono">
+                {avaliacaoPreview.completa
+                  ? `Média: ${formatRatingMedia(avaliacaoPreview.media, 2)}/5`
+                  : `${avaliacaoPreview.respondidas}/${RATING_PERGUNTAS_COUNT} respondidas`}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {loadingContexto && !ratingConfig ? (
+          <div className="flex items-center gap-2 py-3 text-xs text-zinc-500">
+            <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+            Carregando perguntas de avaliação da UEN...
+          </div>
+        ) : !ratingConfig?.configured ? (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-800 dark:text-red-200">
+            <div className="flex items-start gap-2 min-w-0">
+              <Lock className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+              <div className="space-y-0.5">
+                <p className="font-bold">
+                  Envio de pagamento bloqueado para esta UEN
+                </p>
+                <p className="text-[11px] opacity-90">
+                  A UEN{" "}
+                  <strong>
+                    {contexto?.uenNome || ratingConfig?.uenNome || "não identificada"}
+                  </strong>{" "}
+                  ainda não possui as 5 perguntas de avaliação configuradas.
+                  Configure-as em <strong>Recrutamento &gt; Rating</strong> para
+                  liberar o envio.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/recrutamento/rating"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/40 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:bg-zinc-950 dark:text-red-300 dark:hover:bg-red-950/40"
+            >
+              Abrir Rating
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {ratingConfig.perguntas.map((p, idx) => {
+              const slotId = RATING_PERGUNTA_SLOTS[idx];
+              const valorAtual = Number(draft?.avaliacao?.[slotId]) || 0;
+              return (
+                <div
+                  key={slotId}
+                  className="rounded-lg border border-zinc-200/80 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <Label
+                      htmlFor={`${idPrefix}-rating-${slotId}`}
+                      className="text-xs font-medium text-zinc-800 dark:text-zinc-200 leading-snug"
+                    >
+                      <span className="font-bold text-amber-600 dark:text-amber-400 mr-1">
+                        {idx + 1}.
+                      </span>
+                      {p.pergunta}
+                    </Label>
+                    {p.rotuloCurto && (
+                      <span className="shrink-0 rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                        {p.rotuloCurto}
+                      </span>
+                    )}
+                  </div>
+                  <RatingStarsInput
+                    id={`${idPrefix}-rating-${slotId}`}
+                    value={valorAtual}
+                    disabled={disabled}
+                    size="sm"
+                    onChange={(nota) => onSetAvaliacaoNota?.(slotId, nota)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {fieldErrors.avaliacao && (
+          <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+            {fieldErrors.avaliacao}
+          </p>
+        )}
+      </div>
+      )}
     </div>
   );
 }

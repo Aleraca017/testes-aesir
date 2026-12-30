@@ -580,6 +580,7 @@ export default function GerenciaChangelogsPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="changelogs-cabecalho"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -600,7 +601,7 @@ export default function GerenciaChangelogsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div data-tour="changelogs-acoes" className="flex items-center gap-2.5">
           <Button
             type="button"
             variant="outline"
@@ -640,7 +641,7 @@ export default function GerenciaChangelogsPage() {
         transition={{ duration: 0.4, delay: 0.05 }}
       >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4">
+          <CardHeader data-tour="changelogs-filtros" className="pb-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
                 <div className="relative w-full sm:w-80">
@@ -704,7 +705,10 @@ export default function GerenciaChangelogsPage() {
                 <span className="text-xs">Carregando histórico de versões...</span>
               </div>
             ) : changelogsFiltrados.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
+              <div
+                data-tour="changelogs-vazio"
+                className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800"
+              >
                 <ScrollText className="h-8 w-8 text-zinc-400 mb-2" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   Nenhum changelog encontrado
@@ -714,7 +718,10 @@ export default function GerenciaChangelogsPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden">
+              <div
+                data-tour="changelogs-tabela"
+                className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden"
+              >
                 <Table>
                   <TableHeader className="bg-zinc-100/80 dark:bg-zinc-900/80">
                     <TableRow>

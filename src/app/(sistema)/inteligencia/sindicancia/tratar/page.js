@@ -27,7 +27,6 @@ import {
   ChevronRight,
   Database,
   FileSearchCorner,
-  Filter,
   History,
   Loader2,
   Lock,
@@ -69,11 +68,17 @@ import {
 } from "@/components/ui/sheet";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tooltip } from "@/components/ui/tooltip";
+import {
+  HeaderFilterPopover,
+  CheckboxHeaderFilterContent,
+  DualCheckboxHeaderFilterContent,
+} from "@/components/ui/table-header-filter";
 import { PagamentosPanel } from "@/components/pagamentos/pagamentos-panel";
 import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import { cn } from "@/lib/utils";
 import { BRASIL_UFS } from "@/constants/brasil-ufs";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import {
   SINDICANCIA_SEQUENCIA_FIXA,
   STATUS_CANCELADO,
@@ -483,316 +488,6 @@ function getItemPrazoFilterKey(item) {
   return "em_dia";
 }
 
-function HeaderFilterPopover({
-  label,
-  active = false,
-  activeCount = 0,
-  widthClass = "w-72",
-  popoverWidth = 288,
-  children,
-}) {
-  const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef(null);
-  const popoverRef = useRef(null);
-
-  const computeCoords = useCallback(() => {
-    const el = triggerRef.current;
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    const effectiveW = Math.min(popoverWidth, window.innerWidth - 24);
-    const clampedLeft = Math.min(
-      Math.max(rect.left, 12),
-      Math.max(12, window.innerWidth - effectiveW - 12)
-    );
-    return {
-      top: rect.bottom + 6,
-      left: clampedLeft,
-    };
-  }, [popoverWidth]);
-
-  const handleToggle = () => {
-    setOpen((prev) => {
-      if (prev) return false;
-      const nextCoords = computeCoords();
-      if (nextCoords) setCoords(nextCoords);
-      return true;
-    });
-  };
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handleMouseDown(e) {
-      if (
-        triggerRef.current?.contains(e.target) ||
-        popoverRef.current?.contains(e.target)
-      ) {
-        return;
-      }
-      setOpen(false);
-    }
-
-    function handleKeyDown(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
-
-    function handlePositionUpdate() {
-      const nextCoords = computeCoords();
-      if (nextCoords) setCoords(nextCoords);
-    }
-
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("scroll", handlePositionUpdate, true);
-    window.addEventListener("resize", handlePositionUpdate);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("scroll", handlePositionUpdate, true);
-      window.removeEventListener("resize", handlePositionUpdate);
-    };
-  }, [open, computeCoords]);
-
-  return (
-    <div className="inline-flex items-center">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={handleToggle}
-        className={cn(
-          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1 -ml-1.5 text-left text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer",
-          active
-            ? "bg-red-500/12 text-red-700 dark:text-red-300"
-            : open
-            ? "bg-zinc-200/70 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-            : "text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100"
-        )}
-      >
-        <span>{label}</span>
-        <Filter
-          className={cn(
-            "h-3 w-3 shrink-0",
-            active
-              ? "text-red-600 dark:text-red-400 fill-red-600/20 dark:fill-red-400/20"
-              : "opacity-60"
-          )}
-        />
-        {activeCount > 0 && (
-          <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold bg-red-600 text-white normal-case tracking-normal">
-            {activeCount}
-          </span>
-        )}
-      </button>
-
-      {typeof document !== "undefined" &&
-        createPortal(
-          <AnimatePresence>
-            {open && (
-              <motion.div
-                ref={popoverRef}
-                initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                transition={{ duration: 0.14 }}
-                style={{
-                  position: "fixed",
-                  top: coords.top,
-                  left: coords.left,
-                }}
-                className={cn(
-                  "z-50 max-w-[calc(100vw-24px)] rounded-xl border border-zinc-200 bg-white/98 p-3 text-zinc-950 shadow-2xl backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/98 dark:text-zinc-50",
-                  widthClass
-                )}
-              >
-                {typeof children === "function"
-                  ? children({ close: () => setOpen(false) })
-                  : children}
-              </motion.div>
-            )}
-          </AnimatePresence>,
-          document.body
-        )}
-    </div>
-  );
-}
-
-function ChecklistColumnBody({
-  title,
-  options,
-  selectedValues,
-  onToggleValue,
-  onClear,
-  searchable = false,
-  searchPlaceholder = "Buscar...",
-  extraTopContent = null,
-}) {
-  const [query, setQuery] = useState("");
-
-  const filteredOptions = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("pt-BR");
-    if (!q) return options;
-    return options.filter((opt) =>
-      opt.label.toLocaleLowerCase("pt-BR").includes(q)
-    );
-  }, [options, query]);
-
-  const selectedSet = useMemo(() => new Set(selectedValues), [selectedValues]);
-
-  return (
-    <div className="space-y-2.5 min-w-0">
-      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
-        <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-          {title}
-        </span>
-        {selectedValues.length > 0 && (
-          <button
-            type="button"
-            onClick={onClear}
-            className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-400 shrink-0 cursor-pointer"
-          >
-            Limpar ({selectedValues.length})
-          </button>
-        )}
-      </div>
-
-      {extraTopContent}
-
-      {searchable && (
-        <div className="relative">
-          <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 pl-8 pr-7 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-red-500"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="max-h-56 overflow-y-auto space-y-0.5 pr-0.5">
-        {filteredOptions.length === 0 ? (
-          <div className="py-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-            Nenhuma opção encontrada.
-          </div>
-        ) : (
-          filteredOptions.map((opt) => {
-            const checked = selectedSet.has(opt.value);
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => onToggleValue(opt.value)}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors cursor-pointer",
-                  checked
-                    ? "bg-red-500/10 text-red-700 dark:text-red-300 font-medium"
-                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
-                )}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={cn(
-                      "h-3.5 w-3.5 rounded border flex items-center justify-center shrink-0 transition-colors",
-                      checked
-                        ? "bg-red-600 border-red-600 text-white"
-                        : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900"
-                    )}
-                  >
-                    {checked && <Check className="h-2.5 w-2.5" />}
-                  </span>
-                  {opt.color && (
-                    <span
-                      className="h-2.5 w-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: opt.color }}
-                    />
-                  )}
-                  <span className="truncate">{opt.label}</span>
-                </div>
-                {typeof opt.count === "number" && (
-                  <span className="text-[11px] text-zinc-400 shrink-0">
-                    {opt.count}
-                  </span>
-                )}
-              </button>
-            );
-          })
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CheckboxHeaderFilterContent({ onClose, ...rest }) {
-  return (
-    <div className="space-y-2.5">
-      <ChecklistColumnBody {...rest} />
-      <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={onClose}
-          className="h-7 px-2.5 text-xs"
-        >
-          Fechar
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function DualCheckboxHeaderFilterContent({ left, right, onClearAll, onClose }) {
-  const totalSelected =
-    (left.selectedValues?.length || 0) + (right.selectedValues?.length || 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-100 dark:divide-zinc-800/80">
-        <div className="min-w-0">
-          <ChecklistColumnBody {...left} />
-        </div>
-        <div className="pt-3 sm:pt-0 sm:pl-4 min-w-0">
-          <ChecklistColumnBody {...right} />
-        </div>
-      </div>
-
-      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
-        {totalSelected > 0 ? (
-          <button
-            type="button"
-            onClick={onClearAll}
-            className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-400 cursor-pointer"
-          >
-            Limpar ambos ({totalSelected})
-          </button>
-        ) : (
-          <span />
-        )}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={onClose}
-          className="h-7 px-2.5 text-xs"
-        >
-          Fechar
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function formatBrDate(iso) {
   if (!iso) return "—";
   const dt = new Date(iso);
@@ -976,7 +671,8 @@ export default function TratarSindicanciasPage() {
   const [editDadosForm, setEditDadosForm] = useState({
     nomeTipoSindicancia: "",
     nomeTipoVeiculo: "",
-    nomeAnalista: "",
+    analistaUid: "",
+    analistaAlterado: false,
     cidade: "",
     estado: "",
     placa: "",
@@ -1863,6 +1559,31 @@ export default function TratarSindicanciasPage() {
           return;
         }
 
+        const rawAnalistas = Array.isArray(data?.analistas)
+          ? data.analistas
+          : [];
+        const normalizedAnalistas = rawAnalistas
+          .filter(
+            (a) =>
+              a &&
+              typeof a === "object" &&
+              typeof a.uid === "string" &&
+              a.uid.trim() &&
+              typeof a.nome === "string" &&
+              a.nome.trim()
+          )
+          .map((a) => ({
+            uid: a.uid.trim(),
+            nome: a.nome.trim(),
+            email: typeof a.email === "string" ? a.email.trim() : "",
+            sindicanteIdSci2:
+              typeof a.sindicanteIdSci2 === "number" &&
+              Number.isInteger(a.sindicanteIdSci2) &&
+              a.sindicanteIdSci2 > 0
+                ? a.sindicanteIdSci2
+                : null,
+          }));
+
         setOpcoesEdicao({
           tiposServico: Array.isArray(data?.tiposServico)
             ? data.tiposServico
@@ -1870,7 +1591,7 @@ export default function TratarSindicanciasPage() {
           tiposVeiculo: Array.isArray(data?.tiposVeiculo)
             ? data.tiposVeiculo
             : [],
-          analistas: Array.isArray(data?.analistas) ? data.analistas : [],
+          analistas: normalizedAnalistas,
         });
         setOpcoesLoaded(true);
       } catch {
@@ -1907,7 +1628,8 @@ export default function TratarSindicanciasPage() {
       setEditDadosForm({
         nomeTipoSindicancia: item.nomeTipoSindicancia || "",
         nomeTipoVeiculo: item.nomeTipoVeiculo || "",
-        nomeAnalista: item.nomeAnalista || "",
+        analistaUid: "",
+        analistaAlterado: false,
         cidade: item.cidade || "",
         estado: item.estado || "",
         placa: item.placa || "",
@@ -1935,7 +1657,8 @@ export default function TratarSindicanciasPage() {
     setEditDadosForm({
       nomeTipoSindicancia: activeItem.nomeTipoSindicancia || "",
       nomeTipoVeiculo: activeItem.nomeTipoVeiculo || "",
-      nomeAnalista: activeItem.nomeAnalista || "",
+      analistaUid: "",
+      analistaAlterado: false,
       cidade: activeItem.cidade || "",
       estado: activeItem.estado || "",
       placa: activeItem.placa || "",
@@ -1983,13 +1706,44 @@ export default function TratarSindicanciasPage() {
     [opcoesEdicao.tiposVeiculo, sindicancias]
   );
 
-  const analistaSuggestions = useMemo(
+  const matchedCurrentAnalista = useMemo(() => {
+    if (!activeItem) return null;
+    const uid =
+      typeof activeItem.analistaUid === "string"
+        ? activeItem.analistaUid.trim()
+        : "";
+    if (uid) {
+      const byUid = opcoesEdicao.analistas.find((a) => a.uid === uid);
+      if (byUid) return byUid;
+    }
+    const nomeNorm = (activeItem.nomeAnalista || "")
+      .trim()
+      .toLocaleLowerCase("pt-BR");
+    if (!nomeNorm) return null;
+    return (
+      opcoesEdicao.analistas.find(
+        (a) => a.nome.trim().toLocaleLowerCase("pt-BR") === nomeNorm
+      ) || null
+    );
+  }, [activeItem, opcoesEdicao.analistas]);
+
+  const selectedAnalistaUid = editDadosForm.analistaAlterado
+    ? editDadosForm.analistaUid
+    : matchedCurrentAnalista?.uid || "";
+
+  const analistaSelectOptions = useMemo(
     () =>
-      mergeDistinctStrings(
-        opcoesEdicao.analistas,
-        sindicancias.map((s) => s.nomeAnalista)
-      ),
-    [opcoesEdicao.analistas, sindicancias]
+      opcoesEdicao.analistas.map((a) => ({
+        value: a.uid,
+        label: a.nome,
+        description:
+          a.email ||
+          (a.sindicanteIdSci2
+            ? `SCI2 #${a.sindicanteIdSci2}`
+            : "Analista habilitado"),
+        icon: User,
+      })),
+    [opcoesEdicao.analistas]
   );
 
   const finalizacaoPreview = useMemo(() => {
@@ -2071,6 +1825,12 @@ export default function TratarSindicanciasPage() {
     setFinalizarModalOpen(false);
     setSelectedParecerId("");
   }, [savingUpdate]);
+
+  useEscapeToClose(
+    Boolean(finalizarModalOpen && activeItem),
+    handleCloseFinalizarModal,
+    { enabled: !savingUpdate }
+  );
 
   const handleConfirmStatusUpdate = async ({
     ismId: overrideIsmId = null,
@@ -2234,7 +1994,9 @@ export default function TratarSindicanciasPage() {
             : {}),
           nomeTipoSindicancia: editDadosForm.nomeTipoSindicancia.trim(),
           nomeTipoVeiculo: editDadosForm.nomeTipoVeiculo.trim(),
-          nomeAnalista: editDadosForm.nomeAnalista.trim(),
+          ...(editDadosForm.analistaAlterado
+            ? { analistaUid: editDadosForm.analistaUid || "" }
+            : {}),
           cidade: editDadosForm.cidade.trim(),
           estado: editDadosForm.estado.trim().toUpperCase(),
           placa: editDadosForm.placa.trim().toUpperCase(),
@@ -2266,7 +2028,8 @@ export default function TratarSindicanciasPage() {
           setEditDadosForm({
             nomeTipoSindicancia: synced.nomeTipoSindicancia || "",
             nomeTipoVeiculo: synced.nomeTipoVeiculo || "",
-            nomeAnalista: synced.nomeAnalista || "",
+            analistaUid: "",
+            analistaAlterado: false,
             cidade: synced.cidade || "",
             estado: synced.estado || "",
             placa: synced.placa || "",
@@ -2317,9 +2080,13 @@ export default function TratarSindicanciasPage() {
         toast.info("Nenhuma alteração detectada");
       } else {
         toast.success("Dados da sindicância atualizados", {
-          description: `As informações da sindicância #${
-            activeItem.numeroSindicancia ?? "—"
-          } foram salvas.`,
+          description: data?.sci2Synced
+            ? `As informações da sindicância #${
+                activeItem.numeroSindicancia ?? "—"
+              } foram salvas e o analista foi atualizado no SCi2.`
+            : `As informações da sindicância #${
+                activeItem.numeroSindicancia ?? "—"
+              } foram salvas.`,
         });
       }
     } catch {
@@ -2863,6 +2630,7 @@ export default function TratarSindicanciasPage() {
     <div className="space-y-6 p-4 md:p-6 max-w-[1600px] mx-auto">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="sindicancia-tratar-header"
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
@@ -2960,6 +2728,7 @@ export default function TratarSindicanciasPage() {
       <AnimatePresence initial={false}>
         {showDashboards && (
           <motion.div
+            data-tour="sindicancia-tratar-dashboards"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
@@ -3271,7 +3040,10 @@ export default function TratarSindicanciasPage() {
       {/* Tabela Principal com Filtros nos Headers */}
       <Card className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
         {/* Barra compacta: Fluxo, Busca Rápida e Chips de Filtros Ativos */}
-        <div className="p-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 space-y-2.5">
+        <div
+          data-tour="sindicancia-tratar-busca"
+          className="p-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/30 space-y-2.5"
+        >
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
               <span className="font-medium text-zinc-700 dark:text-zinc-300 mr-0.5">
@@ -3491,12 +3263,13 @@ export default function TratarSindicanciasPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        <div data-tour="sindicancia-tratar-tabela" className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/60">
                 <TableHead className="w-[160px]">
                   <HeaderFilterPopover
+                    accent="red"
                     label="Nº Sindicância"
                     active={
                       Boolean(numeroFilter.trim()) ||
@@ -3597,6 +3370,7 @@ export default function TratarSindicanciasPage() {
 
                 <TableHead>
                   <HeaderFilterPopover
+                    accent="red"
                     label="Cliente"
                     active={clienteFilter.length > 0}
                     activeCount={clienteFilter.length}
@@ -3605,6 +3379,7 @@ export default function TratarSindicanciasPage() {
                   >
                     {({ close }) => (
                       <CheckboxHeaderFilterContent
+                        accent="red"
                         title="Filtrar por Cliente"
                         options={clienteOptions}
                         selectedValues={clienteFilter}
@@ -3625,6 +3400,7 @@ export default function TratarSindicanciasPage() {
 
                 <TableHead>
                   <HeaderFilterPopover
+                    accent="red"
                     label="Serviço / Tipo"
                     active={tipoFilter.length > 0 || tipoVeiculoFilter.length > 0}
                     activeCount={tipoFilter.length + tipoVeiculoFilter.length}
@@ -3633,6 +3409,7 @@ export default function TratarSindicanciasPage() {
                   >
                     {({ close }) => (
                       <DualCheckboxHeaderFilterContent
+                        accent="red"
                         left={{
                           title: "Serviço / Tipo",
                           options: tipoOptions,
@@ -3672,6 +3449,7 @@ export default function TratarSindicanciasPage() {
 
                 <TableHead>
                   <HeaderFilterPopover
+                    accent="red"
                     label="Analista"
                     active={analistaFilter.length > 0 || agenteFilter.length > 0}
                     activeCount={analistaFilter.length + agenteFilter.length}
@@ -3680,6 +3458,7 @@ export default function TratarSindicanciasPage() {
                   >
                     {({ close }) => (
                       <DualCheckboxHeaderFilterContent
+                        accent="red"
                         left={{
                           title: "Analista",
                           options: analistaOptions,
@@ -3719,12 +3498,14 @@ export default function TratarSindicanciasPage() {
 
                 <TableHead>
                   <HeaderFilterPopover
+                    accent="red"
                     label="Prazo"
                     active={prazoFilter.length > 0 || sortBy === "prazo_asc"}
                     activeCount={prazoFilter.length}
                   >
                     {({ close }) => (
                       <CheckboxHeaderFilterContent
+                        accent="red"
                         title="Filtrar por Prazo"
                         options={prazoOptionsWithCounts}
                         selectedValues={prazoFilter}
@@ -3769,12 +3550,14 @@ export default function TratarSindicanciasPage() {
 
                 <TableHead>
                   <HeaderFilterPopover
+                    accent="red"
                     label="Status"
                     active={statusFilter.length > 0}
                     activeCount={statusFilter.length}
                   >
                     {({ close }) => (
                       <CheckboxHeaderFilterContent
+                        accent="red"
                         title="Filtrar por Status"
                         options={statusOptionsWithCounts}
                         selectedValues={statusFilter}
@@ -4282,26 +4065,69 @@ export default function TratarSindicanciasPage() {
                         </div>
 
                         <div className="space-y-1">
-                          <Label
-                            htmlFor="edit-analista"
-                            className="text-[11px] text-zinc-600 dark:text-zinc-400"
-                          >
-                            Analista
-                          </Label>
-                          <ComboboxSuggestionInput
+                          <div className="flex items-center justify-between">
+                            <Label
+                              htmlFor="edit-analista"
+                              className="text-[11px] text-zinc-600 dark:text-zinc-400"
+                            >
+                              Analista
+                            </Label>
+                            <button
+                              type="button"
+                              disabled={loadingOpcoes || savingDados}
+                              onClick={() =>
+                                loadOpcoesIfNeeded({ force: true })
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                className={cn(
+                                  "h-3 w-3",
+                                  loadingOpcoes && "animate-spin"
+                                )}
+                              />
+                              Atualizar lista
+                            </button>
+                          </div>
+                          <SearchableSelect
                             id="edit-analista"
-                            value={editDadosForm.nomeAnalista}
-                            onChange={(val) =>
+                            value={selectedAnalistaUid}
+                            onValueChange={(val) =>
                               setEditDadosForm((prev) => ({
                                 ...prev,
-                                nomeAnalista: val,
+                                analistaUid: val || "",
+                                analistaAlterado: true,
                               }))
                             }
-                            suggestions={analistaSuggestions}
+                            options={analistaSelectOptions}
+                            clearOptionLabel="Sem analista atribuído"
+                            clearOptionValue=""
+                            allowClear
                             loading={loadingOpcoes}
                             disabled={savingDados}
-                            placeholder="Nome do analista responsável"
+                            placeholder={
+                              loadingOpcoes && !opcoesLoaded
+                                ? "Carregando analistas..."
+                                : !editDadosForm.analistaAlterado &&
+                                  opcoesLoaded &&
+                                  !matchedCurrentAnalista &&
+                                  activeItem?.nomeAnalista
+                                ? `Atual: ${activeItem.nomeAnalista} (não habilitado)`
+                                : "Selecione um analista habilitado..."
+                            }
+                            searchPlaceholder="Buscar analista habilitado..."
+                            emptyMessage="Nenhum analista habilitado encontrado."
+                            icon={User}
+                            className="h-9 text-xs"
                           />
+                          {!editDadosForm.analistaAlterado &&
+                            opcoesLoaded &&
+                            !matchedCurrentAnalista &&
+                            activeItem?.nomeAnalista && (
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                                O analista atual não está habilitado. Ele só será alterado se você selecionar outro analista habilitado ou limpar o campo.
+                              </p>
+                            )}
                         </div>
 
                         <div className="space-y-1">
@@ -5243,6 +5069,8 @@ export default function TratarSindicanciasPage() {
                   exit={{ opacity: 0, scale: 0.96, y: 8 }}
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   onClick={(e) => e.stopPropagation()}
+                  role="dialog"
+                  aria-modal="true"
                   className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-2xl overflow-visible"
                 >
                   <div className="p-5 border-b border-zinc-100 dark:border-zinc-800/90 flex items-start justify-between gap-3">

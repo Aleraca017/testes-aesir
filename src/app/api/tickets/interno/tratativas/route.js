@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
+import {
+  normalizeTicketAnalistas,
+  buildAnalistasUpdateFields,
+} from "@/lib/ticket-analistas";
 
 function toIsoStringOrNull(val) {
   if (!val) return null;
@@ -323,10 +327,8 @@ export async function GET(request) {
         ? `${baseDisplay} - ${rawStatusConclusao}`
         : baseDisplay;
 
-      const tratadoPorNome =
-        typeof data.tratadoPorNome === "string" && data.tratadoPorNome.trim()
-          ? data.tratadoPorNome.trim()
-          : "";
+      const analistas = normalizeTicketAnalistas(data);
+      const analistasFields = buildAnalistasUpdateFields(analistas);
 
       const categoriaTicket = (
         data.solicitacaoNome ||
@@ -355,12 +357,15 @@ export async function GET(request) {
       // Filtro de Tratado por
       if (filtroTratadoPor) {
         if (filtroTratadoPor === "__nenhum__") {
-          if (tratadoPorNome) return;
-        } else if (
-          normalizeText(tratadoPorNome) !== normalizeText(filtroTratadoPor) &&
-          data.tratadoPorUid !== filtroTratadoPor
-        ) {
-          return;
+          if (analistas.length > 0) return;
+        } else {
+          const filtroNorm = normalizeText(filtroTratadoPor);
+          const matchAnalista = analistas.some(
+            (a) =>
+              normalizeText(a.nome) === filtroNorm ||
+              a.uid === filtroTratadoPor
+          );
+          if (!matchAnalista) return;
         }
       }
 
@@ -422,8 +427,7 @@ export async function GET(request) {
         cidade,
         uf,
         cidadeUf,
-        tratadoPorUid: data.tratadoPorUid || null,
-        tratadoPorNome: tratadoPorNome || null,
+        ...analistasFields,
         dataAbertura: dataAberturaIso,
         ultimaAtualizacao: ultimaAtualizacaoIso,
         statusTicket: rawStatusTicket,

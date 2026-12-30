@@ -42,3 +42,6 @@ next-env.d.ts
 
 #agentes
 AGENTS.md
+
+# relatorios das migracoes (contem dados pessoais)
+/scripts/migracao/saida/

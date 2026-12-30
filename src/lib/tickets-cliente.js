@@ -1,6 +1,7 @@
 import "server-only";
 import { adminDb } from "@/lib/firebase";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
+import { normalizeTicketAnalistas } from "@/lib/ticket-analistas";
 
 export function toIsoStringOrNull(val) {
   if (!val) return null;
@@ -401,10 +402,13 @@ export function serializeTicketForClient(
     "Geral"
   ).trim();
 
+  const analistas = normalizeTicketAnalistas(safeData).map((a) => ({
+    uid: a.uid,
+    nome: a.nome,
+  }));
   const tratadoPorNome =
-    typeof safeData.tratadoPorNome === "string" &&
-    safeData.tratadoPorNome.trim()
-      ? safeData.tratadoPorNome.trim()
+    analistas.length > 0
+      ? analistas.map((a) => a.nome).filter(Boolean).join(", ")
       : null;
 
   const base = {
@@ -421,6 +425,7 @@ export function serializeTicketForClient(
     cidade,
     uf,
     cidadeUf,
+    tratadoPor: analistas,
     tratadoPorNome,
     dataAbertura: dataAberturaIso,
     ultimaAtualizacao: ultimaAtualizacaoIso,
@@ -448,10 +453,16 @@ export function serializeTicketForClient(
 }
 
 export function inferAutorOrigem(data) {
+  if (String(data?.tipo || "").toLowerCase() === "sistema") {
+    return "sistema";
+  }
   if (typeof data?.autorOrigem === "string" && data.autorOrigem.trim()) {
     return data.autorOrigem.trim().toLowerCase();
   }
   const role = String(data?.autorRole || "").toLowerCase();
+  if (role === "sistema") {
+    return "sistema";
+  }
   if (role === "cliente" || Boolean(data?.autorClienteId)) {
     return "cliente";
   }
@@ -463,13 +474,17 @@ export function inferAutorOrigem(data) {
 
 export function mapCheckpointDocForClient(doc) {
   const data = doc.data() || {};
+  const autorOrigem = inferAutorOrigem(data);
   return {
     id: doc.id,
+    tipo: data.tipo || (autorOrigem === "sistema" ? "sistema" : "mensagem"),
+    eventoTipo: data.eventoTipo || null,
+    eventoMeta: data.eventoMeta || null,
     texto: data.texto || "",
     autorUid: data.autorUid || "",
-    autorNome: data.autorNome || "Atendimento",
-    autorRole: data.autorRole || "operador",
-    autorOrigem: inferAutorOrigem(data),
+    autorNome: data.autorNome || (autorOrigem === "sistema" ? "Sistema" : "Atendimento"),
+    autorRole: data.autorRole || (autorOrigem === "sistema" ? "sistema" : "operador"),
+    autorOrigem,
     autorTimeCliente: data.autorTimeCliente || "",
     imagens: Array.isArray(data.imagens) ? data.imagens : [],
     videos: Array.isArray(data.videos) ? data.videos : [],
@@ -478,6 +493,7 @@ export function mapCheckpointDocForClient(doc) {
     audio: data.audio || null,
     replyTo: data.replyTo || null,
     marco: data.marco || null,
+    excluido: Boolean(data.excluido),
     criadoEm: toIsoStringOrNull(data.criadoEm),
   };
 }

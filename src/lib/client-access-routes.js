@@ -14,12 +14,18 @@ export const CLIENT_PORTAL_WEBMON_ROUTE_IDS = [
 
 export const CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS = [
   "inteligencia-sindicancia-nova",
+  "inteligencia-sindicancia-tratar",
+];
+
+export const CLIENT_PORTAL_TELECOM_ROUTE_IDS = [
+  "inteligencia-telecom-tecnicos-historico",
 ];
 
 export const CLIENT_PORTAL_LEAF_ROUTE_IDS = [
   ...CLIENT_PORTAL_TICKET_ROUTE_IDS,
   ...CLIENT_PORTAL_WEBMON_ROUTE_IDS,
   ...CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS,
+  ...CLIENT_PORTAL_TELECOM_ROUTE_IDS,
 ];
 
 export const CLIENT_ALLOWED_ROUTE_IDS = new Set([
@@ -30,6 +36,9 @@ export const CLIENT_ALLOWED_ROUTE_IDS = new Set([
   "inteligencia",
   "inteligencia-sindicancia",
   ...CLIENT_PORTAL_SINDICANCIA_ROUTE_IDS,
+  "inteligencia-telecom",
+  "inteligencia-telecom-tecnicos",
+  ...CLIENT_PORTAL_TELECOM_ROUTE_IDS,
 ]);
 
 export function sanitizeClientGroupPermissoes(permissoes = []) {
@@ -46,15 +55,21 @@ export function sanitizeClientGroupPermissoes(permissoes = []) {
   return result;
 }
 
+const CLIENT_ROUTE_LABEL_OVERRIDES = {
+  "inteligencia-sindicancia-tratar": "Acompanhar Sindicâncias",
+};
+
 export function filterMenuForClientGroup(items = []) {
   return items
     .map((item) => {
       if (!item?.id || !CLIENT_ALLOWED_ROUTE_IDS.has(item.id)) return null;
-      if (Array.isArray(item.children) && item.children.length > 0) {
-        const children = filterMenuForClientGroup(item.children);
-        return children.length > 0 ? { ...item, children } : null;
+      const labelOverride = CLIENT_ROUTE_LABEL_OVERRIDES[item.id];
+      const nextItem = labelOverride ? { ...item, label: labelOverride } : item;
+      if (Array.isArray(nextItem.children) && nextItem.children.length > 0) {
+        const children = filterMenuForClientGroup(nextItem.children);
+        return children.length > 0 ? { ...nextItem, children } : null;
       }
-      return item;
+      return nextItem;
     })
     .filter(Boolean);
 }

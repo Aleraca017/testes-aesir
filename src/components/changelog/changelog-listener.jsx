@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 import { cn } from "@/lib/utils";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const TIPOS_CHANGELOG = {
   base: {
@@ -251,6 +252,8 @@ export function ChangelogListener({ userUid = "global" }) {
     }
     setModalOpen(false);
   };
+
+  useEscapeToClose(Boolean(modalOpen && activeChangelog), handleFecharModal);
 
   const handleEntendi = () => {
     if (activeChangelog?.id) {

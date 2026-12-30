@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const API_ENDPOINT = "/api/inteligencia/telecom/controle/checklists";
 const HISTORICO_PAGE_SIZE = 5;
@@ -116,6 +117,8 @@ export default function ChecklistsPage() {
   const [modalSite, setModalSite] = useState(null);
   const [modalSemAnormalidades, setModalSemAnormalidades] = useState(true);
   const [modalAnormalidade, setModalAnormalidade] = useState("");
+
+  useEscapeToClose(Boolean(modalSite), () => setModalSite(null));
 
   const applyApiData = useCallback((data) => {
     setBloqueado(Boolean(data.bloqueado));
@@ -452,6 +455,7 @@ export default function ChecklistsPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-checklists-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -479,7 +483,10 @@ export default function ChecklistsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div
+          data-tour="telecom-checklists-actions"
+          className="flex items-center gap-2.5"
+        >
           <Button
             type="button"
             variant="outline"
@@ -557,7 +564,10 @@ export default function ChecklistsPage() {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-6"
         >
-          <Card className="border-blue-500/30 bg-blue-500/5 dark:bg-blue-950/20">
+          <Card
+            data-tour="telecom-checklists-lock"
+            className="border-blue-500/30 bg-blue-500/5 dark:bg-blue-950/20"
+          >
             <CardContent className="p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
@@ -599,7 +609,10 @@ export default function ChecklistsPage() {
 
           {/* Resumo do último checklist + Histórico (apenas com historico_checklist) */}
           {podeVerHistorico && (
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950">
+            <Card
+              data-tour="telecom-checklists-history"
+              className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950"
+            >
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div className="flex items-center gap-2">
                   <History className="h-4 w-4 text-blue-600 dark:text-blue-400" />
@@ -748,6 +761,7 @@ export default function ChecklistsPage() {
         <>
           {/* KPIs do Preenchimento */}
           <motion.div
+            data-tour="telecom-checklists-kpis"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.03 }}
@@ -837,7 +851,7 @@ export default function ChecklistsPage() {
 
           {/* Lista de Sites para Checklist */}
           <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-            <CardHeader className="pb-4">
+            <CardHeader data-tour="telecom-checklists-filters" className="pb-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="inline-flex flex-wrap rounded-lg border border-zinc-200 bg-zinc-100/70 p-1 dark:border-zinc-800 dark:bg-zinc-900">
                   {FILTER_TABS.map((tab) => {
@@ -873,7 +887,7 @@ export default function ChecklistsPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="pt-0">
+            <CardContent data-tour="telecom-checklists-sites" className="pt-0">
               {sitesFiltrados.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 py-14 text-center dark:border-zinc-800">
                   <ClipboardCheck className="h-8 w-8 text-blue-500/70 mb-2" />

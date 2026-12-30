@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { ChangelogListener } from "@/components/changelog/changelog-listener";
 import { OctadeskNotificationListener } from "@/components/inteligencia/telecom/octadesk/octadesk-notification-listener";
+import { TicketNotificationListener } from "@/components/tickets/ticket-notification-listener";
 import { ApiAuthProvider } from "@/components/providers/api-auth-provider";
+import { TourProvider } from "@/components/providers/tour-provider";
 import { getSession } from "@/lib/session";
 import { getCurrentAccess } from "@/lib/authorize";
 import { canAccessRoute, getAllowedRouteIds } from "@/lib/access";
@@ -82,6 +84,11 @@ async function AuthenticatedShell({ children }) {
     access?.notificacoes?.octadesk &&
       canAccessRoute(access, "inteligencia-telecom-plantao-octadesk")
   );
+  const canAccessTickets = canAccessRoute(access, "tickets-interno-tratativas");
+  const initialNotificacoes = {
+    octadesk: Boolean(access?.notificacoes?.octadesk),
+    tickets: Boolean(access?.notificacoes?.tickets),
+  };
 
   const user = {
     name: session.name,
@@ -95,19 +102,31 @@ async function AuthenticatedShell({ children }) {
 
   return (
     <ApiAuthProvider token={apiToken}>
-      <div
-        suppressHydrationWarning
-        className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
-      >
-        <Sidebar user={user} allowedRoutes={allowedRoutes} />
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
-          {children}
-        </main>
-        <ChangelogListener userUid={session.uid} />
-        {octadeskNotificationsEnabled && (
-          <OctadeskNotificationListener enabled />
-        )}
-      </div>
+      <TourProvider>
+        <div
+          suppressHydrationWarning
+          className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
+        >
+          <Sidebar
+            user={user}
+            allowedRoutes={allowedRoutes}
+            initialNotificacoes={initialNotificacoes}
+            canAccessTickets={canAccessTickets}
+          />
+          <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+            {children}
+          </main>
+          <ChangelogListener userUid={session.uid} />
+          {octadeskNotificationsEnabled && (
+            <OctadeskNotificationListener enabled />
+          )}
+          <TicketNotificationListener
+            initialEnabled={initialNotificacoes.tickets}
+            userUid={session.uid}
+            canAccessTickets={canAccessTickets}
+          />
+        </div>
+      </TourProvider>
     </ApiAuthProvider>
   );
 }

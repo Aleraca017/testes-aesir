@@ -45,6 +45,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 
 const API_ENDPOINT = "/api/inteligencia/telecom/tecnicos/acessos";
 
@@ -167,6 +168,8 @@ function DateTimePicker({
   const [viewYear, setViewYear] = useState(() => parsedDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsedDate.getMonth());
 
+  useEscapeToClose(open, () => setOpen(false));
+
   useEffect(() => {
     if (!open) return;
     function handleOutside(e) {
@@ -174,14 +177,9 @@ function DateTimePicker({
         setOpen(false);
       }
     }
-    function handleEsc(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
     };
   }, [open]);
 
@@ -512,6 +510,15 @@ export default function AcessosTecnicosPage() {
   const [saidaModalAcesso, setSaidaModalAcesso] = useState(null);
   const [dataSaidaInput, setDataSaidaInput] = useState(getNowDateTimeLocal);
   const [submittingSaida, setSubmittingSaida] = useState(false);
+
+  useEscapeToClose(tecnicoModalOpen, () => setTecnicoModalOpen(false), {
+    enabled: !submittingTec,
+  });
+  useEscapeToClose(
+    Boolean(saidaModalAcesso),
+    () => setSaidaModalAcesso(null),
+    { enabled: !submittingSaida }
+  );
 
   const carregarAcessos = useCallback(
     async ({ silent = false } = {}) => {
@@ -846,6 +853,7 @@ export default function AcessosTecnicosPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho */}
       <motion.div
+        data-tour="telecom-tecnicos-acessos-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -888,6 +896,7 @@ export default function AcessosTecnicosPage() {
 
           <Button
             type="button"
+            data-tour="telecom-tecnicos-acessos-new"
             onClick={handleOpenNovoAcesso}
             className="bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
@@ -904,7 +913,10 @@ export default function AcessosTecnicosPage() {
         transition={{ duration: 0.4, delay: 0.05 }}
       >
         <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-          <CardHeader className="pb-4">
+          <CardHeader
+            data-tour="telecom-tecnicos-acessos-search"
+            className="pb-4"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative w-full sm:w-96">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -927,7 +939,10 @@ export default function AcessosTecnicosPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="pt-0">
+          <CardContent
+            data-tour="telecom-tecnicos-acessos-table"
+            className="pt-0"
+          >
             {loadingList ? (
               <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                 <Loader2 className="h-6 w-6 animate-spin text-blue-500" />

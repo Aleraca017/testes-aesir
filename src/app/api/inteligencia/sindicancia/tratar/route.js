@@ -90,6 +90,147 @@ function normalizePareceresList(rawList) {
   return list.sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 }
 
+function extractSci2InqId(data) {
+  if (data?.inqId !== undefined && data?.inqId !== null) {
+    return String(data.inqId).trim();
+  }
+  if (
+    data?.sci2Retorno?.inqId !== undefined &&
+    data?.sci2Retorno?.inqId !== null
+  ) {
+    return String(data.sci2Retorno.inqId).trim();
+  }
+  return "";
+}
+
+function extractUpstreamErrorMessage(body, fallback) {
+  if (typeof body === "string" && body.trim()) return body.trim();
+  if (typeof body?.message === "string" && body.message.trim()) {
+    return body.message.trim();
+  }
+  if (Array.isArray(body?.message) && body.message.length > 0) {
+    return body.message.map((m) => String(m)).join("; ");
+  }
+  if (typeof body?.error === "string" && body.error.trim()) {
+    return body.error.trim();
+  }
+  return fallback;
+}
+
+function validateAgenteDoc(agenteSnap) {
+  if (!agenteSnap || !agenteSnap.exists) {
+    return {
+      ok: false,
+      status: 404,
+      payload: {
+        code: "NOT_FOUND",
+        error: "O agente selecionado não foi encontrado.",
+      },
+    };
+  }
+  const agenteData = agenteSnap.data() || {};
+  if (agenteData.ativo === false) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "AGENTE_DISABLED",
+        error: "O agente selecionado está desabilitado.",
+      },
+    };
+  }
+  const agNome = toSafeString(agenteData.nome);
+  if (!agNome) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "INVALID_AGENTE",
+        error: "O agente selecionado não possui nome cadastrado.",
+      },
+    };
+  }
+  return {
+    ok: true,
+    id: agenteSnap.id,
+    nome: agNome,
+  };
+}
+
+function validateAnalistaDoc(analistaSnap) {
+  if (!analistaSnap || !analistaSnap.exists) {
+    return {
+      ok: false,
+      status: 404,
+      payload: {
+        code: "NOT_FOUND",
+        error: "O analista selecionado não foi encontrado.",
+      },
+    };
+  }
+  const analistaData = analistaSnap.data() || {};
+  if (analistaData.ativo === false) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "ANALISTA_DISABLED",
+        error: "O analista selecionado está inativo.",
+      },
+    };
+  }
+  if (analistaData.clienteId || analistaData.role === "cliente") {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "INVALID_ANALISTA",
+        error:
+          "Usuários do tipo cliente não podem ser selecionados como analistas.",
+      },
+    };
+  }
+  if (analistaData.sindicante !== true) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "ANALISTA_NOT_ENABLED",
+        error: "O analista selecionado não está habilitado como sindicante.",
+      },
+    };
+  }
+  const analistaSci2Id = toPositiveInt(analistaData.sindicanteIdSci2);
+  if (analistaSci2Id === null) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "MISSING_SCI2_LINK",
+        error: "O analista selecionado não possui vínculo válido no SCI2.",
+      },
+    };
+  }
+  const analistaNome =
+    toSafeString(analistaData.nome) || toSafeString(analistaData.email);
+  if (!analistaNome) {
+    return {
+      ok: false,
+      status: 400,
+      payload: {
+        code: "INVALID_ANALISTA",
+        error: "O analista selecionado não possui nome cadastrado.",
+      },
+    };
+  }
+  return {
+    ok: true,
+    uid: analistaSnap.id,
+    nome: analistaNome.slice(0, MAX_FIELD_LEN),
+    sci2Id: analistaSci2Id,
+  };
+}
+
 async function resolveUsuIdAnalystForSindicancia(existingData, currentUserData) {
   const direct = toPositiveInt(existingData?.usuIdAnalyst);
   if (direct !== null) return direct;
@@ -252,7 +393,8 @@ export async function GET(request) {
         adminDb.collection(CONFIG_COLLECTION).doc(CONFIG_DOC_ID).get(),
         adminDb
           .collection("usuarios")
-          .select("nome", "clienteId", "role", "ativo")
+          .where("sindicante", "==", true)
+          .select("nome", "email", "clienteId", "role", "ativo", "sindicanteIdSci2")
           .get(),
       ]);
 
@@ -266,14 +408,19 @@ export async function GET(request) {
         const d = doc.data() || {};
         if (d.ativo === false) return;
         if (d.clienteId || d.role === "cliente") return;
-        const nome = toSafeString(d.nome);
-        if (!nome) return;
-        const key = nome.toLocaleLowerCase("pt-BR");
-        if (analistaSeen.has(key)) return;
-        analistaSeen.add(key);
-        analistas.push(nome);
+        const sindicanteIdSci2 = toPositiveInt(d.sindicanteIdSci2);
+        if (sindicanteIdSci2 === null) return;
+        const nome = toSafeString(d.nome) || toSafeString(d.email);
+        if (!nome || analistaSeen.has(doc.id)) return;
+        analistaSeen.add(doc.id);
+        analistas.push({
+          uid: doc.id,
+          nome,
+          email: toSafeString(d.email),
+          sindicanteIdSci2,
+        });
       });
-      analistas.sort((a, b) => a.localeCompare(b, "pt-BR"));
+      analistas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
       return NextResponse.json({
         tiposServico,
@@ -455,10 +602,20 @@ export async function PATCH(request) {
         0,
         MAX_FIELD_LEN
       );
-      const nextAnalista = toSafeString(body.nomeAnalista).slice(
-        0,
-        MAX_FIELD_LEN
+      const hasAnalistaUidField = Object.prototype.hasOwnProperty.call(
+        body,
+        "analistaUid"
       );
+      const nextAnalistaUid = hasAnalistaUidField
+        ? toSafeString(body.analistaUid)
+        : null;
+      const hasLegacyNomeAnalistaField = Object.prototype.hasOwnProperty.call(
+        body,
+        "nomeAnalista"
+      );
+      const legacyNomeAnalista = hasLegacyNomeAnalistaField
+        ? toSafeString(body.nomeAnalista).slice(0, MAX_FIELD_LEN)
+        : null;
       const nextCidade = toSafeString(body.cidade).slice(0, MAX_FIELD_LEN);
       const nextEstado = toSafeString(body.estado).toUpperCase();
       const nextPlaca = toSafeString(body.placa)
@@ -477,14 +634,174 @@ export async function PATCH(request) {
         );
       }
 
-      const txResult = await adminDb.runTransaction(async (tx) => {
-        const reads = [tx.get(docRef), tx.get(userRef)];
-        if (nextAgenteId) {
-          reads.push(
-            tx.get(adminDb.collection(AGENTES_COLLECTION).doc(nextAgenteId))
+      let sci2Synced = false;
+
+      // Antes da transação do Firestore, sincroniza o novo analista no SCI2 (PATCH /sindicancias/{inqId})
+      if (hasAnalistaUidField && nextAnalistaUid) {
+        const [preDocSnap, preAnalistaSnap, preAgenteSnap] = await Promise.all([
+          docRef.get(),
+          adminDb.collection("usuarios").doc(nextAnalistaUid).get(),
+          nextAgenteId
+            ? adminDb.collection(AGENTES_COLLECTION).doc(nextAgenteId).get()
+            : Promise.resolve(null),
+        ]);
+
+        if (!preDocSnap.exists) {
+          return NextResponse.json(
+            { code: "NOT_FOUND", error: "Sindicância não encontrada." },
+            { status: 404 }
           );
         }
-        const [docSnap, userSnap, agenteSnap] = await Promise.all(reads);
+
+        const preData = preDocSnap.data() || {};
+        const preUpdatedIso = toIsoOrNull(preData.atualizadoEm);
+
+        if (
+          expectedUpdatedAt &&
+          preUpdatedIso &&
+          expectedUpdatedAt !== preUpdatedIso
+        ) {
+          const matchedCliente = await getMatchedCliente(preData, {
+            allowFullFallback: false,
+          });
+          return NextResponse.json(
+            {
+              code: "CONFLICT",
+              error:
+                "Esta sindicância acabou de ser atualizada por outro usuário. Os dados foram sincronizados.",
+              sindicancia: formatSindicanciaResponse(
+                id,
+                preData,
+                matchedCliente,
+                Date.now()
+              ),
+            },
+            { status: 409 }
+          );
+        }
+
+        if (nextAgenteId) {
+          const preAgenteCheck = validateAgenteDoc(preAgenteSnap);
+          if (!preAgenteCheck.ok) {
+            return NextResponse.json(preAgenteCheck.payload, {
+              status: preAgenteCheck.status,
+            });
+          }
+        }
+
+        const preAnalistaCheck = validateAnalistaDoc(preAnalistaSnap);
+        if (!preAnalistaCheck.ok) {
+          return NextResponse.json(preAnalistaCheck.payload, {
+            status: preAnalistaCheck.status,
+          });
+        }
+
+        const inqIdRaw = extractSci2InqId(preData);
+        const analistaWillChange =
+          preAnalistaCheck.nome !== toSafeString(preData.nomeAnalista) ||
+          preAnalistaCheck.uid !== (toSafeString(preData.analistaUid) || null) ||
+          preAnalistaCheck.sci2Id !== toPositiveInt(preData.usuIdAnalyst);
+
+        if (inqIdRaw && analistaWillChange) {
+          const { baseUrl, apiKey } = getSci2Config();
+          if (!baseUrl || !apiKey) {
+            return NextResponse.json(
+              {
+                code: "SERVER_ERROR",
+                error:
+                  "Integração com a API SCI2 não está configurada no servidor.",
+              },
+              { status: 503 }
+            );
+          }
+
+          let sci2PatchRes;
+          try {
+            sci2PatchRes = await fetch(
+              `${baseUrl}/sindicancias/${encodeURIComponent(inqIdRaw)}`,
+              {
+                method: "PATCH",
+                headers: {
+                  "x-api-key": apiKey,
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                },
+                body: JSON.stringify({
+                  usuIdAnalyst: preAnalistaCheck.sci2Id,
+                }),
+                cache: "no-store",
+                signal: AbortSignal.timeout(SCI2_TIMEOUT_MS),
+              }
+            );
+          } catch (fetchErr) {
+            const isTimeout =
+              fetchErr?.name === "TimeoutError" ||
+              fetchErr?.name === "AbortError";
+            console.error(
+              "[SINDICANCIA_TRATAR_EDIT_ANALISTA_SCI2_PATCH_ERR]",
+              JSON.stringify({
+                inqId: inqIdRaw,
+                usuIdAnalyst: preAnalistaCheck.sci2Id,
+                message: isTimeout
+                  ? "Timeout ao atualizar analista no SCI2"
+                  : fetchErr?.message || "Erro desconhecido",
+              })
+            );
+            return NextResponse.json(
+              {
+                code: isTimeout ? "GATEWAY_TIMEOUT" : "SCI2_UPSTREAM_ERROR",
+                error: isTimeout
+                  ? "Tempo limite excedido ao atualizar o analista no SCI2."
+                  : "Não foi possível conectar à API SCI2 para atualizar o analista.",
+              },
+              { status: isTimeout ? 504 : 502 }
+            );
+          }
+
+          const sci2PatchBody = await sci2PatchRes.json().catch(() => null);
+          if (!sci2PatchRes.ok) {
+            const upstreamMsg = extractUpstreamErrorMessage(
+              sci2PatchBody,
+              `A API SCI2 retornou erro (HTTP ${sci2PatchRes.status}) ao atualizar o analista da sindicância.`
+            );
+            console.error(
+              "[SINDICANCIA_TRATAR_EDIT_ANALISTA_SCI2_PATCH_ERR]",
+              JSON.stringify({
+                status: sci2PatchRes.status,
+                inqId: inqIdRaw,
+                usuIdAnalyst: preAnalistaCheck.sci2Id,
+                message: upstreamMsg,
+              })
+            );
+            return NextResponse.json(
+              {
+                code: "SCI2_UPSTREAM_ERROR",
+                error: upstreamMsg,
+              },
+              {
+                status:
+                  sci2PatchRes.status >= 400 && sci2PatchRes.status < 500
+                    ? 422
+                    : 502,
+              }
+            );
+          }
+
+          sci2Synced = true;
+        }
+      }
+
+      const txResult = await adminDb.runTransaction(async (tx) => {
+        const [docSnap, userSnap, agenteSnap, analistaSnap] = await Promise.all([
+          tx.get(docRef),
+          tx.get(userRef),
+          nextAgenteId
+            ? tx.get(adminDb.collection(AGENTES_COLLECTION).doc(nextAgenteId))
+            : Promise.resolve(null),
+          nextAnalistaUid
+            ? tx.get(adminDb.collection("usuarios").doc(nextAnalistaUid))
+            : Promise.resolve(null),
+        ]);
 
         if (!docSnap.exists) {
           return {
@@ -522,44 +839,50 @@ export async function PATCH(request) {
           };
         }
 
+        let shouldUpdateAnalista = false;
+        let resolvedAnalistaNome = toSafeString(existingData.nomeAnalista);
+        let resolvedAnalistaUid = toSafeString(existingData.analistaUid) || null;
+        let resolvedUsuIdAnalyst = toPositiveInt(existingData.usuIdAnalyst);
+
+        if (hasAnalistaUidField) {
+          shouldUpdateAnalista = true;
+          if (!nextAnalistaUid) {
+            resolvedAnalistaNome = "";
+            resolvedAnalistaUid = null;
+            resolvedUsuIdAnalyst = null;
+          } else {
+            const analistaCheck = validateAnalistaDoc(analistaSnap);
+            if (!analistaCheck.ok) {
+              return analistaCheck;
+            }
+            resolvedAnalistaNome = analistaCheck.nome;
+            resolvedAnalistaUid = analistaCheck.uid;
+            resolvedUsuIdAnalyst = analistaCheck.sci2Id;
+          }
+        } else if (
+          hasLegacyNomeAnalistaField &&
+          legacyNomeAnalista !== toSafeString(existingData.nomeAnalista)
+        ) {
+          return {
+            ok: false,
+            status: 400,
+            payload: {
+              code: "INVALID_ANALISTA",
+              error: "Selecione um analista sindicante habilitado.",
+            },
+          };
+        }
+
         let resolvedAgenteId = null;
         let resolvedAgenteNome = null;
 
         if (nextAgenteId) {
-          if (!agenteSnap || !agenteSnap.exists) {
-            return {
-              ok: false,
-              status: 404,
-              payload: {
-                code: "NOT_FOUND",
-                error: "O agente selecionado não foi encontrado.",
-              },
-            };
+          const agenteCheck = validateAgenteDoc(agenteSnap);
+          if (!agenteCheck.ok) {
+            return agenteCheck;
           }
-          const agenteData = agenteSnap.data() || {};
-          if (agenteData.ativo === false) {
-            return {
-              ok: false,
-              status: 400,
-              payload: {
-                code: "AGENTE_DISABLED",
-                error: "O agente selecionado está desabilitado.",
-              },
-            };
-          }
-          const agNome = toSafeString(agenteData.nome);
-          if (!agNome) {
-            return {
-              ok: false,
-              status: 400,
-              payload: {
-                code: "INVALID_AGENTE",
-                error: "O agente selecionado não possui nome cadastrado.",
-              },
-            };
-          }
-          resolvedAgenteId = agenteSnap.id;
-          resolvedAgenteNome = agNome;
+          resolvedAgenteId = agenteCheck.id;
+          resolvedAgenteNome = agenteCheck.nome;
         }
 
         const changedLabels = [];
@@ -569,7 +892,13 @@ export async function PATCH(request) {
         if (nextTipoVeiculo !== toSafeString(existingData.nomeTipoVeiculo)) {
           changedLabels.push("Tipo de Veículo");
         }
-        if (nextAnalista !== toSafeString(existingData.nomeAnalista)) {
+        if (
+          shouldUpdateAnalista &&
+          (resolvedAnalistaNome !== toSafeString(existingData.nomeAnalista) ||
+            resolvedAnalistaUid !==
+              (toSafeString(existingData.analistaUid) || null) ||
+            resolvedUsuIdAnalyst !== toPositiveInt(existingData.usuIdAnalyst))
+        ) {
           changedLabels.push("Analista");
         }
         if (
@@ -632,13 +961,21 @@ export async function PATCH(request) {
                 agenteNome: resolvedAgenteNome,
               }
             : {}),
-          observacao: `Dados editados (${changedLabels.join(", ")}).`,
+          observacao: sci2Synced
+            ? `Dados editados (${changedLabels.join(", ")}). Analista atualizado no SCi2.`
+            : `Dados editados (${changedLabels.join(", ")}).`,
         };
 
         const updatePayload = {
           nomeTipoSindicancia: nextTipoSindicancia,
           nomeTipoVeiculo: nextTipoVeiculo,
-          nomeAnalista: nextAnalista,
+          ...(shouldUpdateAnalista
+            ? {
+                nomeAnalista: resolvedAnalistaNome,
+                analistaUid: resolvedAnalistaUid,
+                usuIdAnalyst: resolvedUsuIdAnalyst,
+              }
+            : {}),
           cidade: nextCidade,
           estado: nextEstado,
           placa: nextPlaca,
@@ -676,12 +1013,14 @@ export async function PATCH(request) {
           sindicanciaId: id,
           numeroSindicancia: txResult.existingData.numeroSindicancia ?? null,
           camposAlterados: txResult.changedLabels,
+          ...(sci2Synced ? { sci2Synced: true } : {}),
         });
       }
 
       return NextResponse.json({
         success: true,
         unchanged: txResult.unchanged,
+        ...(sci2Synced ? { sci2Synced: true } : {}),
         sindicancia: txResult.sindicancia,
       });
     }
@@ -770,13 +1109,7 @@ export async function PATCH(request) {
         );
       }
 
-      const inqIdRaw =
-        preData.inqId !== undefined && preData.inqId !== null
-          ? String(preData.inqId).trim()
-          : preData.sci2Retorno?.inqId !== undefined &&
-            preData.sci2Retorno?.inqId !== null
-          ? String(preData.sci2Retorno.inqId).trim()
-          : "";
+      const inqIdRaw = extractSci2InqId(preData);
 
       if (inqIdRaw) {
         const { baseUrl, apiKey } = getSci2Config();

@@ -361,6 +361,7 @@ export default function ConfiguracaoRelatoriosPage() {
   return (
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       <motion.div
+        data-tour="telecom-manutencao-config-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -410,7 +411,10 @@ export default function ConfiguracaoRelatoriosPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div
+          data-tour="telecom-manutencao-config-actions"
+          className="flex flex-wrap items-center gap-2.5 shrink-0"
+        >
           <Link href="/inteligencia/telecom/manutencao/relatorios">
             <Button type="button" variant="outline">
               <ArrowLeft className="h-4 w-4" />
@@ -463,7 +467,10 @@ export default function ConfiguracaoRelatoriosPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Coluna Esquerda: Lista de Fases */}
-          <Card className="lg:col-span-4 border-zinc-200/80 bg-white dark:border-zinc-800/80 dark:bg-zinc-950 h-fit">
+          <Card
+            data-tour="telecom-manutencao-config-fases"
+            className="lg:col-span-4 border-zinc-200/80 bg-white dark:border-zinc-800/80 dark:bg-zinc-950 h-fit"
+          >
             <CardHeader className="pb-3 flex flex-row items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold">Fases do Preenchimento</h2>
@@ -559,7 +566,10 @@ export default function ConfiguracaoRelatoriosPage() {
 
           {/* Coluna Direita: Detalhes da Fase e Campos */}
           {faseAtual && (
-            <div className="lg:col-span-8 space-y-4">
+            <div
+              data-tour="telecom-manutencao-config-editor"
+              className="lg:col-span-8 space-y-4"
+            >
               <Card className="border-zinc-200/80 bg-white dark:border-zinc-800/80 dark:bg-zinc-950">
                 <CardHeader className="pb-3">
                   <h2 className="text-sm font-bold">

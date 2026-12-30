@@ -29,6 +29,7 @@ import {
   Truck,
   ArrowDownToLine,
   ShieldCheck,
+  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,9 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
+import { formatRatingMedia } from "@/lib/agente-rating";
+import { RatingStarsDisplay } from "@/components/rating/rating-stars";
+import { AgentRadarChart } from "@/components/rating/agent-radar-chart";
 
 const STATUS_TABS = [
   { id: "todos", label: "Todos" },
@@ -998,6 +1002,7 @@ export default function RecrutamentoAgentesPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-6">
       {/* Cabeçalho da Página */}
       <motion.div
+        data-tour="agentes-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -1036,6 +1041,7 @@ export default function RecrutamentoAgentesPage() {
 
           <Button
             type="button"
+            data-tour="agentes-novo"
             disabled={!podeCadastrar}
             onClick={handleOpenCreateSheet}
             title={
@@ -1055,7 +1061,10 @@ export default function RecrutamentoAgentesPage() {
       </motion.div>
 
       {/* Navegação de Abas (Fonte de Dados) */}
-      <div className="flex border-b border-zinc-200 dark:border-zinc-800 gap-6">
+      <div
+        data-tour="agentes-abas"
+        className="flex border-b border-zinc-200 dark:border-zinc-800 gap-6"
+      >
         <button
           type="button"
           onClick={() => handleSwitchTab("aesir")}
@@ -1102,7 +1111,10 @@ export default function RecrutamentoAgentesPage() {
           transition={{ duration: 0.3 }}
         >
           <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-            <CardHeader className="pb-4 space-y-4">
+            <CardHeader
+              data-tour="agentes-filtros"
+              className="pb-4 space-y-4"
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative w-full sm:w-96">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -1149,7 +1161,10 @@ export default function RecrutamentoAgentesPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="pt-0">
+            <CardContent
+              data-tour="agentes-lista"
+              className="pt-0"
+            >
               {loadingList ? (
                 <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                   <Loader2 className="h-6 w-6 animate-spin" />
@@ -1181,6 +1196,7 @@ export default function RecrutamentoAgentesPage() {
                         <TableHead>Telefone</TableHead>
                         <TableHead>Localidade</TableHead>
                         <TableHead>Chave PIX</TableHead>
+                        <TableHead>Rating</TableHead>
                         <TableHead className="w-32">Status</TableHead>
                         <TableHead className="w-10 text-right" />
                       </TableRow>
@@ -1279,6 +1295,16 @@ export default function RecrutamentoAgentesPage() {
                               )}
                             </TableCell>
 
+                            <TableCell className="whitespace-nowrap">
+                              <RatingStarsDisplay
+                                estrelas={ag.rating?.estrelas}
+                                media={ag.rating?.media}
+                                quantidade={ag.rating?.quantidade}
+                                size="xs"
+                                compactCount
+                              />
+                            </TableCell>
+
                             <TableCell>
                               {isDisabled ? (
                                 <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 dark:text-red-400">
@@ -1314,7 +1340,10 @@ export default function RecrutamentoAgentesPage() {
           transition={{ duration: 0.3 }}
         >
           <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
-            <CardHeader className="pb-4 space-y-4">
+            <CardHeader
+              data-tour="agentes-sci2-filtros"
+              className="pb-4 space-y-4"
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="relative w-full sm:w-96">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
@@ -1367,7 +1396,10 @@ export default function RecrutamentoAgentesPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="pt-0 space-y-4">
+            <CardContent
+              data-tour="agentes-sci2-lista"
+              className="pt-0 space-y-4"
+            >
               {loadingSci2 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-zinc-500 dark:text-zinc-400 gap-3">
                   <Loader2 className="h-6 w-6 animate-spin" />
@@ -1891,6 +1923,36 @@ export default function RecrutamentoAgentesPage() {
             {sheetMode === "view" && selectedAgente && (
               <div className="space-y-5 pt-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Rating e Gráfico de Radar */}
+                  <div className="sm:col-span-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] dark:bg-amber-950/10 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                        <Star className="h-3.5 w-3.5 text-amber-500" />
+                        Rating e Desempenho
+                      </span>
+                      <div className="flex flex-col items-end gap-0.5">
+                        <RatingStarsDisplay
+                          estrelas={selectedAgente.rating?.estrelas}
+                          media={selectedAgente.rating?.media}
+                          quantidade={selectedAgente.rating?.quantidade}
+                          size="md"
+                        />
+                        {selectedAgente.rating?.quantidade > 0 && (
+                          <span className="text-[10.5px] font-mono text-zinc-500 dark:text-zinc-400">
+                            Média exata:{" "}
+                            {formatRatingMedia(selectedAgente.rating.media, 2)} /
+                            5,0
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <AgentRadarChart
+                      porUen={selectedAgente.rating?.porUen}
+                      size={230}
+                    />
+                  </div>
+
                   {/* Grupo */}
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 space-y-1">
                     <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

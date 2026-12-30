@@ -511,6 +511,7 @@ export default function GerenciaDopPage() {
     <div className="mx-auto max-w-7xl px-6 py-10 space-y-8">
       {/* CABEÇALHO DA PÁGINA */}
       <motion.div
+        data-tour="dop-header"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
@@ -568,7 +569,7 @@ export default function GerenciaDopPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.05 }}
           >
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm overflow-hidden">
+            <Card data-tour="dop-plantao-atual" className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm overflow-hidden">
               <CardHeader className="border-b border-zinc-100 dark:border-zinc-900 pb-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
@@ -683,7 +684,7 @@ export default function GerenciaDopPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.1 }}
           >
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
+            <Card data-tour="dop-postos" className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm">
               <CardHeader className="border-b border-zinc-100 dark:border-zinc-900 pb-4">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
@@ -1037,7 +1038,7 @@ export default function GerenciaDopPage() {
             className="grid grid-cols-1 lg:grid-cols-2 gap-6"
           >
             {/* CAIXA DE SELEÇÃO DE CLIENTES DA DOP (Switch selPlantao) */}
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm flex flex-col">
+            <Card data-tour="dop-clientes" className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm flex flex-col">
               <CardHeader className="border-b border-zinc-100 dark:border-zinc-900 pb-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -1171,7 +1172,7 @@ export default function GerenciaDopPage() {
             </Card>
 
             {/* CAIXA DE CONFIGURAÇÃO DE TIPOS DE ATUAÇÕES (config_plantao_dop/tipo_atuacoes) */}
-            <Card className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm flex flex-col">
+            <Card data-tour="dop-atuacoes" className="border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shadow-sm flex flex-col">
               <CardHeader className="border-b border-zinc-100 dark:border-zinc-900 pb-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">

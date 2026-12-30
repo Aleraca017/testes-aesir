@@ -7,6 +7,7 @@ import {
   toTrimmedString,
 } from "@/lib/pagamentos";
 import {
+  AGENTES_COLLECTION,
   PAGAMENTOS_COLLECTION,
   SINDICANCIAS_COLLECTION,
   TICKETS_COLLECTION,
@@ -19,6 +20,10 @@ import {
   resolveOrigemContext,
   validateAndBuildPagamentoDocument,
 } from "@/lib/pagamentos-server";
+import {
+  buildAgenteRatingTransactionUpdate,
+  resolveRatingConfigForUen,
+} from "@/lib/agente-rating-server";
 import { isTerminalStatus as isSindicanciaTerminalStatus } from "@/lib/sindicancia-tratar";
 import { isGlobalTerminalStatus as isTicketTerminalStatus } from "@/lib/solicitacao-trilha";
 
@@ -79,6 +84,13 @@ export async function GET(request) {
       );
     }
 
+    const ratingConfig = await resolveRatingConfigForUen({
+      uenId: contextRes.uenId,
+      uenNome: contextRes.uenNome,
+      diretoriaId: contextRes.diretoriaId,
+      diretoriaNome: contextRes.diretoriaNome,
+    });
+
     const controle = buildControlePagamentos({
       origem,
       context: contextRes,
@@ -89,6 +101,7 @@ export async function GET(request) {
     return NextResponse.json({
       pagamentos,
       controle,
+      ratingConfig,
       contexto: {
         origem: contextRes.origem,
         referenciaId: contextRes.referenciaId,
@@ -97,6 +110,7 @@ export async function GET(request) {
         clienteNome: contextRes.clienteNome,
         diretoriaId: contextRes.diretoriaId,
         diretoriaNome: contextRes.diretoriaNome,
+        uenId: contextRes.uenId || ratingConfig.uenId || "",
         uenNome: contextRes.uenNome,
         defaultApoioId: contextRes.defaultApoioId,
         summaryLabel: contextRes.summaryLabel,
@@ -191,9 +205,16 @@ export async function POST(request) {
         : TICKETS_COLLECTION;
     const recordRef = adminDb.collection(recordCollection).doc(referenciaId);
     const pagamentoRef = adminDb.collection(PAGAMENTOS_COLLECTION).doc();
+    const agenteRef = adminDb
+      .collection(AGENTES_COLLECTION)
+      .doc(built.docData.apoioId);
 
     const txResult = await adminDb.runTransaction(async (tx) => {
-      const recordSnap = await tx.get(recordRef);
+      const shouldUpdateRating = Boolean(built.avaliacaoAgente);
+      const [recordSnap, agenteSnap] = await Promise.all([
+        tx.get(recordRef),
+        shouldUpdateRating ? tx.get(agenteRef) : Promise.resolve(null),
+      ]);
       if (!recordSnap.exists) {
         return {
           ok: false,
@@ -203,6 +224,15 @@ export async function POST(request) {
             origem === PAGAMENTO_ORIGENS.SINDICANCIA
               ? "Sindicância não encontrada."
               : "Ticket não encontrado.",
+        };
+      }
+
+      if (shouldUpdateRating && (!agenteSnap || !agenteSnap.exists)) {
+        return {
+          ok: false,
+          status: 404,
+          code: "APOIO_NOT_FOUND",
+          error: "O apoio selecionado não foi encontrado no cadastro de agentes.",
         };
       }
 
@@ -234,6 +264,14 @@ export async function POST(request) {
       }
 
       tx.set(pagamentoRef, built.docData);
+      if (shouldUpdateRating && agenteSnap) {
+        const ratingUpdate = buildAgenteRatingTransactionUpdate(
+          agenteSnap.data() || {},
+          built.avaliacaoAgente,
+          agora
+        );
+        tx.update(agenteRef, ratingUpdate);
+      }
 
       let liberacaoConsumida = false;
       if (isClosed && pagamentoLiberado) {
