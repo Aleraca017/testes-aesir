@@ -216,8 +216,9 @@ export default function InteligenciaFinanceiroLancamentosPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Opções de filtros (agentes e clientes)
+  // Opções de filtros (agentes, técnicos e clientes)
   const [agentes, setAgentes] = useState([]);
+  const [tecnicos, setTecnicos] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [loadingFiltros, setLoadingFiltros] = useState(false);
 
@@ -266,6 +267,7 @@ export default function InteligenciaFinanceiroLancamentosPage() {
         if (cancelled || !res.ok) return;
 
         if (Array.isArray(data?.agentes)) setAgentes(data.agentes);
+        if (Array.isArray(data?.tecnicos)) setTecnicos(data.tecnicos);
         if (Array.isArray(data?.clientes)) setClientes(data.clientes);
         if (data?.contagensUen && typeof data.contagensUen === "object") {
           setContagensUen((prev) => ({ ...prev, ...data.contagensUen }));
@@ -441,35 +443,69 @@ export default function InteligenciaFinanceiroLancamentosPage() {
     periodoAtivo,
   ]);
 
-  // Opções mescladas de Agentes e Clientes (garante presença mesmo se cadastro legado/inativo)
+  const isNstTab = activeUen === "NST";
+
+  // Opções mescladas de Agentes (NS/NID) ou Técnicos (NST) e Clientes
   const agenteOptions = useMemo(() => {
     const map = new Map();
-    for (const ag of agentes) {
-      map.set(ag.id, {
-        value: ag.id,
-        label: ag.nome,
-        description: [
-          ag.nomeGrupo ? `Grupo: ${ag.nomeGrupo}` : "",
-          podeVerDadosSensiveis && ag.sci2Id ? `SCi2 #${ag.sci2Id}` : "",
-          ag.ativo === false ? "Inativo" : "",
-        ]
-          .filter(Boolean)
-          .join(" • "),
-      });
-    }
-    for (const p of pagamentos) {
-      if (p.apoioId && !map.has(p.apoioId)) {
-        map.set(p.apoioId, {
-          value: p.apoioId,
-          label: p.apoioNome || (podeVerDadosSensiveis ? p.apoioId : "Agente"),
-          description: p.apoioGrupo ? `Grupo: ${p.apoioGrupo}` : "",
+    if (isNstTab) {
+      for (const tec of tecnicos) {
+        map.set(tec.id, {
+          value: tec.id,
+          label: tec.nome,
+          description: [
+            tec.documento ? `Doc: ${tec.documento}` : "",
+            tec.chavePix ? `PIX: ${tec.chavePix}` : "",
+            tec.ativo === false ? "Inativo" : "",
+          ]
+            .filter(Boolean)
+            .join(" • "),
         });
+      }
+      for (const p of pagamentos) {
+        if (p.apoioId && !map.has(p.apoioId)) {
+          map.set(p.apoioId, {
+            value: p.apoioId,
+            label:
+              p.apoioNome || (podeVerDadosSensiveis ? p.apoioId : "Técnico"),
+            description: [
+              p.apoioDocumento ? `Doc: ${p.apoioDocumento}` : "",
+              p.apoioChavePix ? `PIX: ${p.apoioChavePix}` : "",
+            ]
+              .filter(Boolean)
+              .join(" • "),
+          });
+        }
+      }
+    } else {
+      for (const ag of agentes) {
+        map.set(ag.id, {
+          value: ag.id,
+          label: ag.nome,
+          description: [
+            ag.nomeGrupo ? `Grupo: ${ag.nomeGrupo}` : "",
+            podeVerDadosSensiveis && ag.sci2Id ? `SCi2 #${ag.sci2Id}` : "",
+            ag.ativo === false ? "Inativo" : "",
+          ]
+            .filter(Boolean)
+            .join(" • "),
+        });
+      }
+      for (const p of pagamentos) {
+        if (p.apoioId && !map.has(p.apoioId)) {
+          map.set(p.apoioId, {
+            value: p.apoioId,
+            label:
+              p.apoioNome || (podeVerDadosSensiveis ? p.apoioId : "Agente"),
+            description: p.apoioGrupo ? `Grupo: ${p.apoioGrupo}` : "",
+          });
+        }
       }
     }
     return Array.from(map.values()).sort((a, b) =>
       a.label.localeCompare(b.label, "pt-BR")
     );
-  }, [agentes, pagamentos, podeVerDadosSensiveis]);
+  }, [isNstTab, tecnicos, agentes, pagamentos, podeVerDadosSensiveis]);
 
   const clienteOptions = useMemo(() => {
     const map = new Map();
@@ -642,6 +678,8 @@ export default function InteligenciaFinanceiroLancamentosPage() {
           PAGAMENTO_TIPO_LABELS[p.tipo],
           p.apoioNome,
           p.apoioGrupo,
+          p.apoioDocumento,
+          p.apoioChavePix,
           podeVerDadosSensiveis ? p.apoioIdSci2 : "",
           p.clienteNome,
           p.diretoriaNome,
@@ -1223,7 +1261,7 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                   }}
                 >
                   <span className="max-w-[180px] truncate">
-                    Agente: {selectedApoioLabel}
+                    {isNstTab ? "Técnico" : "Agente"}: {selectedApoioLabel}
                   </span>
                 </TableFilterChip>
               )}
@@ -1385,7 +1423,7 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                 <TableHead>
                   <HeaderFilterPopover
                     accent="emerald"
-                    label="Apoio (Agente)"
+                    label={isNstTab ? "Técnico" : "Apoio (Agente)"}
                     active={Boolean(selectedApoioId)}
                     activeCount={selectedApoioId ? 1 : 0}
                     widthClass="w-80"
@@ -1394,17 +1432,27 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                     {({ close }) => (
                       <SingleSelectHeaderFilterContent
                         accent="emerald"
-                        title="Filtrar por Agente (Apoio)"
+                        title={
+                          isNstTab
+                            ? "Filtrar por Técnico"
+                            : "Filtrar por Agente (Apoio)"
+                        }
                         options={agenteOptions}
                         selectedValue={selectedApoioId}
                         loading={loadingFiltros}
                         searchable
                         searchPlaceholder={
-                          podeVerDadosSensiveis
+                          isNstTab
+                            ? "Buscar técnico, documento ou PIX..."
+                            : podeVerDadosSensiveis
                             ? "Buscar agente, grupo ou SCi2..."
                             : "Buscar agente ou grupo..."
                         }
-                        emptyText="Nenhum agente encontrado."
+                        emptyText={
+                          isNstTab
+                            ? "Nenhum técnico encontrado."
+                            : "Nenhum agente encontrado."
+                        }
                         onSelect={(val) => {
                           setSelectedApoioId(val || "");
                           setCurrentPage(1);
@@ -1846,19 +1894,38 @@ export default function InteligenciaFinanceiroLancamentosPage() {
                         )}
                       </TableCell>
 
-                      {/* Coluna 2: Apoio */}
+                      {/* Coluna 2: Apoio / Técnico */}
                       <TableCell className="py-3">
                         <div className="space-y-0.5 max-w-[210px]">
                           <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                             {pag.apoioNome || "—"}
                           </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                            {pag.apoioGrupo || "Sem grupo"}
-                          </p>
-                          {podeVerDadosSensiveis && (
-                            <p className="font-mono text-[10px] text-zinc-400">
-                              SCi2 #{pag.apoioIdSci2 ?? "—"}
-                            </p>
+                          {pag.apoioTipo === "tecnico" || isRelatorio ? (
+                            <>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate font-mono">
+                                {pag.apoioChavePix
+                                  ? `PIX: ${pag.apoioChavePix}`
+                                  : pag.apoioDocumento
+                                  ? `Doc: ${pag.apoioDocumento}`
+                                  : "Técnico"}
+                              </p>
+                              {pag.apoioChavePix && pag.apoioDocumento && (
+                                <p className="font-mono text-[10px] text-zinc-400 truncate">
+                                  Doc: {pag.apoioDocumento}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                {pag.apoioGrupo || "Sem grupo"}
+                              </p>
+                              {podeVerDadosSensiveis && (
+                                <p className="font-mono text-[10px] text-zinc-400">
+                                  SCi2 #{pag.apoioIdSci2 ?? "—"}
+                                </p>
+                              )}
+                            </>
                           )}
                         </div>
                       </TableCell>

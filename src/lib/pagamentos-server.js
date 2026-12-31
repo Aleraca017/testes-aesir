@@ -7,6 +7,7 @@ import {
   PAGAMENTO_STATUS_PADRAO,
   PERMISSAO_LIBERAR_PAGAMENTOS,
   isNotaFiscalObrigatoria,
+  isPagamentoTecnicoOrigem,
   isValidHttpUrl,
   isValidPagamentoOrigem,
   isValidPagamentoTipoForOrigem,
@@ -27,6 +28,7 @@ import { isGlobalTerminalStatus as isTicketTerminalStatus } from "@/lib/solicita
 
 export const PAGAMENTOS_COLLECTION = "pagamentos";
 export const AGENTES_COLLECTION = "agentes_campo";
+export const TECNICOS_COLLECTION = "tecnicos_internos";
 export const SINDICANCIAS_COLLECTION = "sindicancias";
 export const TICKETS_COLLECTION = "tickets";
 export const RELATORIOS_COLLECTION = "relatorios_manutencao";
@@ -150,10 +152,12 @@ export async function listApoiosAtivos() {
 
     apoios.push({
       id: doc.id,
+      tipoBeneficiario: "agente",
       nome,
       nomeGrupo,
       sci2Id: sci2Id !== null && sci2Id > 0 ? sci2Id : null,
       telefone: telefone ?? null,
+      chavePix: toTrimmedString(d.chavePix),
       cidade: toTrimmedString(d.cidade),
       uf: toTrimmedString(d.uf).toUpperCase(),
       cadastroCompleto: camposFaltantes.length === 0,
@@ -163,6 +167,43 @@ export async function listApoiosAtivos() {
 
   apoios.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return apoios;
+}
+
+export async function listTecnicosAtivos() {
+  if (!adminDb) return [];
+  const snap = await adminDb
+    .collection(TECNICOS_COLLECTION)
+    .select("nome", "documento", "telefone", "chavePix", "ativo")
+    .get();
+
+  const tecnicos = [];
+  snap.forEach((doc) => {
+    const d = doc.data() || {};
+    if (d.ativo === false) return;
+    const nome = toTrimmedString(d.nome);
+    if (!nome) return;
+
+    const documento = toTrimmedString(d.documento);
+    const chavePix = toTrimmedString(d.chavePix);
+    const telefone = parseTelefoneInt(d.telefone);
+
+    const camposFaltantes = [];
+    if (telefone === null) camposFaltantes.push("telefone");
+
+    tecnicos.push({
+      id: doc.id,
+      tipoBeneficiario: "tecnico",
+      nome,
+      documento,
+      telefone: telefone ?? null,
+      chavePix,
+      cadastroCompleto: camposFaltantes.length === 0,
+      camposFaltantes,
+    });
+  });
+
+  tecnicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return tecnicos;
 }
 
 async function resolveUenIdByNome(uenNome) {
@@ -376,10 +417,17 @@ export function formatPagamentoResponse(id, data = {}) {
     inicio: serializeTimestamp(data.inicio),
     fim: serializeTimestamp(data.fim),
     apoioId: toTrimmedString(data.apoioId),
+    apoioTipo:
+      toTrimmedString(data.apoioTipo) ||
+      (toTrimmedString(data.origem) === PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO
+        ? "tecnico"
+        : "agente"),
     apoioNome: toTrimmedString(data.apoioNome),
     apoioGrupo: toTrimmedString(data.apoioGrupo),
     apoioIdSci2,
     apoioTelefone: parseTelefoneInt(data.apoioTelefone),
+    apoioDocumento: toTrimmedString(data.apoioDocumento),
+    apoioChavePix: toTrimmedString(data.apoioChavePix),
     valor: typeof data.valor === "number" ? data.valor : 0,
     criadoEm: serializeTimestamp(data.criadoEm),
     criadoPorId: toTrimmedString(data.criadoPorId),
@@ -751,7 +799,7 @@ export async function resolveOrigemContext({
     pagamentoLiberado: false,
     pagamentoLiberadoPorNome: "",
     pagamentoLiberadoEm: null,
-    defaultApoioId: "",
+    defaultApoioId: toTrimmedString(dbBasicos.prestadorId),
     clienteId,
     clienteNome,
     diretoriaId,
@@ -804,6 +852,7 @@ export async function validateAndBuildPagamentoDocument({
   }
 
   // 1. Valida campos do formulário informados pelo usuário
+  const isTecnico = isPagamentoTecnicoOrigem(origem);
   const apoioId = toTrimmedString(body.apoioId);
   if (!apoioId) {
     return {
@@ -811,7 +860,9 @@ export async function validateAndBuildPagamentoDocument({
       status: 400,
       code: "INVALID_INPUT",
       field: "apoioId",
-      error: "Selecione o apoio responsável.",
+      error: isTecnico
+        ? "Selecione o técnico responsável."
+        : "Selecione o apoio responsável.",
     };
   }
 
@@ -982,9 +1033,12 @@ export async function validateAndBuildPagamentoDocument({
     };
   }
 
-  // 2. Carrega em paralelo: apoio (agentes_campo), usuário criador (usuarios) e contexto da origem
-  const [agenteSnap, userSnap, contextRes] = await Promise.all([
-    adminDb.collection(AGENTES_COLLECTION).doc(apoioId).get(),
+  // 2. Carrega em paralelo: beneficiário (tecnicos_internos ou agentes_campo), usuário criador (usuarios) e contexto da origem
+  const destinatarioCollection = isTecnico
+    ? TECNICOS_COLLECTION
+    : AGENTES_COLLECTION;
+  const [destinatarioSnap, userSnap, contextRes] = await Promise.all([
+    adminDb.collection(destinatarioCollection).doc(apoioId).get(),
     adminDb.collection("usuarios").doc(access.uid).get(),
     resolveOrigemContext({ origem, referenciaId, relatorioOverride }),
   ]);
@@ -993,64 +1047,96 @@ export async function validateAndBuildPagamentoDocument({
     return contextRes;
   }
 
-  if (!agenteSnap.exists) {
+  if (!destinatarioSnap.exists) {
     return {
       ok: false,
       status: 404,
       code: "APOIO_NOT_FOUND",
       field: "apoioId",
-      error: "O apoio selecionado não foi encontrado no cadastro de agentes.",
+      error: isTecnico
+        ? "O técnico selecionado não foi encontrado no cadastro de técnicos."
+        : "O apoio selecionado não foi encontrado no cadastro de agentes.",
     };
   }
 
-  const agenteData = agenteSnap.data() || {};
-  if (agenteData.ativo === false) {
+  const destData = destinatarioSnap.data() || {};
+  if (destData.ativo === false) {
     return {
       ok: false,
       status: 400,
       code: "APOIO_DISABLED",
       field: "apoioId",
-      error: "O apoio selecionado está desabilitado.",
+      error: isTecnico
+        ? "O técnico selecionado está desabilitado."
+        : "O apoio selecionado está desabilitado.",
     };
   }
 
-  const apoioNome = toTrimmedString(agenteData.nome);
-  const apoioGrupo = toTrimmedString(agenteData.nomeGrupo);
-  const parsedApoioIdSci2 = parseSafeInt(agenteData.sci2Id);
-  const apoioIdSci2 =
-    parsedApoioIdSci2 !== null && parsedApoioIdSci2 > 0
-      ? parsedApoioIdSci2
-      : null;
-  const apoioTelefone = parseTelefoneInt(agenteData.telefone);
+  const apoioNome = toTrimmedString(destData.nome);
+  const apoioTelefone = parseTelefoneInt(destData.telefone);
+  let apoioGrupo = "";
+  let apoioIdSci2 = null;
+  let apoioDocumento = "";
+  const apoioChavePix = toTrimmedString(destData.chavePix);
 
-  if (!apoioNome) {
-    return {
-      ok: false,
-      status: 400,
-      code: "INVALID_APOIO",
-      field: "apoioId",
-      error: "O apoio selecionado não possui nome cadastrado.",
-    };
-  }
-  if (!apoioGrupo) {
-    return {
-      ok: false,
-      status: 400,
-      code: "INVALID_APOIO",
-      field: "apoioId",
-      error:
-        "O apoio selecionado não possui grupo (nomeGrupo) cadastrado. Atualize em Recrutamento > Agentes.",
-    };
-  }
-  if (apoioTelefone === null) {
-    return {
-      ok: false,
-      status: 400,
-      code: "INVALID_APOIO",
-      field: "apoioId",
-      error:
-        "O apoio selecionado não possui telefone válido cadastrado. Atualize em Recrutamento > Agentes.",
-    };
+  if (isTecnico) {
+    apoioDocumento = toTrimmedString(destData.documento);
+    if (!apoioNome) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_APOIO",
+        field: "apoioId",
+        error: "O técnico selecionado não possui nome cadastrado.",
+      };
+    }
+    if (apoioTelefone === null) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_APOIO",
+        field: "apoioId",
+        error:
+          "O técnico selecionado não possui telefone válido cadastrado. Atualize em Telecom > Manutenção > Técnicos.",
+      };
+    }
+  } else {
+    apoioGrupo = toTrimmedString(destData.nomeGrupo);
+    const parsedApoioIdSci2 = parseSafeInt(destData.sci2Id);
+    apoioIdSci2 =
+      parsedApoioIdSci2 !== null && parsedApoioIdSci2 > 0
+        ? parsedApoioIdSci2
+        : null;
+
+    if (!apoioNome) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_APOIO",
+        field: "apoioId",
+        error: "O apoio selecionado não possui nome cadastrado.",
+      };
+    }
+    if (!apoioGrupo) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_APOIO",
+        field: "apoioId",
+        error:
+          "O apoio selecionado não possui grupo (nomeGrupo) cadastrado. Atualize em Recrutamento > Agentes.",
+      };
+    }
+    if (apoioTelefone === null) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_APOIO",
+        field: "apoioId",
+        error:
+          "O apoio selecionado não possui telefone válido cadastrado. Atualize em Recrutamento > Agentes.",
+      };
+    }
   }
 
   // 3. Dados do criador
@@ -1233,10 +1319,13 @@ export async function validateAndBuildPagamentoDocument({
     status: PAGAMENTO_STATUS_PADRAO,
     inicio: inicioTs,
     fim: fimTs,
-    apoioId: agenteSnap.id,
+    apoioId: destinatarioSnap.id,
+    apoioTipo: isTecnico ? "tecnico" : "agente",
     apoioNome,
-    apoioGrupo,
+    ...(apoioGrupo ? { apoioGrupo } : {}),
     ...(apoioIdSci2 !== null ? { apoioIdSci2 } : {}),
+    ...(apoioDocumento ? { apoioDocumento } : {}),
+    ...(apoioChavePix ? { apoioChavePix } : {}),
     apoioTelefone,
     valor,
     criadoEm: nowTimestamp,
@@ -1356,11 +1445,14 @@ export async function notificarPowerAutomatePagamento(pagamento) {
     fim: pagamento?.fim || "",
     uenNome: pagamento?.uenNome || "",
     apoioId: pagamento?.apoioId || "",
+    apoioTipo: pagamento?.apoioTipo || "",
     apoioNome: pagamento?.apoioNome || "",
     apoioGrupo: pagamento?.apoioGrupo || "",
     ...(typeof pagamento?.apoioIdSci2 === "number" && pagamento.apoioIdSci2 > 0
       ? { apoioIdSci2: pagamento.apoioIdSci2 }
       : {}),
+    apoioDocumento: pagamento?.apoioDocumento || "",
+    apoioChavePix: pagamento?.apoioChavePix || "",
     apoioTelefone:
       typeof pagamento?.apoioTelefone === "number"
         ? pagamento.apoioTelefone

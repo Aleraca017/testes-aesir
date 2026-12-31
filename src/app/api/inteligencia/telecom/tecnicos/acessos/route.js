@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const ACESSOS_COLLECTION = "acessos_tecnicos";
 const TECNICOS_COLLECTION = "tecnicos";
@@ -183,8 +183,6 @@ export async function GET(request) {
 // - action === "criar_tecnico": cadastra técnico em 'centrais/tecnicos' verificando duplicidade de documento
 // - padrão: registra novo acesso em 'centrais/acessos_tecnicos'
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -266,13 +264,6 @@ export async function POST(request) {
       const tecRef = await centraisDb
         .collection(TECNICOS_COLLECTION)
         .add(tecData);
-
-      await auditLog("tecnico_telecom_criado", {
-        ip,
-        uid: auth.access.uid,
-        tecnicoId: tecRef.id,
-        nome,
-      });
 
       return NextResponse.json(
         {
@@ -417,16 +408,6 @@ export async function POST(request) {
       .collection(ACESSOS_COLLECTION)
       .add(docData);
 
-    await auditLog("acesso_tecnico_registrado", {
-      ip,
-      uid: auth.access.uid,
-      acessoId: docRef.id,
-      siteId,
-      tecnicoId,
-      tipoCredencial,
-      tipoServico,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -449,8 +430,6 @@ export async function POST(request) {
 // PATCH /api/inteligencia/telecom/tecnicos/acessos
 // Registra a dataSaida (Timestamp) do técnico no site
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -518,12 +497,6 @@ export async function PATCH(request) {
     await docRef.update({
       dataSaida: dataSaidaTs,
       saidaRegistradaPorUid: auth.access.uid,
-    });
-
-    await auditLog("acesso_tecnico_saida_registrada", {
-      ip,
-      uid: auth.access.uid,
-      acessoId: id,
     });
 
     return NextResponse.json({

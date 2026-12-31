@@ -152,6 +152,7 @@ export function PagamentoDetalheSheet({
   const isRelatorio =
     pagamento?.origem === PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO ||
     Boolean(pagamento?.relatorioId);
+  const isTecnico = pagamento?.apoioTipo === "tecnico" || isRelatorio;
   const isLancado = String(pagamento?.status || "").toLowerCase() === "lancado";
   const isPendente =
     !pagamento?.status ||
@@ -407,43 +408,84 @@ export function PagamentoDetalheSheet({
                 </div>
               </div>
 
-              {/* Dados do Apoio */}
+              {/* Dados do Beneficiário (Técnico ou Apoio) */}
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-3">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                   <UserCheck className="h-3.5 w-3.5 text-blue-500" />
-                  Apoio (Agente de Campo)
+                  {isTecnico ? "Técnico" : "Apoio (Agente de Campo)"}
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <InfoField label="Nome do Apoio" value={pagamento.apoioNome} />
-                  <InfoField
-                    label="Grupo (nomeGrupo)"
-                    value={pagamento.apoioGrupo}
-                  />
-                  {podeVerDadosSensiveis && (
+                {isTecnico ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <InfoField
-                      label="ID SCi2"
-                      value={
-                        pagamento.apoioIdSci2 !== null &&
-                        pagamento.apoioIdSci2 !== undefined
-                          ? `#${pagamento.apoioIdSci2}`
-                          : "—"
-                      }
+                      label="Nome do Técnico"
+                      value={pagamento.apoioNome}
+                    />
+                    <InfoField
+                      label="Documento"
+                      value={pagamento.apoioDocumento}
                       mono
                     />
-                  )}
-                  <InfoField
-                    label="Telefone"
-                    value={formatTelefoneBr(pagamento.apoioTelefone)}
-                  />
-                  {podeVerDadosSensiveis && (
                     <InfoField
-                      label="ID do Apoio (Firestore)"
-                      value={pagamento.apoioId}
+                      label="Chave PIX"
+                      value={pagamento.apoioChavePix}
                       mono
-                      className="sm:col-span-2"
                     />
-                  )}
-                </div>
+                    <InfoField
+                      label="Telefone"
+                      value={formatTelefoneBr(pagamento.apoioTelefone)}
+                    />
+                    {podeVerDadosSensiveis && (
+                      <InfoField
+                        label="ID do Técnico"
+                        value={pagamento.apoioId}
+                        mono
+                        className="sm:col-span-2"
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <InfoField
+                      label="Nome do Apoio"
+                      value={pagamento.apoioNome}
+                    />
+                    <InfoField
+                      label="Grupo (nomeGrupo)"
+                      value={pagamento.apoioGrupo}
+                    />
+                    {podeVerDadosSensiveis && (
+                      <InfoField
+                        label="ID SCi2"
+                        value={
+                          pagamento.apoioIdSci2 !== null &&
+                          pagamento.apoioIdSci2 !== undefined
+                            ? `#${pagamento.apoioIdSci2}`
+                            : "—"
+                        }
+                        mono
+                      />
+                    )}
+                    <InfoField
+                      label="Telefone"
+                      value={formatTelefoneBr(pagamento.apoioTelefone)}
+                    />
+                    {pagamento.apoioChavePix && (
+                      <InfoField
+                        label="Chave PIX"
+                        value={pagamento.apoioChavePix}
+                        mono
+                      />
+                    )}
+                    {podeVerDadosSensiveis && (
+                      <InfoField
+                        label="ID do Apoio"
+                        value={pagamento.apoioId}
+                        mono
+                        className="sm:col-span-2"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Cliente, Diretoria e Operação */}
@@ -631,13 +673,15 @@ export function PagamentoDetalheSheet({
                 )}
               </div>
 
-              {/* Avaliação do Agente */}
+              {/* Avaliação do Técnico ou Agente */}
               {pagamento.avaliacaoAgente && (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.04] dark:bg-amber-950/10 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
                       <Star className="h-3.5 w-3.5 text-amber-500" />
-                      Avaliação do Agente
+                      {isTecnico
+                        ? "Avaliação do Técnico"
+                        : "Avaliação do Agente"}
                       {pagamento.avaliacaoAgente.uenNome
                         ? ` • ${pagamento.avaliacaoAgente.uenNome}`
                         : ""}

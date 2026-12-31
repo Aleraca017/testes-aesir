@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { DEFAULT_RELATORIO_CAMPO_SCHEMA } from "@/constants/relatorio-campo-schema";
 import {
   CONFIG_COLLECTION,
@@ -33,8 +33,6 @@ export async function GET(request) {
 
 // PUT /api/inteligencia/telecom/manutencao/relatorios/configuracao
 export async function PUT(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -76,12 +74,6 @@ export async function PUT(request) {
         atualizadoPor,
       });
 
-    await auditLog("relatorio_campo_schema_atualizado", {
-      ip,
-      uid: auth.access?.uid || null,
-      totalFases: valid.fases.length,
-    });
-
     return NextResponse.json({
       success: true,
       fases: valid.fases,
@@ -101,8 +93,6 @@ export async function PUT(request) {
 // DELETE /api/inteligencia/telecom/manutencao/relatorios/configuracao
 // Restaura o schema padrão removendo a customização salva
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -125,11 +115,6 @@ export async function DELETE(request) {
       .collection(CONFIG_COLLECTION)
       .doc(CONFIG_DOC_ID)
       .delete();
-
-    await auditLog("relatorio_campo_schema_restaurado", {
-      ip,
-      uid: auth.access?.uid || null,
-    });
 
     return NextResponse.json({
       success: true,

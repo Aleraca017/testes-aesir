@@ -164,3 +164,41 @@ export function verifyApiAuthToken(token, sessionCookie, expectedUid = null) {
   return { ok: true, uid: payload.uid, exp: payload.exp };
 }
 
+// Domínio próprio de assinatura: um token de formulário nunca vale como token de sessão
+function signFormPayload(encodedPayload, signingKey) {
+  return createHmac("sha256", signingKey)
+    .update(`form.${encodedPayload}`)
+    .digest("base64url");
+}
+
+/**
+ * Token para rotas usadas antes do login (ex.: recuperar senha). É emitido quando
+ * a página é renderizada, sem dados de usuário, e vale só para a finalidade informada.
+ */
+export function createFormToken(purpose, ttlSeconds = 60 * 60) {
+  const signingKey = getSigningKey();
+  if (!signingKey) return null;
+
+  const payload = { p: purpose, exp: Math.floor(Date.now() / 1000) + ttlSeconds };
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString("base64url");
+
+  return `${encodedPayload}.${signFormPayload(encodedPayload, signingKey)}`;
+}
+
+export function verifyFormToken(token, purpose) {
+  const signingKey = getSigningKey();
+  if (!signingKey || typeof token !== "string" || token.length > MAX_TOKEN_LENGTH) {
+    return false;
+  }
+
+  const [encodedPayload, signature, extra] = token.split(".");
+  if (!encodedPayload || !signature || extra !== undefined) return false;
+  if (!safeEqualStrings(signature, signFormPayload(encodedPayload, signingKey))) return false;
+
+  try {
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+    return payload?.p === purpose && payload.exp > Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}

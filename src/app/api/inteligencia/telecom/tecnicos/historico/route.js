@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const ACESSOS_COLLECTION = "acessos_tecnicos";
 const TECNICOS_COLLECTION = "tecnicos";
@@ -952,8 +952,6 @@ export async function GET(request) {
 // PATCH /api/inteligencia/telecom/tecnicos/historico
 // Exige permissão estrita 'editar_acessos_tecnicos'
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -1072,12 +1070,6 @@ export async function PATCH(request) {
 
     await docRef.update(updateData);
 
-    await auditLog("acesso_tecnico_editado", {
-      ip,
-      uid: auth.access.uid,
-      acessoId: id,
-    });
-
     return NextResponse.json({
       success: true,
       acesso: formatAcessoResponse(id, { ...existing, ...updateData }),
@@ -1094,8 +1086,6 @@ export async function PATCH(request) {
 // DELETE /api/inteligencia/telecom/tecnicos/historico?id=...
 // Exige permissão estrita 'excluir_acesso_tecnicos'
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -1137,12 +1127,6 @@ export async function DELETE(request) {
     }
 
     await docRef.delete();
-
-    await auditLog("acesso_tecnico_excluido", {
-      ip,
-      uid: auth.access.uid,
-      acessoId: id,
-    });
 
     return NextResponse.json({
       success: true,

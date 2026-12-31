@@ -15,7 +15,13 @@ import {
   resolveTipoUsuario,
 } from "@/lib/usuarios-collections";
 import { sanitizeClientGroupPermissoes } from "@/lib/client-access-routes";
-import { auditLog, getClientIp, isSameOrigin, maskEmail } from "@/lib/security";
+import {
+  EVENTO_TROCA_SENHA,
+  dadosDoUsuario,
+  registrarAcesso,
+  temLocalizacao,
+} from "@/lib/auditoria-auth";
+import { getClientIp, isSameOrigin } from "@/lib/security";
 
 const INTERNAL_ROLES = ["adm", "operador"];
 const ALLOWED_TIPOS = ["interno", "cliente"];
@@ -494,8 +500,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/usuarios -> Cria novo usuário interno ou usuário de cliente
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -822,19 +826,6 @@ export async function POST(request) {
       });
     }
 
-    await auditLog("usuario_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      novoUid: userRecord.uid,
-      tipoUsuario: targetTipo,
-      email: maskEmail(normalizedEmail),
-      role: normalizedRole,
-      cargo: normalizedCargo,
-      hasAvatar: Boolean(avatarFields.avatarUrl),
-      ...clienteFields,
-      ...uenFields,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -936,6 +927,7 @@ export async function PATCH(request) {
       notificacoes,
       disabled,
       resetPassword,
+      localizacao,
     } = body ?? {};
 
     if (!uid || typeof uid !== "string") {
@@ -983,6 +975,17 @@ export async function PATCH(request) {
         request,
       });
       if (!editAuth.ok) return editAuth.response;
+    }
+
+    if (resetPassword === true && !temLocalizacao(localizacao)) {
+      return NextResponse.json(
+        {
+          code: "LOCATION_REQUIRED",
+          title: "Localização obrigatória",
+          error: "Permita a localização no navegador para redefinir a senha.",
+        },
+        { status: 403 }
+      );
     }
 
     const existingAuthUser = await adminAuth.getUser(uid);
@@ -1159,6 +1162,31 @@ export async function PATCH(request) {
       await adminAuth.revokeRefreshTokens(uid);
     }
 
+    if (resetPassword === true) {
+      const autorSnap = await getUsuarioDocSnapshot(baseAuth.access.uid).catch(() => null);
+      const autor = autorSnap?.data() || {};
+      await registrarAcesso(EVENTO_TROCA_SENHA, {
+        usuario: {
+          uid,
+          nome: existingFsData.nome || existingAuthUser.displayName,
+          email: existingAuthUser.email,
+          cargo: existingFsData.cargo,
+          role: existingAuthUser.customClaims?.role,
+        },
+        ip,
+        localizacao,
+        detalhes: {
+          redefinidaPor: dadosDoUsuario({
+            uid: baseAuth.access.uid,
+            nome: autor.nome,
+            email: baseAuth.access.email,
+            cargo: autor.cargo,
+            role: baseAuth.access.role,
+          }),
+        },
+      });
+    }
+
     if (nextRole) {
       await adminAuth.setCustomUserClaims(uid, { role: nextRole });
     }
@@ -1215,19 +1243,6 @@ export async function PATCH(request) {
     ) {
       invalidateAccessCache(uid);
     }
-
-    await auditLog("usuario_atualizado", {
-      ip,
-      atualizadoPorUid: baseAuth.access.uid,
-      alvoUid: uid,
-      tipoUsuario: targetTipo,
-      resetPassword: Boolean(resetPassword),
-      ...(typeof disabled === "boolean" ? { disabled } : {}),
-      ...(nextRole ? { role: nextRole } : {}),
-      ...clienteFieldsUpdate,
-      ...uenFieldsUpdate,
-      ...notificacoesUpdate,
-    });
 
     return NextResponse.json({
       success: true,

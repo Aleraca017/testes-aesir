@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const MODULOS_DISPONIVEIS = [
   "monitoramentoWebRedesSociais",
@@ -317,8 +317,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/clientes -> Cadastra novo cliente no banco interno, coleção 'clientes'
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -441,17 +439,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("clientes").add(docData);
 
-    await auditLog("cliente_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      clienteId: docRef.id,
-      nome: normalizedNome,
-      uenResponsavelId: uenResponsavelId.trim(),
-      diretoriaResponsavelId,
-      qtdTimes: sanitizedTimes.length,
-      qtdTiposPermitidos: Object.keys(sanitizedTipos).length,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -478,8 +465,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/clientes -> Atualiza dados do cliente existente
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -607,13 +592,6 @@ export async function PATCH(request) {
 
     await adminDb.collection("clientes").doc(id).update(updatePayload);
 
-    await auditLog("cliente_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      clienteId: id,
-      nome: updatePayload.nome,
-    });
-
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[GERENCIA_CLIENTES_PATCH]", error?.code || error?.message);
@@ -630,8 +608,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/clientes -> Remove um cliente do banco
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -669,12 +645,6 @@ export async function DELETE(request) {
     }
 
     await adminDb.collection("clientes").doc(id).delete();
-
-    await auditLog("cliente_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      clienteId: id,
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

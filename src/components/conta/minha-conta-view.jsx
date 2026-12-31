@@ -39,6 +39,7 @@ import {
   evaluatePasswordPolicy,
   notifySidebarAvatarUpdated,
 } from "@/lib/conta";
+import { ajudaLocalizacao, obterLocalizacao } from "@/lib/geolocalizacao";
 import { cn } from "@/lib/utils";
 
 function formatDateBr(isoString, includeTime = false) {
@@ -217,6 +218,15 @@ export function MinhaContaView({ initialAccount }) {
 
     setSavingPassword(true);
     try {
+      const localizacao = await obterLocalizacao();
+      if (!localizacao.concedida) {
+        toast.error("Localização obrigatória", {
+          description: ajudaLocalizacao(localizacao.motivo),
+          duration: 8000,
+        });
+        return;
+      }
+
       const response = await apiFetch("/api/conta/senha", {
         method: "POST",
         headers: {
@@ -226,6 +236,7 @@ export function MinhaContaView({ initialAccount }) {
           currentPassword,
           newPassword,
           confirmPassword,
+          localizacao,
         }),
       });
 

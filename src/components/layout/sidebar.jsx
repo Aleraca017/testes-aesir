@@ -22,9 +22,14 @@ import {
   BellOff,
   Ticket,
   Loader2,
+  Menu,
+  X,
 } from "lucide-react";
 import { SIDEBAR_MENU } from "@/constants/sidebar-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePageTour } from "@/components/providers/tour-provider";
 import { useApiAuth } from "@/components/providers/api-auth-provider";
 import {
@@ -36,6 +41,9 @@ import {
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_PINNED_CACHE_KEY = "aesir_sidebar_pinned";
+
+// Abaixo do lg do Tailwind (celular e tablet) a sidebar vira uma gaveta sobre a página
+const DRAWER_MEDIA_QUERY = "(max-width: 1023.98px)";
 
 const emptySubscribe = () => () => {};
 
@@ -271,6 +279,73 @@ function SidebarSubmenuItem({
   );
 }
 
+// Moldura da sidebar: gaveta no celular/tablet, coluna que fixa ou recolhe no desktop
+function SidebarFrame({
+  isDrawer,
+  drawerOpen,
+  onDrawerOpenChange,
+  pinned,
+  expanded,
+  style,
+  className,
+  onMouseEnter,
+  onMouseLeave,
+  children,
+}) {
+  if (isDrawer) {
+    return (
+      <Sheet open={drawerOpen} onOpenChange={onDrawerOpenChange}>
+        <SheetContent
+          side="left"
+          aria-label="Menu de navegação"
+          className="w-[268px] max-w-[85vw] overflow-hidden border-0 p-0 sm:p-0 lg:w-[268px]"
+        >
+          <aside
+            style={style}
+            // Qualquer link fecha a gaveta, inclusive o da página em que já se está
+            onClick={(event) => {
+              if (event.target.closest("a[href]")) onDrawerOpenChange(false);
+            }}
+            className={cn(
+              "flex h-full w-full select-none flex-col justify-between border-r",
+              className
+            )}
+          >
+            {children}
+          </aside>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={false}
+      animate={{ width: pinned ? 268 : 76 }}
+      transition={{ duration: 0.25, ease: "easeInOut" }}
+      // Antes da hidratação a tela pequena ainda não é conhecida: o CSS esconde a coluna
+      className="relative h-full shrink-0 select-none z-40 max-lg:hidden"
+      suppressHydrationWarning
+    >
+      <motion.aside
+        initial={false}
+        animate={{ width: expanded ? 268 : 76 }}
+        transition={{ duration: 0.25, ease: "easeInOut" }}
+        suppressHydrationWarning
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        style={style}
+        className={cn(
+          "absolute inset-y-0 left-0 flex h-full flex-col justify-between border-r transition-colors transition-shadow duration-200",
+          className
+        )}
+      >
+        {children}
+      </motion.aside>
+    </motion.div>
+  );
+}
+
 export function Sidebar({
   user = DEFAULT_USER,
   allowedRoutes = null,
@@ -338,11 +413,17 @@ export function Sidebar({
     return initial;
   });
   const userMenuRef = useRef(null);
+  const isDrawer = useMediaQuery(DRAWER_MEDIA_QUERY);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  if (!isDrawer && drawerOpen) {
+    setDrawerOpen(false);
+  }
 
   // Sincroniza categoria ativa e submenus abertos quando a rota muda
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
+    setDrawerOpen(false);
     const catId = findActiveCategoryId(menuItems, pathname);
     setActiveCategoryId(catId);
     if (catId) {
@@ -369,7 +450,13 @@ export function Sidebar({
 
   // Durante a hidratação inicial do SSR, preserva o estado estável do servidor
   const effectivePinned = isMounted ? isPinned : true;
-  const isExpanded = effectivePinned || isHovered;
+  const isExpanded = isDrawer || effectivePinned || isHovered;
+
+  const openDrawer = () => {
+    setUserMenuOpen(false);
+    setNotifMenuOpen(false);
+    setDrawerOpen(true);
+  };
 
   const togglePin = () => {
     const nextPinned = !isPinned;
@@ -487,6 +574,7 @@ export function Sidebar({
 
   const handleToggleTour = () => {
     setUserMenuOpen(false);
+    setDrawerOpen(false);
     if (!isPinned) {
       setIsHovered(false);
     }
@@ -522,19 +610,82 @@ export function Sidebar({
       .toUpperCase();
   };
 
+  const themeStyle = clientTheme
+    ? {
+        backgroundColor: clientTheme.hex,
+        color: clientTheme.fg,
+        borderRightColor: clientTheme.border,
+        "--sb-fg": clientTheme.fg,
+        "--sb-muted-fg": clientTheme.mutedFg,
+        "--sb-border": clientTheme.border,
+        "--sb-border-strong": clientTheme.borderStrong,
+        "--sb-hover-bg": clientTheme.hoverBg,
+        "--sb-active-bg": clientTheme.activeBg,
+        "--sb-surface-bg": clientTheme.surfaceBg,
+        "--sb-solid-bg": clientTheme.solidActiveBg,
+        "--sb-solid-fg": clientTheme.solidActiveFg,
+      }
+    : undefined;
+  const themeClass = clientTheme
+    ? "border-[var(--sb-border)] text-[var(--sb-fg)]"
+    : "border-zinc-200 bg-white/95 text-zinc-900 dark:border-zinc-800/80 dark:bg-zinc-950/95 backdrop-blur-xl dark:text-zinc-50";
+  const logoToneClass = clientTheme
+    ? clientTheme.isLight
+      ? "invert"
+      : "invert-0"
+    : "invert dark:invert-0";
+
   return (
-    <motion.div
-      initial={false}
-      animate={{ width: effectivePinned ? 268 : 76 }}
-      transition={{ duration: 0.25, ease: "easeInOut" }}
-      className="relative h-screen shrink-0 select-none z-40"
-      suppressHydrationWarning
-    >
-      <motion.aside
-        initial={false}
-        animate={{ width: isExpanded ? 268 : 76 }}
-        transition={{ duration: 0.25, ease: "easeInOut" }}
-        suppressHydrationWarning
+    <>
+      {/* Barra do topo no celular/tablet: ocupa o próprio espaço, sem cobrir a página */}
+      <header
+        style={themeStyle}
+        className={cn(
+          "flex h-14 shrink-0 items-center gap-3 border-b px-3 lg:hidden",
+          themeClass
+        )}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={openDrawer}
+          aria-label="Abrir menu"
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          className={cn(
+            "h-9 w-9",
+            clientTheme &&
+              "border-[var(--sb-border)] bg-[var(--sb-surface-bg)] hover:bg-[var(--sb-hover-bg)] hover:text-[var(--sb-fg)] dark:border-[var(--sb-border)] dark:bg-[var(--sb-surface-bg)] dark:hover:bg-[var(--sb-hover-bg)] dark:hover:text-[var(--sb-fg)]"
+          )}
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <Link href="/home" className="flex items-center rounded-lg py-1">
+          <Image
+            src="/logos/AESIR_complete.png"
+            alt="AESIR"
+            width={154}
+            height={38}
+            className={cn("h-7 w-auto object-contain", logoToneClass)}
+          />
+        </Link>
+      </header>
+
+      <SidebarFrame
+        isDrawer={isDrawer}
+        drawerOpen={drawerOpen}
+        onDrawerOpenChange={setDrawerOpen}
+        pinned={effectivePinned}
+        expanded={isExpanded}
+        style={themeStyle}
+        className={cn(
+          themeClass,
+          !isDrawer &&
+            !isPinned &&
+            isHovered &&
+            "shadow-2xl shadow-black/25 dark:shadow-black/70 ring-1 ring-black/10 dark:ring-white/10"
+        )}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => {
           setIsHovered(false);
@@ -543,33 +694,6 @@ export function Sidebar({
             setNotifMenuOpen(false);
           }
         }}
-        style={
-          clientTheme
-            ? {
-                backgroundColor: clientTheme.hex,
-                color: clientTheme.fg,
-                borderRightColor: clientTheme.border,
-                "--sb-fg": clientTheme.fg,
-                "--sb-muted-fg": clientTheme.mutedFg,
-                "--sb-border": clientTheme.border,
-                "--sb-border-strong": clientTheme.borderStrong,
-                "--sb-hover-bg": clientTheme.hoverBg,
-                "--sb-active-bg": clientTheme.activeBg,
-                "--sb-surface-bg": clientTheme.surfaceBg,
-                "--sb-solid-bg": clientTheme.solidActiveBg,
-                "--sb-solid-fg": clientTheme.solidActiveFg,
-              }
-            : undefined
-        }
-        className={cn(
-          "absolute inset-y-0 left-0 flex h-screen flex-col justify-between border-r transition-colors transition-shadow duration-200",
-          clientTheme
-            ? "border-[var(--sb-border)] text-[var(--sb-fg)]"
-            : "border-zinc-200 bg-white/95 text-zinc-900 dark:border-zinc-800/80 dark:bg-zinc-950/95 backdrop-blur-xl dark:text-zinc-50",
-          !isPinned &&
-            isHovered &&
-            "shadow-2xl shadow-black/25 dark:shadow-black/70 ring-1 ring-black/10 dark:ring-white/10"
-        )}
       >
         {/* TOPO: Logo (AESIR.png retraído / AESIR_complete.png expandido) + Botão de Fixar */}
         <div
@@ -602,14 +726,7 @@ export function Sidebar({
                   width={154}
                   height={38}
                   priority
-                  className={cn(
-                    "h-8 w-auto object-contain transition-all",
-                    clientTheme
-                      ? clientTheme.isLight
-                        ? "invert"
-                        : "invert-0"
-                      : "invert dark:invert-0"
-                  )}
+                  className={cn("h-8 w-auto object-contain transition-all", logoToneClass)}
                 />
               </motion.div>
             ) : (
@@ -626,22 +743,33 @@ export function Sidebar({
                   width={36}
                   height={36}
                   priority
-                  className={cn(
-                    "h-8 w-8 object-contain transition-all",
-                    clientTheme
-                      ? clientTheme.isLight
-                        ? "invert"
-                        : "invert-0"
-                      : "invert dark:invert-0"
-                  )}
+                  className={cn("h-8 w-8 object-contain transition-all", logoToneClass)}
                 />
               </motion.div>
             )}
           </Link>
 
+          {/* Na gaveta não há o que fixar: o botão do canto fecha o menu */}
+          {isDrawer && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              title="Fechar menu"
+              aria-label="Fechar menu"
+              className={cn(
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer",
+                clientTheme
+                  ? "border-[var(--sb-border)] bg-[var(--sb-surface-bg)] text-[var(--sb-fg)] hover:bg-[var(--sb-hover-bg)]"
+                  : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+              )}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+
           {/* Botão de fixar a sidebar exibido apenas quando a sidebar estiver aberta */}
           <AnimatePresence initial={false}>
-            {isExpanded && (
+            {isExpanded && !isDrawer && (
               <motion.button
                 key="pin-button"
                 type="button"
@@ -680,7 +808,7 @@ export function Sidebar({
         </div>
 
         {/* MEIO: Itens de Navegação vindos de src/constants/sidebar-menu.jsx */}
-        <div suppressHydrationWarning className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+        <div suppressHydrationWarning className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4">
           <AnimatePresence mode="wait" initial={false}>
             {!activeCategory ? (
               <motion.div
@@ -1343,7 +1471,7 @@ export function Sidebar({
           </button>
           </div>
         </div>
-      </motion.aside>
-    </motion.div>
+      </SidebarFrame>
+    </>
   );
 }

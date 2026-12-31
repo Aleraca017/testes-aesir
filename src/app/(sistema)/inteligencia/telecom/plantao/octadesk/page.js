@@ -915,7 +915,7 @@ export default function OctadeskPlantaoPage() {
   }, [isTabVisible, keepAliveInBackground, syncStatus]);
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-zinc-50 dark:bg-black">
+    <div className="flex h-[calc(100dvh-var(--app-topbar,0px))] min-h-0 flex-col overflow-hidden bg-zinc-50 dark:bg-black">
       {/* Cabeçalho compacto padrão Telecom (Azul) */}
       <motion.header
         data-tour="telecom-octadesk-header"

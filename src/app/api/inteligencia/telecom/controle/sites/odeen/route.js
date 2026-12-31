@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, GeoPoint, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { parseCoordinateNumber, serializeGeoPoint } from "@/lib/geopoint";
 import { normalizeUf } from "@/constants/brasil-ufs";
 
@@ -448,8 +448,6 @@ export async function GET(request) {
 // POST /api/inteligencia/telecom/controle/sites/odeen
 // Exige permissão estrita 'pode_gerenciar_sites' (inclusive para administradores).
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -498,17 +496,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection(COLLECTION_NAME).add(docData);
 
-    await auditLog("site_odeen_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      siteId: docRef.id,
-      nome: docData.nome,
-      msan: docData.msan,
-      armario: docData.armario,
-      clienteId: docData.clienteId,
-      uf: docData.endereco.uf,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -531,8 +518,6 @@ export async function POST(request) {
 // PATCH /api/inteligencia/telecom/controle/sites/odeen
 // Exige permissão estrita 'pode_gerenciar_sites' (inclusive para administradores).
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -600,16 +585,6 @@ export async function PATCH(request) {
 
     await docRef.update(updateData);
 
-    await auditLog("site_odeen_atualizado", {
-      ip,
-      editadoPorUid: auth.access.uid,
-      siteId: id,
-      nome: updateData.nome,
-      msan: updateData.msan,
-      armario: updateData.armario,
-      ativo: updateData.ativo,
-    });
-
     return NextResponse.json({
       success: true,
       site: formatSiteResponse(id, {
@@ -632,8 +607,6 @@ export async function PATCH(request) {
 // DELETE /api/inteligencia/telecom/controle/sites/odeen?id=...
 // Exige permissão estrita 'pode_gerenciar_sites' (inclusive para administradores).
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -679,15 +652,7 @@ export async function DELETE(request) {
       );
     }
 
-    const existingData = docSnap.data() || {};
     await docRef.delete();
-
-    await auditLog("site_odeen_excluido", {
-      ip,
-      excluidoPorUid: auth.access.uid,
-      siteId: id,
-      nome: existingData.nome || "",
-    });
 
     return NextResponse.json({
       success: true,

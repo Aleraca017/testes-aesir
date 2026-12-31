@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { adminStorage, centraisDb, Timestamp } from "@/lib/firebase";
 import { extractBearerToken } from "@/lib/api-token";
 import {
-  auditLog,
   checkRateLimit,
   getClientIp,
   isSameOrigin,
@@ -111,7 +110,6 @@ async function authenticatePublicRelatorio(request, id) {
 
   if (!verifyTokenHash(rawToken, data.token)) {
     registerFailure(rateKey);
-    await auditLog("relatorio_publico_token_invalido", { ip, relatorioId: id });
     return {
       ok: false,
       response: NextResponse.json(
@@ -582,12 +580,6 @@ export async function POST(request) {
       status: "campoPreenchido",
       tokenValido: false,
       atualizadoEm: agora,
-    });
-
-    await auditLog("relatorio_manutencao_campo_preenchido", {
-      ip: authCheck.ip,
-      relatorioId: id,
-      dispositivoModo: preenchimentoCampo.dispositivoModo,
     });
 
     return NextResponse.json({

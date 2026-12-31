@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { toIsoOrNull } from "@/lib/sindicancia-tratar";
 import {
   CLIENTES_COLLECTION,
@@ -199,8 +199,6 @@ export async function GET(request) {
 
 // POST /api/inteligencia/sindicancia/metas -> Registra elogio (+R$ 10) ou crítica (-R$ 10) no mês
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -310,15 +308,6 @@ export async function POST(request) {
       .collection(FEEDBACKS_COLLECTION)
       .add(docPayload);
 
-    await auditLog("sindicancia_meta_feedback_criado", {
-      ip,
-      criadoPorUid: uid,
-      feedbackId: docRef.id,
-      mes: parsedMes.key,
-      tipo,
-      numeroSindicancia,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -344,8 +333,6 @@ export async function POST(request) {
 
 // DELETE /api/inteligencia/sindicancia/metas?id=...
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -387,16 +374,7 @@ export async function DELETE(request) {
       );
     }
 
-    const existing = snap.data() || {};
     await docRef.delete();
-
-    await auditLog("sindicancia_meta_feedback_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      feedbackId: id,
-      mes: existing.mes || null,
-      tipo: existing.tipo || null,
-    });
 
     return NextResponse.json({ success: true, id });
   } catch (error) {

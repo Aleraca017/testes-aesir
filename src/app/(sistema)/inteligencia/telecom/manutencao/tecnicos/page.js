@@ -15,6 +15,7 @@ import {
   XCircle,
   Phone,
   IdCard,
+  KeyRound,
   ChevronLeft,
   ChevronRight,
   Wrench,
@@ -125,6 +126,7 @@ export default function ManutencaoTecnicosPage() {
   const [nome, setNome] = useState("");
   const [documento, setDocumento] = useState("");
   const [telefone, setTelefone] = useState("");
+  const [chavePix, setChavePix] = useState("");
   const [ativo, setAtivo] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -189,6 +191,7 @@ export default function ManutencaoTecnicosPage() {
     setNome("");
     setDocumento("");
     setTelefone("");
+    setChavePix("");
     setAtivo(true);
     setSheetOpen(true);
   };
@@ -199,6 +202,7 @@ export default function ManutencaoTecnicosPage() {
     setNome(tec.nome || "");
     setDocumento(formatDocumento(tec.documento) === "—" ? "" : formatDocumento(tec.documento));
     setTelefone(formatTelefoneInput(tec.telefone));
+    setChavePix(tec.chavePix || "");
     setAtivo(tec.ativo !== false);
     setSheetOpen(true);
   };
@@ -221,6 +225,7 @@ export default function ManutencaoTecnicosPage() {
         nome: nome.trim(),
         documento: documento.trim(),
         telefone: telefone.trim(),
+        chavePix: chavePix.trim(),
         ativo,
       };
 
@@ -306,7 +311,8 @@ export default function ManutencaoTecnicosPage() {
       return (
         t.nome?.toLowerCase().includes(termo) ||
         (termoLimpo && t.documento?.toLowerCase().includes(termoLimpo)) ||
-        (termoLimpo && t.telefone?.includes(termoLimpo))
+        (termoLimpo && t.telefone?.includes(termoLimpo)) ||
+        t.chavePix?.toLowerCase().includes(termo)
       );
     });
   }, [tecnicos, statusTab, searchQuery]);
@@ -461,7 +467,7 @@ export default function ManutencaoTecnicosPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
               <Input
                 type="search"
-                placeholder="Buscar por nome, CPF/RG ou telefone..."
+                placeholder="Buscar por nome, CPF/RG, telefone ou PIX..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -501,6 +507,7 @@ export default function ManutencaoTecnicosPage() {
                     <TableHead>Nome</TableHead>
                     <TableHead>Documento (CPF / RG)</TableHead>
                     <TableHead>Telefone</TableHead>
+                    <TableHead>Chave PIX</TableHead>
                     <TableHead>Cadastrado em</TableHead>
                     <TableHead className="text-center">Status</TableHead>
                     <TableHead className="text-right">Ações</TableHead>
@@ -525,6 +532,20 @@ export default function ManutencaoTecnicosPage() {
                             <Phone className="h-3.5 w-3.5 text-zinc-400" />
                             {formatTelefoneDisplay(tec.telefone)}
                           </span>
+                        </TableCell>
+                        <TableCell>
+                          {tec.chavePix ? (
+                            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                              <KeyRound className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                              <span className="truncate max-w-[200px]">
+                                {tec.chavePix}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-xs text-zinc-400">
+                              Não informada
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell className="text-xs text-zinc-500">
                           {formatDataBr(tec.criadoEm)}
@@ -625,8 +646,8 @@ export default function ManutencaoTecnicosPage() {
                   : "Cadastrar Técnico Interno"}
               </SheetTitle>
               <SheetDescription>
-                Preencha os dados do técnico na coleção tecnicos_internos. O
-                documento é salvo sem pontuação e validado contra duplicidade.
+                Preencha os dados do técnico interno. O documento é salvo sem
+                pontuação e validado contra duplicidade.
               </SheetDescription>
             </SheetHeader>
 
@@ -668,6 +689,16 @@ export default function ManutencaoTecnicosPage() {
                   }
                   placeholder="(11) 99999-9999"
                   required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="tec-int-pix">Chave PIX</Label>
+                <Input
+                  id="tec-int-pix"
+                  value={chavePix}
+                  onChange={(e) => setChavePix(e.target.value)}
+                  placeholder="CPF, telefone, e-mail ou chave aleatória"
                 />
               </div>
 

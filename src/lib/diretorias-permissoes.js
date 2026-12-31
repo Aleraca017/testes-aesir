@@ -97,6 +97,7 @@ export const DEFAULT_PERMISSAO_DIRETORIA_MAP = {
   configurar_webmonitoramento: DIRETORIA_ESCOPO.AMBAS,
   visualizar_webmonitoramento: DIRETORIA_ESCOPO.AMBAS,
   editar_sentimento_webmonitoramento: DIRETORIA_ESCOPO.AMBAS,
+  aprovar_frases_lousa: DIRETORIA_ESCOPO.AMBAS,
 };
 
 function normalizeText(value) {

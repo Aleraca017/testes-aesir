@@ -11,7 +11,7 @@ import {
   resolveDiretoriaAccess,
   canAccessDiretoriaEscopo,
 } from "@/lib/diretorias-permissoes";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 function getStrictDiretoriaAccess(access) {
   return resolveDiretoriaAccess({
@@ -102,8 +102,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/usuarios/grupos-acesso/catalogo-permissoes
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -217,15 +215,6 @@ export async function POST(request) {
 
     await docRef.set(novaPermissao);
 
-    await auditLog("permissao_sistema_criada", {
-      ip,
-      criadoPorUid: session.uid,
-      permissaoId: id,
-      descricao,
-      categoria,
-      diretoria,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -251,8 +240,6 @@ export async function POST(request) {
 
 // DELETE /api/gerencia/usuarios/grupos-acesso/catalogo-permissoes?id=...
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -323,12 +310,6 @@ export async function DELETE(request) {
 
     await docRef.delete();
 
-    await auditLog("permissao_sistema_removida", {
-      ip,
-      removidoPorUid: session.uid,
-      permissaoId: id,
-    });
-
     return NextResponse.json({
       success: true,
       message: `Permissão "${id}" removida com sucesso do catálogo.`,
@@ -345,8 +326,6 @@ export async function DELETE(request) {
 
 // PATCH /api/gerencia/usuarios/grupos-acesso/catalogo-permissoes
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -457,15 +436,6 @@ export async function PATCH(request) {
       categoria,
       diretoria: nextDiretoria,
       atualizadoEm: Timestamp.now(),
-    });
-
-    await auditLog("permissao_sistema_editada", {
-      ip,
-      editadoPorUid: session.uid,
-      permissaoId: id,
-      descricao,
-      categoria,
-      diretoria: nextDiretoria,
     });
 
     return NextResponse.json({

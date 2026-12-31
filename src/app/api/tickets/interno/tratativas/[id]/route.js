@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { normalizeUf } from "@/constants/brasil-ufs";
 import {
   sanitizeTrilhaStatus,
@@ -427,8 +427,6 @@ export async function GET(request, context) {
 
 // PATCH /api/tickets/interno/tratativas/[id] -> Atualiza bloco de notas interno, status/substatus ou analista responsável
 export async function PATCH(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -852,7 +850,6 @@ export async function PATCH(request, context) {
       }
 
       let adminTxResult;
-      let changedKeys = [];
       try {
         adminTxResult = await adminDb.runTransaction(async (tx) => {
           const freshSnap = await tx.get(ticketRef);
@@ -1021,9 +1018,6 @@ export async function PATCH(request, context) {
             Object.assign(txPayload, buildAnalistasUpdateFields(nextAnalistas));
           }
 
-          changedKeys = Object.keys(txPayload).filter(
-            (k) => k !== "ultimaAtualizacao" && k !== "atualizadoEm"
-          );
           const merged = { ...freshData, ...txPayload };
           const nextAnalistas = normalizeTicketAnalistas(merged);
           const nextStatusLabel = resolveTicketStatusDisplay(
@@ -1131,13 +1125,6 @@ export async function PATCH(request, context) {
       if (adminLogs.length > 0) {
         await appendTicketSystemLogs(ticketRef, adminLogs, agora);
       }
-
-      await auditLog("ticket_admin_editado", {
-        ip,
-        editadoPorUid: uid,
-        ticketId,
-        camposAlterados: changedKeys,
-      });
 
       return NextResponse.json({
         success: true,
@@ -1313,19 +1300,6 @@ export async function PATCH(request, context) {
       if (assumeLogs.length > 0) {
         await appendTicketSystemLogs(ticketRef, assumeLogs, agora);
       }
-
-      await auditLog("ticket_tratativa_atualizada", {
-        ip,
-        atualizadoPorUid: uid,
-        ticketId,
-        assumirTratativa: Boolean(assumirTratativa),
-        sairTratativa: Boolean(sairTratativa),
-        analistasUids: finalPayload.tratadoPorUids,
-        statusTicket: finalPayload.statusTicket,
-        substatusId: finalPayload.substatusId ?? null,
-        substatusNome: finalPayload.substatusNome ?? null,
-        editouNotas: typeof blocoNotasInterno === "string",
-      });
 
       return NextResponse.json({
         success: true,
@@ -1618,21 +1592,6 @@ export async function PATCH(request, context) {
         agora
       );
     }
-
-    await auditLog("ticket_tratativa_atualizada", {
-      ip,
-      atualizadoPorUid: uid,
-      ticketId,
-      assumirTratativa: false,
-      sairTratativa: false,
-      analistasUids: normalizeTicketAnalistas(currentData)
-        .map((a) => a.uid)
-        .filter(Boolean),
-      statusTicket: updatePayload.statusTicket,
-      substatusId: updatePayload.substatusId ?? null,
-      substatusNome: updatePayload.substatusNome ?? null,
-      editouNotas: typeof blocoNotasInterno === "string",
-    });
 
     return NextResponse.json({
       success: true,

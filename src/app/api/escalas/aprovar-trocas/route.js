@@ -3,7 +3,7 @@ import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   enriquecerTrocasWfm,
   notificarPowerAutomateTrocaWfm,
@@ -52,8 +52,6 @@ export async function GET(request) {
 
 // PATCH /api/escalas/aprovar-trocas -> Aprovar ou recusar solicitação em "aguardando supervisor"
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -149,14 +147,6 @@ export async function PATCH(request) {
     await trocaRef.update(updates);
     const updatedSnap = await trocaRef.get();
     const [trocaEnriquecida] = await enriquecerTrocasWfm([updatedSnap]);
-
-    await auditLog("TROCA_WFM_SUPERVISOR", {
-      ip,
-      uid,
-      trocaId: id,
-      action,
-      novoStatus: updates.status,
-    });
 
     if (action === "aprovar") {
       await notificarPowerAutomateTrocaWfm(trocaEnriquecida);

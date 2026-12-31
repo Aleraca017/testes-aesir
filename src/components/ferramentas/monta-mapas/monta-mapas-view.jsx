@@ -958,7 +958,7 @@ export function MontaMapasView() {
   ).length;
 
   return (
-    <div className="relative flex h-screen w-full overflow-hidden bg-zinc-50 dark:bg-black">
+    <div className="relative flex h-[calc(100dvh-var(--app-topbar,0px))] w-full overflow-hidden bg-zinc-50 dark:bg-black">
       {/* Painel Lateral Estúdio Monta Mapas */}
       <AnimatePresence initial={false}>
         {panelOpen && (

@@ -14,7 +14,6 @@ import {
   Clock,
   CheckCircle2,
   ClipboardCheck,
-  Eye,
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
@@ -26,7 +25,6 @@ import {
   RotateCcw,
   X,
   ArrowDownUp,
-  Calendar,
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PeriodCalendar } from "@/components/ui/period-calendar";
 import {
   HeaderFilterPopover,
   CheckboxHeaderFilterContent,
@@ -140,6 +139,8 @@ export default function RelatoriosManutencaoListPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [draftInicio, setDraftInicio] = useState("");
+  const [draftFim, setDraftFim] = useState("");
   const [sortBy, setSortBy] = useState("criado_desc");
   const [siteFilter, setSiteFilter] = useState([]);
   const [clienteFilter, setClienteFilter] = useState([]);
@@ -160,6 +161,8 @@ export default function RelatoriosManutencaoListPage() {
     setSearchTerm("");
     setDataInicio("");
     setDataFim("");
+    setDraftInicio("");
+    setDraftFim("");
     setSortBy("criado_desc");
     setSiteFilter([]);
     setClienteFilter([]);
@@ -731,6 +734,8 @@ export default function RelatoriosManutencaoListPage() {
                   onRemove={() => {
                     setDataInicio("");
                     setDataFim("");
+                    setDraftInicio("");
+                    setDraftFim("");
                     setCurrentPage(1);
                   }}
                 >
@@ -859,103 +864,99 @@ export default function RelatoriosManutencaoListPage() {
                       dataInicio || dataFim || sortBy !== "criado_desc"
                     )}
                     activeCount={dataInicio || dataFim ? 1 : 0}
-                    widthClass="w-80"
-                    popoverWidth={320}
+                    widthClass="w-[336px]"
+                    popoverWidth={336}
+                    onOpenChange={(isOpen) => {
+                      if (isOpen) {
+                        setDraftInicio(dataInicio);
+                        setDraftFim(dataFim);
+                      }
+                    }}
                   >
                     {({ close }) => (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-100 dark:border-zinc-800/80">
-                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                            Período e Ordenação
-                          </span>
-                          {(dataInicio || dataFim || sortBy !== "criado_desc") && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDataInicio("");
-                                setDataFim("");
-                                setSortBy("criado_desc");
-                                setCurrentPage(1);
-                              }}
-                              className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
-                            >
-                              Limpar
-                            </button>
-                          )}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {DATE_PRESETS.map((preset) => {
+                            const end = new Date();
+                            const start = new Date();
+                            start.setDate(end.getDate() - preset.days);
+                            const startYmd = toYmdLocal(start);
+                            const endYmd = toYmdLocal(end);
+                            const active =
+                              dataInicio === startYmd && dataFim === endYmd;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setDataInicio(startYmd);
+                                  setDataFim(endYmd);
+                                  setDraftInicio(startYmd);
+                                  setDraftFim(endYmd);
+                                  setCurrentPage(1);
+                                  close();
+                                }}
+                                className={cn(
+                                  "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                  active
+                                    ? "border-blue-600 bg-blue-600 text-white"
+                                    : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-blue-300"
+                                )}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
                         </div>
 
-                        <div className="space-y-1.5">
-                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
-                            Atalhos
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {DATE_PRESETS.map((preset) => {
-                              const end = new Date();
-                              const start = new Date();
-                              start.setDate(end.getDate() - preset.days);
-                              const startYmd = toYmdLocal(start);
-                              const endYmd = toYmdLocal(end);
-                              const active =
-                                dataInicio === startYmd && dataFim === endYmd;
-                              return (
-                                <button
-                                  key={preset.label}
-                                  type="button"
-                                  onClick={() => {
-                                    setDataInicio(startYmd);
-                                    setDataFim(endYmd);
-                                    setCurrentPage(1);
-                                  }}
-                                  className={cn(
-                                    "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer border",
-                                    active
-                                      ? "bg-blue-600 text-white border-blue-600"
-                                      : "border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900"
-                                  )}
-                                >
-                                  {preset.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
+                        <PeriodCalendar
+                          mode="range"
+                          accent="blue"
+                          title="Período (De – Até)"
+                          inicio={draftInicio}
+                          fim={draftFim}
+                          maxDays={0}
+                          hasActivePeriod={Boolean(dataInicio || dataFim)}
+                          className="w-full border-0 shadow-none p-0 bg-transparent dark:bg-transparent"
+                          onSelectRange={({ inicio, fim }) => {
+                            setDraftInicio(inicio);
+                            setDraftFim(fim);
+                          }}
+                          onApply={({ inicio, fim }) => {
+                            setDataInicio(inicio);
+                            setDataFim(fim);
+                            setCurrentPage(1);
+                            close();
+                          }}
+                          onClear={() => {
+                            setDataInicio("");
+                            setDataFim("");
+                            setDraftInicio("");
+                            setDraftFim("");
+                            setCurrentPage(1);
+                            close();
+                          }}
+                          onClose={close}
+                        />
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
-                              De
+                        <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                              Ordenação
                             </span>
-                            <input
-                              type="date"
-                              value={dataInicio}
-                              onChange={(e) => {
-                                setDataInicio(e.target.value);
-                                setCurrentPage(1);
-                              }}
-                              className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            />
+                            {sortBy !== "criado_desc" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSortBy("criado_desc");
+                                  setCurrentPage(1);
+                                }}
+                                className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 cursor-pointer"
+                              >
+                                Limpar
+                              </button>
+                            )}
                           </div>
-                          <div className="space-y-1">
-                            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
-                              Até
-                            </span>
-                            <input
-                              type="date"
-                              value={dataFim}
-                              onChange={(e) => {
-                                setDataFim(e.target.value);
-                                setCurrentPage(1);
-                              }}
-                              className="w-full h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-1">
-                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
-                            Ordenação
-                          </span>
                           {SORT_OPTIONS.map((opt) => (
                             <button
                               key={opt.value}
@@ -980,18 +981,6 @@ export default function RelatoriosManutencaoListPage() {
                               )}
                             </button>
                           ))}
-                        </div>
-
-                        <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80 flex justify-end">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={close}
-                            className="h-7 px-2.5 text-xs"
-                          >
-                            Fechar
-                          </Button>
                         </div>
                       </div>
                     )}
@@ -1154,14 +1143,12 @@ export default function RelatoriosManutencaoListPage() {
                     )}
                   </HeaderFilterPopover>
                 </TableHead>
-
-                <TableHead className="text-right">Abrir</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-48 text-center">
+                  <TableCell colSpan={5} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center gap-3 text-zinc-500">
                       <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
                       <span className="text-xs">Carregando relatórios...</span>
@@ -1170,7 +1157,7 @@ export default function RelatoriosManutencaoListPage() {
                 </TableRow>
               ) : filtrados.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-48 text-center">
+                  <TableCell colSpan={5} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-zinc-500 max-w-sm mx-auto">
                       <FileText className="h-8 w-8 text-blue-500/70" />
                       <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
@@ -1236,16 +1223,6 @@ export default function RelatoriosManutencaoListPage() {
                           <BadgeIcon className="h-3 w-3" />
                           {badge.label}
                         </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-blue-600 dark:text-blue-400"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
                       </TableCell>
                     </TableRow>
                   );

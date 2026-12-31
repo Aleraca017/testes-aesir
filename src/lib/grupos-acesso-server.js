@@ -21,7 +21,7 @@ import {
   resolveDiretoriaAccess,
   canAccessDiretoriaEscopo,
 } from "@/lib/diretorias-permissoes";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const TIPOS_INTERNOS_VALIDOS = ["operador", "master"];
 
@@ -145,9 +145,17 @@ const SISTEMA_PERMISSOES_GARANTIDAS = [
     categoria: "Pagamentos",
     diretoria: DIRETORIA_ESCOPO.DIPS,
   },
+  {
+    id: "aprovar_frases_lousa",
+    descricao:
+      "Aprovar, recusar ou retirar as frases da lousa da página inicial (necessário inclusive para administradores)",
+    categoria: "Lousa",
+    diretoria: DIRETORIA_ESCOPO.AMBAS,
+  },
 ];
 
 const IDS_PADRAO_PERMISSOES = new Set([
+  "aprovar_frases_lousa",
   PERMISSAO_DIPS,
   PERMISSAO_DOP,
   "alterar_status_sind",
@@ -647,7 +655,6 @@ export async function handleGruposAcessoGet(request, { scope, rota }) {
 
 export async function handleGruposAcessoPost(request, { scope, rota }) {
   const normalizedScope = normalizeScope(scope);
-  const ip = getClientIp(request);
 
   try {
     if (!isSameOrigin(request)) {
@@ -753,16 +760,6 @@ export async function handleGruposAcessoPost(request, { scope, rota }) {
       normalizedMembros.forEach((uid) => invalidateAccessCache(uid));
     }
 
-    await auditLog("grupo_acesso_criado", {
-      ip,
-      criadoPorUid: session.uid,
-      grupoId: docRef.id,
-      nome: normalizedNome,
-      tipo: normalizedTipo,
-      tipoInterno: normalizedTipoInterno,
-      totalMembros: normalizedMembros.length,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -790,7 +787,6 @@ export async function handleGruposAcessoPost(request, { scope, rota }) {
 
 export async function handleGruposAcessoPatch(request, { scope, rota }) {
   const normalizedScope = normalizeScope(scope);
-  const ip = getClientIp(request);
 
   try {
     if (!isSameOrigin(request)) {
@@ -964,13 +960,6 @@ export async function handleGruposAcessoPatch(request, { scope, rota }) {
       membrosAntigos.forEach((uid) => invalidateAccessCache(uid));
     }
 
-    await auditLog("grupo_acesso_atualizado", {
-      ip,
-      atualizadoPorUid: session.uid,
-      grupoId: id,
-      alteracoes: Object.keys(updatePayload),
-    });
-
     const visibleResponsePermissoes = filterRoutePermissoesForAccess(
       normalizedScope === "cliente"
         ? sanitizeClientGroupPermissoes(
@@ -1010,7 +999,6 @@ export async function handleGruposAcessoPatch(request, { scope, rota }) {
 
 export async function handleGruposAcessoDelete(request, { scope, rota }) {
   const normalizedScope = normalizeScope(scope);
-  const ip = getClientIp(request);
 
   try {
     if (!isSameOrigin(request)) {
@@ -1091,13 +1079,6 @@ export async function handleGruposAcessoDelete(request, { scope, rota }) {
 
     await docRef.delete();
 
-    await auditLog("grupo_acesso_excluido", {
-      ip,
-      excluidoPorUid: session.uid,
-      grupoId: id,
-      nome: data.nome,
-    });
-
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[GRUPOS_ACESSO_DELETE]", error?.code || error?.message);
@@ -1114,7 +1095,6 @@ export async function handleGruposAcessoDelete(request, { scope, rota }) {
 
 export async function handlePermissoesUsuarioPatch(request, { scope, rota }) {
   const normalizedScope = normalizeScope(scope);
-  const ip = getClientIp(request);
 
   try {
     if (!isSameOrigin(request)) {
@@ -1274,13 +1254,6 @@ export async function handlePermissoesUsuarioPatch(request, { scope, rota }) {
 
     const totalHabilitadas =
       Object.values(visiblePermissoes).filter(Boolean).length;
-
-    await auditLog("usuario_permissoes_atualizadas", {
-      ip,
-      atualizadoPorUid: session.uid,
-      alvoUid: uid,
-      totalHabilitadas,
-    });
 
     return NextResponse.json({
       success: true,

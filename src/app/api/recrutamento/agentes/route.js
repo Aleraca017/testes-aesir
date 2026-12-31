@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { parseLocalizacaoGeoPoint, serializeGeoPoint } from "@/lib/geopoint";
 import { extractAgenteRatingSummary } from "@/lib/agente-rating";
 import { loadAllRatingConfigs } from "@/lib/agente-rating-server";
@@ -203,8 +203,6 @@ export async function GET(request) {
 
 // POST /api/recrutamento/agentes -> Cadastra um novo agente de campo (permissão cadastrar_agentes_campo)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -255,19 +253,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection(COLLECTION_NAME).add(docData);
 
-    await auditLog("agente_campo_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      agenteId: docRef.id,
-      nome: docData.nome,
-      nomeGrupo: docData.nomeGrupo,
-      cidade: docData.cidade,
-      uf: docData.uf,
-      pais: docData.pais,
-      possuiLocalizacao: Boolean(docData.localizacao),
-      sci2Id: docData.sci2Id ?? null,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -290,8 +275,6 @@ export async function POST(request) {
 
 // PATCH /api/recrutamento/agentes -> Edita dados ou desabilita/reabilita um agente (permissão editar_agentes_campo)
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -390,21 +373,6 @@ export async function PATCH(request) {
       ...existingData,
       ...updatePayload,
     };
-
-    const eventName =
-      hasAtivoToggle && !isEditingFields
-        ? body.ativo
-          ? "agente_campo_reabilitado"
-          : "agente_campo_desabilitado"
-        : "agente_campo_atualizado";
-
-    await auditLog(eventName, {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      agenteId: id,
-      nome: updatedData.nome || "",
-      ativo: updatedData.ativo !== false,
-    });
 
     const ratingConfigs = await loadAllRatingConfigs();
 

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   APOIO_COLLECTION,
   buildApoioHistoricoEntry,
@@ -15,8 +15,6 @@ import {
 
 // POST /api/ferramentas/sgr/apoio -> Gera solicitação de apoio para o Recrutamento buscar agente na localidade
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -92,16 +90,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection(APOIO_COLLECTION).add(docData);
     const solicitacaoFormatada = formatApoioResponse(docRef.id, docData);
-
-    await auditLog("sgr_apoio_recrutamento_solicitado", {
-      ip,
-      solicitadoPorUid: auth.access.uid,
-      apoioId: docRef.id,
-      protocolo,
-      uf: docData.uf,
-      cidade: docData.cidade,
-      criticidade: docData.criticidade,
-    });
 
     const automateResult = await notificarPowerAutomateApoioAgentes(
       solicitacaoFormatada

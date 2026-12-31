@@ -3,7 +3,7 @@ import { adminDb, FieldValue } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getRequiredRoutePermission, hasPermission } from "@/lib/access";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const PERMISSAO_CONFIGURAR = "configurar_webmonitoramento";
 
@@ -503,8 +503,6 @@ export async function GET(request) {
 
 // PUT /api/webmonitoramento/configuracao -> Salva em clientes/{clienteId} -> webmonitoramento.config.{sentimento|cargas|redesSociais}
 export async function PUT(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -614,15 +612,6 @@ export async function PUT(request) {
       "webmonitoramento.updatedAt": FieldValue.serverTimestamp(),
       "webmonitoramento.updatedByUid": ctx.uid,
       "webmonitoramento.updatedByNome": ctx.nome,
-    });
-
-    await auditLog("webmonitoramento_config_atualizada", {
-      ip,
-      atualizadoPorUid: ctx.uid,
-      isUsuarioCliente: ctx.isUsuarioCliente,
-      clienteId: targetClienteId,
-      clienteNome: clienteData.nome || "",
-      modulosAtualizados: modulosAtivos,
     });
 
     return NextResponse.json({

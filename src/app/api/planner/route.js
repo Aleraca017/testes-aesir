@@ -3,7 +3,7 @@ import { adminAuth, adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   enviarEntradaAoForum,
   getForumConfig,
@@ -673,8 +673,6 @@ export async function GET(request) {
 
 // POST /api/planner -> Registra uma nova demanda
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -822,15 +820,6 @@ export async function POST(request) {
     const docRef = await adminDb.collection(DEMANDAS_COLLECTION).add(novoDoc);
     const demandaInicial = serializeDemanda(docRef.id, novoDoc);
 
-    await auditLog("PLANNER_DEMANDA_CRIADA", {
-      ip,
-      uid,
-      demandaId: docRef.id,
-      protocolo,
-      statusInicial,
-      autoAprovada,
-    });
-
     const [webhookResult, forumResult] = await Promise.all([
       notificarPowerAutomateDemanda({
         demanda: demandaInicial,
@@ -875,17 +864,6 @@ export async function POST(request) {
       atualizadoEm: agoraEnvio,
     });
 
-    await auditLog("PLANNER_FORUM_ENVIO", {
-      ip,
-      uid,
-      demandaId: docRef.id,
-      protocolo,
-      ok: forumResult.ok,
-      statusEnvio: forumResult.statusEnvio,
-      httpStatus: forumResult.httpStatus ?? null,
-      entradaNumero: forumResult.entradaNumero ?? null,
-    });
-
     const demandaSerializada = serializeDemanda(docRef.id, {
       ...novoDoc,
       forum: forumAtualizado,
@@ -917,8 +895,6 @@ export async function POST(request) {
 
 // PATCH /api/planner -> Movimenta demanda no Kanban, assume tratativa ou edita dados
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -1070,13 +1046,6 @@ export async function PATCH(request) {
         creatorProfile
       );
 
-      await auditLog("PLANNER_DEMANDA_ASSUMIDA", {
-        ip,
-        uid,
-        demandaId: id,
-        protocolo: demandaSerializada.protocolo,
-      });
-
       return NextResponse.json({ demanda: demandaSerializada });
     }
 
@@ -1181,13 +1150,6 @@ export async function PATCH(request) {
         },
         creatorProfile
       );
-
-      await auditLog("PLANNER_DEMANDA_EDITADA", {
-        ip,
-        uid,
-        demandaId: id,
-        protocolo: demandaSerializada.protocolo,
-      });
 
       return NextResponse.json({ demanda: demandaSerializada });
     }
@@ -1305,17 +1267,6 @@ export async function PATCH(request) {
         creatorProfile
       );
 
-      await auditLog("PLANNER_FORUM_REENVIO", {
-        ip,
-        uid,
-        demandaId: id,
-        protocolo: demandaSerializada.protocolo,
-        ok: forumResult.ok,
-        statusEnvio: forumResult.statusEnvio,
-        httpStatus: forumResult.httpStatus ?? null,
-        entradaNumero: forumResult.entradaNumero ?? null,
-      });
-
       return NextResponse.json({
         demanda: demandaSerializada,
         forumEnviado: forumResult.ok,
@@ -1414,15 +1365,6 @@ export async function PATCH(request) {
         },
         creatorProfile
       );
-
-      await auditLog("PLANNER_DEMANDA_REVISAO_HOMOLOGACAO", {
-        ip,
-        uid,
-        demandaId: id,
-        protocolo: demandaSerializada.protocolo,
-        revisaoAprovada: aprovada,
-        comMotivo: Boolean(motivo),
-      });
 
       const webhookResult = await notificarPowerAutomateDemanda({
         demanda: demandaSerializada,
@@ -1570,17 +1512,6 @@ export async function PATCH(request) {
       creatorProfile
     );
 
-    await auditLog("PLANNER_DEMANDA_MOVIDA", {
-      ip,
-      uid,
-      demandaId: id,
-      protocolo: demandaSerializada.protocolo,
-      deStatus: statusAtual,
-      paraStatus: novoStatus,
-      tipoAutomate,
-      comMensagem: Boolean(mensagem),
-    });
-
     const webhookResult = await notificarPowerAutomateDemanda({
       demanda: demandaSerializada,
       tipo: tipoAutomate,
@@ -1608,8 +1539,6 @@ export async function PATCH(request) {
 
 // DELETE /api/planner?id=... -> Exclui demanda pendente do próprio autor ou por gestão autorizada
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -1682,14 +1611,6 @@ export async function DELETE(request) {
     }
 
     await docRef.delete();
-
-    await auditLog("PLANNER_DEMANDA_EXCLUIDA", {
-      ip,
-      uid,
-      demandaId: id,
-      protocolo: docData.protocolo || "",
-      statusAnterior: statusAtual,
-    });
 
     return NextResponse.json({ success: true, id });
   } catch (error) {

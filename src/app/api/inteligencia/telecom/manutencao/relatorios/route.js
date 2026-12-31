@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { serializeGeoPoint } from "@/lib/geopoint";
 import {
   HOUVE_ALTERACOES_OPCOES,
@@ -317,8 +317,6 @@ export async function GET(request) {
 // POST /api/inteligencia/telecom/manutencao/relatorios
 // Cria um novo relatório com status 'Pendente', token criptografado com SHA-256 e tokenValido = true
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -528,17 +526,6 @@ export async function POST(request) {
     };
 
     const docRef = await centraisDb.collection(COLLECTION_NAME).add(docData);
-
-    await auditLog("relatorio_manutencao_criado", {
-      ip,
-      uid: auth.access.uid,
-      relatorioId: docRef.id,
-      siteId,
-      clienteId,
-      clienteNome,
-      prestadorId,
-      tipoServico,
-    });
 
     return NextResponse.json(
       {

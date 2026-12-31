@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   PERMISSAO_ADMIN_TICKETS_GERAL,
   PERMISSAO_CONTROLAR_STATUS_SOLICITACOES,
@@ -375,8 +375,6 @@ export async function GET(request, context) {
 
 // POST /api/tickets/interno/tratativas/[id]/chat -> Insere novo checkpoint (texto, imagens, áudio, resposta e marco)
 export async function POST(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -670,16 +668,6 @@ export async function POST(request, context) {
       });
     });
 
-    await auditLog("ticket_checkpoint_criado", {
-      ip,
-      criadoPorUid: uid,
-      ticketId,
-      checkpointId: checkpointRef.id,
-      qtdImagens: imagensSalvas.length,
-      temAudio: Boolean(audioSalvo),
-      temMarco: Boolean(sanitizedMarco),
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -705,8 +693,6 @@ export async function POST(request, context) {
 
 // PATCH /api/tickets/interno/tratativas/[id]/chat -> Cria, atualiza ou remove um Marco em um checkpoint específico
 export async function PATCH(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -783,13 +769,6 @@ export async function PATCH(request, context) {
         excluidoPorNome: null,
       });
 
-      await auditLog("ticket_checkpoint_restaurado", {
-        ip,
-        restauradoPorUid: auth.access.uid,
-        ticketId,
-        checkpointId: checkpointId.trim(),
-      });
-
       return NextResponse.json({
         success: true,
         checkpointId: checkpointId.trim(),
@@ -812,14 +791,6 @@ export async function PATCH(request, context) {
       marco: sanitizedMarco,
     });
 
-    await auditLog("ticket_checkpoint_marco_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      ticketId,
-      checkpointId: checkpointId.trim(),
-      marco: sanitizedMarco,
-    });
-
     return NextResponse.json({
       success: true,
       marco: sanitizedMarco,
@@ -838,8 +809,6 @@ export async function PATCH(request, context) {
 
 // DELETE /api/tickets/interno/tratativas/[id]/chat -> Soft delete de mensagem (apenas admin_tickets_geral)
 export async function DELETE(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -921,13 +890,6 @@ export async function DELETE(request, context) {
       excluidoEm: agora,
       excluidoPorUid: uid,
       excluidoPorNome: userName,
-    });
-
-    await auditLog("ticket_checkpoint_excluido", {
-      ip,
-      excluidoPorUid: uid,
-      ticketId,
-      checkpointId,
     });
 
     return NextResponse.json({

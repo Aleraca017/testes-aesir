@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 async function notificarPowerAutomateTicket(ticket) {
   const webhookUrl = process.env.URL_POWER_AUTOMATE_TICKETS?.trim();
@@ -406,8 +406,6 @@ export async function GET(request) {
 
 // POST /api/tickets -> Abre uma nova solicitação (ticket) garantindo as regras de permissão do cliente e do time
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -722,21 +720,6 @@ export async function POST(request) {
     };
 
     await notificarPowerAutomateTicket(ticketResponsePayload);
-
-    await auditLog("ticket_solicitacao_criada", {
-      ip,
-      criadoPorUid: uid,
-      ticketId: docRef.id,
-      protocolo,
-      clienteId: clienteSnap.id,
-      timeCliente: resolvedTime,
-      solicitacaoId: solicSnap.id,
-      solicitacaoNome: solicData.nome || "",
-      uenId: uenIdTicket,
-      uenNome: uenNomeTicket,
-      diretoriaId: diretoriaIdTicket,
-      diretoriaNome: diretoriaNomeTicket,
-    });
 
     return NextResponse.json(
       {

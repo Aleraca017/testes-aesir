@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Filter } from "firebase-admin/firestore";
 import { adminDb, FieldValue, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   FEED_SELECT_FIELDS,
   MODULO_FEED_CONFIG,
@@ -409,8 +409,6 @@ export async function GET(request) {
 
 // PATCH /api/webmonitoramento/feed -> Edita o sentimento da notícia e registra histórico no documento
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -524,17 +522,6 @@ export async function PATCH(request) {
         usuarioNome: ctx.nome,
         usuarioUid: ctx.uid,
       }),
-    });
-
-    await auditLog("webmonitoramento_sentimento_editado", {
-      ip,
-      docId,
-      modulo,
-      collection: modInfo.collection,
-      de: sentimentoAtual,
-      para: rawSentimento,
-      usuarioUid: ctx.uid,
-      usuarioEmail: ctx.email,
     });
 
     return NextResponse.json({

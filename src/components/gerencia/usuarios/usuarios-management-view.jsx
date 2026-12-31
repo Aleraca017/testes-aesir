@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/table-header-filter";
 import { cn } from "@/lib/utils";
 import { notifySidebarAvatarUpdated } from "@/lib/conta";
+import { ajudaLocalizacao, obterLocalizacao } from "@/lib/geolocalizacao";
 import { CLIENT_PORTAL_LEAF_ROUTE_IDS } from "@/lib/client-access-routes";
 import {
   buildClienteFilterOptions,
@@ -918,6 +919,15 @@ export function UsuariosManagementView({ mode = "interno" }) {
 
     setResettingInSheet(true);
     try {
+      const localizacao = await obterLocalizacao();
+      if (!localizacao.concedida) {
+        toast.error("Localização obrigatória", {
+          description: ajudaLocalizacao(localizacao.motivo),
+          duration: 8000,
+        });
+        return;
+      }
+
       const response = await apiFetch("/api/gerencia/usuarios", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -925,6 +935,7 @@ export function UsuariosManagementView({ mode = "interno" }) {
           uid: user.uid,
           tipo: mode,
           resetPassword: true,
+          localizacao,
         }),
       });
 

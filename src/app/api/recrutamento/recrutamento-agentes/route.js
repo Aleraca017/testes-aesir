@@ -4,7 +4,7 @@ import { adminDb, Timestamp, GeoPoint } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { fetchCepBrasilApi } from "@/lib/cep";
 import {
   parseCoordinateNumber,
@@ -357,8 +357,6 @@ export async function GET(request) {
 
 // POST /api/recrutamento/recrutamento-agentes -> Cria pré-cadastro de agente em 'recrutamento_agentes'
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -433,18 +431,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection(COLLECTION_NAME).add(docData);
 
-    await auditLog("recrutamento_agente_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      demandaId: docRef.id,
-      nome: docData.nome,
-      uf: docData.uf,
-      cidade: docData.cidade,
-      status: docData.status,
-      criticidade: docData.criticidade,
-      tipo: docData.tipo,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -467,8 +453,6 @@ export async function POST(request) {
 
 // PATCH /api/recrutamento/recrutamento-agentes -> Edita cadastro, altera status (stepper), adiciona tratativa ou efetiva em agentes_campo
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -555,12 +539,6 @@ export async function PATCH(request) {
         atualizadoEm: agora,
       });
 
-      await auditLog("recrutamento_agente_tratativa", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        demandaId: id,
-      });
-
       return NextResponse.json({
         success: true,
         demanda: formatDemandaResponse(id, {
@@ -619,14 +597,6 @@ export async function PATCH(request) {
         status: novoStatus,
         historico: nextHistorico,
         atualizadoEm: agora,
-      });
-
-      await auditLog("recrutamento_agente_status_alterado", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        demandaId: id,
-        statusAnterior,
-        statusNovo: novoStatus,
       });
 
       return NextResponse.json({
@@ -758,14 +728,6 @@ export async function PATCH(request) {
         atualizadoEm: agora,
       });
 
-      await auditLog("recrutamento_agente_efetivado", {
-        ip,
-        efetivadoPorUid: auth.access.uid,
-        demandaId: id,
-        agenteCampoId: agenteRef.id,
-        possuiLocalizacao: Boolean(serializedGeo),
-      });
-
       return NextResponse.json({
         success: true,
         agenteCampoId: agenteRef.id,
@@ -840,14 +802,6 @@ export async function PATCH(request) {
     };
 
     await docRef.update(updatePayload);
-
-    await auditLog("recrutamento_agente_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      demandaId: id,
-      alteracoes: changedFields,
-      status: statusNovo,
-    });
 
     return NextResponse.json({
       success: true,

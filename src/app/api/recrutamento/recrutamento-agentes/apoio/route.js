@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { normalizeUf } from "@/constants/brasil-ufs";
 import {
   APOIO_STATUS_MAP,
@@ -70,8 +70,6 @@ export async function GET(request) {
 // PATCH /api/recrutamento/recrutamento-agentes/apoio
 // Atualiza status/substatus, adiciona tratativa ou edita dados da solicitação
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -159,13 +157,6 @@ export async function PATCH(request) {
         atualizadoEm: agora,
       });
 
-      await auditLog("recrutamento_apoio_tratativa", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        apoioId: id,
-        protocolo: existingData.protocolo || "",
-      });
-
       return NextResponse.json({
         success: true,
         solicitacao: formatApoioResponse(id, {
@@ -238,13 +229,6 @@ export async function PATCH(request) {
         historico: nextHistorico,
       });
 
-      await auditLog("recrutamento_apoio_editado", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        apoioId: id,
-        protocolo: existingData.protocolo || "",
-      });
-
       return NextResponse.json({
         success: true,
         solicitacao: formatApoioResponse(id, {
@@ -315,16 +299,6 @@ export async function PATCH(request) {
       substatus: novoSubstatus,
       historico: nextHistorico,
       atualizadoEm: agora,
-    });
-
-    await auditLog("recrutamento_apoio_status_alterado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      apoioId: id,
-      protocolo: existingData.protocolo || "",
-      statusAnterior,
-      statusNovo: novoStatus,
-      substatusNovo: novoSubstatus,
     });
 
     return NextResponse.json({

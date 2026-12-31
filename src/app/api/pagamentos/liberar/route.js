@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { PAGAMENTO_ORIGENS, toTrimmedString } from "@/lib/pagamentos";
 import {
   SINDICANCIAS_COLLECTION,
@@ -17,8 +17,6 @@ import { isGlobalTerminalStatus as isTicketTerminalStatus } from "@/lib/solicita
 // Permite a um gestor (permissão estrita 'pode_liberar_pagamentos') liberar (1 uso) ou revogar
 // a liberação excepcional de pagamento em uma sindicância ou ticket já encerrado.
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -162,18 +160,6 @@ export async function PATCH(request) {
     }
 
     await recordRef.update(updatePayload);
-
-    await auditLog(
-      liberar ? "pagamento_excepcional_liberado" : "pagamento_excepcional_revogado",
-      {
-        ip,
-        uid: auth.access.uid,
-        gestorNome,
-        origem,
-        referenciaId,
-        liberar,
-      }
-    );
 
     const contextRes = await resolveOrigemContext({ origem, referenciaId });
     const controle = contextRes.ok

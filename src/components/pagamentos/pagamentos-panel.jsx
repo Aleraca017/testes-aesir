@@ -8,6 +8,8 @@ import {
   Coins,
   ExternalLink,
   FileText,
+  IdCard,
+  KeyRound,
   Loader2,
   Lock,
   Navigation,
@@ -27,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { usePagamentos } from "@/hooks/use-pagamentos";
 import { PagamentoFormFields } from "@/components/pagamentos/pagamento-form-fields";
 import {
+  PAGAMENTO_ORIGENS,
   PAGAMENTO_STATUS_LABELS,
   PAGAMENTO_TIPO_LABELS,
   formatReaisBrl,
@@ -446,6 +449,9 @@ export function PagamentosPanel({
           {pagamentos.map((pag) => {
             const statusLabel =
               PAGAMENTO_STATUS_LABELS[pag.status] || pag.status || "Pendente";
+            const isTecnico =
+              pag.apoioTipo === "tecnico" ||
+              pag.origem === PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO;
             return (
               <div
                 key={pag.id}
@@ -477,13 +483,28 @@ export function PagamentosPanel({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="h-3 w-3" />
-                        {pag.apoioGrupo || "—"}
-                      </span>
-                      <span className="font-mono">
-                        SCi2 #{pag.apoioIdSci2 ?? "—"}
-                      </span>
+                      {isTecnico ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            <IdCard className="h-3 w-3" />
+                            Doc: {pag.apoioDocumento || "—"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            <KeyRound className="h-3 w-3" />
+                            PIX: {pag.apoioChavePix || "—"}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            {pag.apoioGrupo || "—"}
+                          </span>
+                          <span className="font-mono">
+                            SCi2 #{pag.apoioIdSci2 ?? "—"}
+                          </span>
+                        </>
+                      )}
                       <span className="inline-flex items-center gap-1">
                         <Phone className="h-3 w-3" />
                         {formatTelefoneBr(pag.apoioTelefone)}

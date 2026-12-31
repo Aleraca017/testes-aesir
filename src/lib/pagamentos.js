@@ -139,6 +139,10 @@ export function isNotaFiscalObrigatoria(origem) {
   );
 }
 
+export function isPagamentoTecnicoOrigem(origem) {
+  return origem === PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO;
+}
+
 export function toTrimmedString(value) {
   if (typeof value !== "string") return "";
   return value.trim();
@@ -286,19 +290,26 @@ export function validatePagamentoDraft(
   { origem, selectedApoio = null, ratingConfig = null } = {}
 ) {
   const errors = {};
+  const isTecnico = isPagamentoTecnicoOrigem(origem);
 
   const apoioId = toTrimmedString(draft.apoioId);
   if (!apoioId) {
-    errors.apoioId = "Selecione o apoio responsável pelo atendimento.";
+    errors.apoioId = isTecnico
+      ? "Selecione o técnico responsável pelo atendimento."
+      : "Selecione o apoio responsável pelo atendimento.";
   } else if (selectedApoio) {
     const missing = [];
     if (!toTrimmedString(selectedApoio.nome)) missing.push("nome");
-    if (!toTrimmedString(selectedApoio.nomeGrupo)) missing.push("nomeGrupo");
+    if (!isTecnico && !toTrimmedString(selectedApoio.nomeGrupo)) {
+      missing.push("nomeGrupo");
+    }
     if (parseTelefoneInt(selectedApoio.telefone) === null) {
       missing.push("telefone");
     }
     if (missing.length > 0) {
-      errors.apoioId = `Cadastro incompleto do apoio (${missing.join(", ")}). Atualize em Recrutamento > Agentes.`;
+      errors.apoioId = isTecnico
+        ? `Cadastro incompleto do técnico (${missing.join(", ")}). Atualize em Telecom > Manutenção > Técnicos.`
+        : `Cadastro incompleto do apoio (${missing.join(", ")}). Atualize em Recrutamento > Agentes.`;
     }
   }
 

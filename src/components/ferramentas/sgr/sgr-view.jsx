@@ -778,7 +778,7 @@ export function SgrView() {
     activeCadastros.isystems || activeCadastros.ihs || activeCadastros.sba;
 
   return (
-    <div className="relative flex h-[calc(100vh)] w-full overflow-hidden bg-zinc-50 dark:bg-black">
+    <div className="relative flex h-[calc(100dvh-var(--app-topbar,0px))] w-full overflow-hidden bg-zinc-50 dark:bg-black">
       {/* Painel Lateral de Controle (Camadas, Filtros e Rota A->B) */}
       <AnimatePresence initial={false}>
         {panelOpen && (

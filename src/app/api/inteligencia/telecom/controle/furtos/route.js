@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const COLLECTION_NAME = "furto_save";
 
@@ -336,8 +336,6 @@ async function buildFurtoFields(body) {
 
 // POST /api/inteligencia/telecom/controle/furtos
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -385,16 +383,6 @@ export async function POST(request) {
     const docRef = await centraisDb.collection(COLLECTION_NAME).add(docData);
     const registroFormatado = formatFurtoResponse(docRef.id, docData);
 
-    await auditLog("furto_save_criado", {
-      ip,
-      uid: auth.access.uid,
-      registroId: docRef.id,
-      siteId: docData.siteId,
-      evitado: docData.evitado,
-      tipo: docData.tipo,
-      valor: docData.valor,
-    });
-
     await notificarPowerAutomateOcTelecom(registroFormatado);
 
     return NextResponse.json(
@@ -418,8 +406,6 @@ export async function POST(request) {
 
 // PATCH /api/inteligencia/telecom/controle/furtos
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -473,16 +459,6 @@ export async function PATCH(request) {
 
     await docRef.update(built.fields);
 
-    await auditLog("furto_save_atualizado", {
-      ip,
-      uid: auth.access.uid,
-      registroId: id,
-      siteId: built.fields.siteId,
-      evitado: built.fields.evitado,
-      tipo: built.fields.tipo,
-      valor: built.fields.valor,
-    });
-
     const existing = docSnap.data() || {};
     return NextResponse.json({
       success: true,
@@ -505,8 +481,6 @@ export async function PATCH(request) {
 
 // DELETE /api/inteligencia/telecom/controle/furtos?id=...
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -551,12 +525,6 @@ export async function DELETE(request) {
     }
 
     await docRef.delete();
-
-    await auditLog("furto_save_excluido", {
-      ip,
-      uid: auth.access.uid,
-      registroId: id,
-    });
 
     return NextResponse.json({
       success: true,

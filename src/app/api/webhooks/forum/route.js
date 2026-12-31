@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
-import { auditLog, getClientIp } from "@/lib/security";
 import {
   FORUM_EVENTO_ESTADOS,
   FORUM_EVENTOS_VALIDOS,
@@ -90,8 +89,6 @@ async function localizarDemandaRef(idExterno) {
 
 // POST /api/webhooks/forum -> Recebe avisos assinados (HMAC-SHA256) do Fórum de Demandas
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!adminDb) {
       return NextResponse.json(
@@ -141,12 +138,6 @@ export async function POST(request) {
     });
 
     if (!validacao.ok) {
-      await auditLog("PLANNER_FORUM_WEBHOOK_RECUSADO", {
-        ip,
-        reason: validacao.reason,
-        hasRetornoId: Boolean(retornoId),
-      }).catch(() => {});
-
       return NextResponse.json(
         { ok: false, error: "Assinatura inválida." },
         { status: 401 }
@@ -363,32 +354,12 @@ export async function POST(request) {
         });
       }
 
-      return {
-        deduplicado: false,
-        encontrado,
-        demandaDocId,
-        statusAnterior,
-        novoStatus,
-      };
+      return { deduplicado: false };
     });
 
     if (txResult.deduplicado) {
       return NextResponse.json({ ok: true, deduplicado: true }, { status: 200 });
     }
-
-    // Registro de auditoria em melhor esforço sem atrasar/falhar o 200
-    await auditLog("PLANNER_FORUM_WEBHOOK_PROCESSADO", {
-      ip,
-      retornoId: retornoId || null,
-      evento,
-      idExterno,
-      entrada: entradaNumero,
-      demanda: demandaNumero,
-      encontrado: txResult.encontrado,
-      demandaDocId: txResult.demandaDocId,
-      statusAnterior: txResult.statusAnterior,
-      novoStatus: txResult.novoStatus,
-    }).catch(() => {});
 
     return NextResponse.json({ ok: true }, { status: 200 });
   } catch (error) {

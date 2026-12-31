@@ -4,7 +4,7 @@ import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const PLANTAO_ATUAL_COLLECTION = "dips_plantao_atual";
 const PLANTAO_ATUAL_DOC = "ativo";
@@ -329,8 +329,6 @@ export async function GET(request) {
 // POST /api/inteligencia/telecom/plantao/atual
 // Assumir plantão (cria documento em dips_plantao_atual/ativo de forma atômica)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -411,12 +409,6 @@ export async function POST(request) {
       );
     }
 
-    await auditLog("dips_plantao_assumido", {
-      ip,
-      uid: usuario.uid,
-      usuarioNome: usuario.nome,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -436,8 +428,6 @@ export async function POST(request) {
 // PATCH /api/inteligencia/telecom/plantao/atual
 // Ações: salvar_dados | encerrar | derrubar | adicionar_info | ler_info | adicionar_anotacao | remover_anotacao
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -825,16 +815,6 @@ export async function PATCH(request) {
         { merge: true }
       );
       await batch.commit();
-
-      await auditLog(
-        isDerrubado ? "dips_plantao_derrubado" : "dips_plantao_encerrado",
-        {
-          ip,
-          uid: usuario.uid,
-          plantonistaUid: atual.usuarioId,
-          duracaoMinutos,
-        }
-      );
 
       return NextResponse.json({
         success: true,

@@ -8,7 +8,7 @@ import {
   saveUserAvatar,
   validateAvatarUploadFile,
 } from "@/lib/avatar-server";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   getUsuarioDocSnapshot,
   resolveTipoUsuario,
@@ -63,8 +63,6 @@ async function resolveInternalTargetUser(uid) {
 
 // POST /api/gerencia/usuarios/avatar -> Atualiza a foto do avatar de um usuário interno
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -133,13 +131,6 @@ export async function POST(request) {
       bucket,
     });
 
-    await auditLog("usuario_avatar_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      alvoUid: uid,
-      storagePath,
-    });
-
     const response = NextResponse.json({
       success: true,
       uid,
@@ -163,8 +154,6 @@ export async function POST(request) {
 
 // DELETE /api/gerencia/usuarios/avatar -> Remove a foto do avatar de um usuário interno
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -219,12 +208,6 @@ export async function DELETE(request) {
       uid,
       role: target.role,
       bucket,
-    });
-
-    await auditLog("usuario_avatar_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      alvoUid: uid,
     });
 
     const response = NextResponse.json({

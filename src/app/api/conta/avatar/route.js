@@ -7,12 +7,10 @@ import {
   saveUserAvatar,
   validateAvatarUploadFile,
 } from "@/lib/avatar-server";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 // POST /api/conta/avatar -> Faz upload da foto de avatar recortada para Storage (pasta avatares/)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -59,8 +57,6 @@ export async function POST(request) {
       bucket,
     });
 
-    await auditLog("conta_avatar_atualizado", { ip, uid, storagePath });
-
     const response = NextResponse.json({
       success: true,
       avatarUrl,
@@ -82,8 +78,6 @@ export async function POST(request) {
 
 // DELETE /api/conta/avatar -> Remove o avatar atual do usuário e limpa arquivo antigo em avatares/
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -109,8 +103,6 @@ export async function DELETE(request) {
       role: auth.session.role,
       bucket,
     });
-
-    await auditLog("conta_avatar_removido", { ip, uid });
 
     const response = NextResponse.json({
       success: true,

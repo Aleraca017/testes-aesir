@@ -105,7 +105,8 @@ async function AuthenticatedShell({ children }) {
       <TourProvider>
         <div
           suppressHydrationWarning
-          className="flex h-screen w-full overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-50 transition-colors duration-200"
+          // Abaixo de lg a sidebar vira barra no topo; --app-topbar desconta essa altura nas telas de altura cheia
+          className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-50 text-zinc-900 max-lg:[--app-topbar:3.5rem] lg:flex-row dark:bg-black dark:text-zinc-50 transition-colors duration-200"
         >
           <Sidebar
             user={user}
@@ -113,7 +114,7 @@ async function AuthenticatedShell({ children }) {
             initialNotificacoes={initialNotificacoes}
             canAccessTickets={canAccessTickets}
           />
-          <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+          <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden">
             {children}
           </main>
           <ChangelogListener userUid={session.uid} />

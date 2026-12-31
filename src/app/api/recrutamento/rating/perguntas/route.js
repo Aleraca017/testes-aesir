@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   RATING_MAX_CATEGORIA_LENGTH,
   RATING_MAX_PERGUNTA_LENGTH,
@@ -82,8 +82,6 @@ export async function GET(request) {
 
 // POST /api/recrutamento/rating/perguntas -> Cadastra uma nova pergunta no banco
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -152,13 +150,6 @@ export async function POST(request) {
       .collection(RATING_BANCO_COLLECTION)
       .add(docData);
 
-    await auditLog("rating_pergunta_criada", {
-      ip,
-      uid: auth.access.uid,
-      perguntaId: docRef.id,
-      categoria: validated.categoria,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -177,8 +168,6 @@ export async function POST(request) {
 
 // PATCH /api/recrutamento/rating/perguntas -> Edita uma pergunta existente no banco
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -253,12 +242,6 @@ export async function PATCH(request) {
 
     await docRef.update(updatePayload);
 
-    await auditLog("rating_pergunta_atualizada", {
-      ip,
-      uid: auth.access.uid,
-      perguntaId: id,
-    });
-
     return NextResponse.json({
       success: true,
       pergunta: formatBancoPerguntaDoc(id, {
@@ -277,8 +260,6 @@ export async function PATCH(request) {
 
 // DELETE /api/recrutamento/rating/perguntas?id=... -> Remove uma pergunta do banco
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -323,12 +304,6 @@ export async function DELETE(request) {
     }
 
     await docRef.delete();
-
-    await auditLog("rating_pergunta_removida", {
-      ip,
-      uid: auth.access.uid,
-      perguntaId: id,
-    });
 
     return NextResponse.json({ success: true, id });
   } catch (error) {

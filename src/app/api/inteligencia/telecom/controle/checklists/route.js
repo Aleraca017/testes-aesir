@@ -3,7 +3,7 @@ import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const COLLECTION_NAME = "checklists";
 const SEIS_HORAS_MS = 6 * 60 * 60 * 1000;
@@ -164,8 +164,6 @@ export async function GET(request) {
 // POST /api/inteligencia/telecom/controle/checklists
 // Salva um novo checklist na coleção 'checklists' (db 'centrais') respeitando a trava de 6h.
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -333,15 +331,6 @@ export async function POST(request) {
     };
 
     const docRef = await centraisDb.collection(COLLECTION_NAME).add(docData);
-
-    await auditLog("checklist_telecom_criado", {
-      ip,
-      uid: auth.access.uid,
-      checklistId: docRef.id,
-      totalSites,
-      sitesComAnormalidade,
-      equipamentosComAnormalidade,
-    });
 
     return NextResponse.json(
       {

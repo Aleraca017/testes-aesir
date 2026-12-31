@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { normalizeUf } from "@/constants/brasil-ufs";
 import {
   CLIENTES_COLLECTION,
@@ -332,8 +332,6 @@ function parseSci2CreationResponse(raw) {
 
 // POST /api/inteligencia/sindicancia/nova -> Cria a sindicância no SCI2 (/sindicancias) e grava no Firestore
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -801,20 +799,6 @@ export async function POST(request) {
         { status: 502 }
       );
     }
-
-    await auditLog("sindicancia_criada", {
-      ip,
-      criadoPorUid: uid,
-      sindicanciaId: createdDocId,
-      numeroSindicancia: parsedSci2.inqReportNumber,
-      inqId: parsedSci2.inqId,
-      cliId,
-      placa: placaCheck.normalized,
-      referenciaExterna,
-      analistaUid: analistaDistribuido.uid,
-      nomeAnalista: analistaDistribuido.nome,
-      usuIdAnalyst: analistaDistribuido.sindicanteIdSci2,
-    });
 
     const criadoEmIso = agora.toDate().toISOString();
 

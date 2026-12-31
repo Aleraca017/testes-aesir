@@ -3,7 +3,7 @@ import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   extractTrocaComUids,
   getTodayDateKeySaoPaulo,
@@ -25,8 +25,6 @@ import {
 
 // POST /api/escalas/trocas -> Cria solicitação de troca de folga (12x36) ou home office (5x2)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -336,15 +334,6 @@ export async function POST(request) {
     const createdSnap = await createdRef.get();
     const [trocaEnriquecida] = await enriquecerTrocasWfm([createdSnap]);
 
-    await auditLog("TROCA_WFM_CRIADA", {
-      ip,
-      uid,
-      trocaId: createdRef.id,
-      tipo,
-      status: novoDocPayload.status,
-      solicitadoId: novoDocPayload.solicitadoId || null,
-    });
-
     await notificarPowerAutomateTrocaWfm(trocaEnriquecida);
 
     return NextResponse.json({ troca: trocaEnriquecida }, { status: 201 });
@@ -362,8 +351,6 @@ export async function POST(request) {
 
 // PATCH /api/escalas/trocas -> Colega propõe sua folga, solicitante concorda ou parte interessada cancela
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -604,14 +591,6 @@ export async function PATCH(request) {
     await trocaRef.update(updates);
     const updatedSnap = await trocaRef.get();
     const [trocaEnriquecida] = await enriquecerTrocasWfm([updatedSnap]);
-
-    await auditLog("TROCA_WFM_ATUALIZADA", {
-      ip,
-      uid,
-      trocaId: id,
-      action,
-      novoStatus: updates.status,
-    });
 
     if (
       action === "responder_solicitado" ||

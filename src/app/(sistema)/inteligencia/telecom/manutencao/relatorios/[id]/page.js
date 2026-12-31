@@ -100,6 +100,7 @@ export default function RelatorioDetalhePage() {
     referenciaId: id,
     enabled: Boolean(id && relatorio?.status === "campoPreenchido"),
     statusKey: relatorio?.status || "",
+    defaultApoioId: relatorio?.dadosBasicos?.prestadorId || "",
     autoLoadApoios: sheetOpen,
   });
 

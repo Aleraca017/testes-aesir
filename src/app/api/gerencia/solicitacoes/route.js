@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   sanitizeTrilhaStatus,
   sanitizeTiposConclusaoSubstatus,
@@ -187,8 +187,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/solicitacoes -> Cria uma nova configuração de solicitação
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -294,22 +292,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("config_solicitacoes").add(docData);
 
-    await auditLog("solicitacao_config_criada", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      solicitacaoId: docRef.id,
-      nome: normalizedNome,
-      qtdPerguntas: sanitizedPerguntas.length,
-      qtdTiposConclusao: sanitizedTiposConclusao.length,
-      qtdBlocosChecklist: sanitizedChecklist.length,
-      trilhaStatusAtiva: sanitizedTrilhaStatus.ativa,
-      qtdEtapasTrilha: sanitizedTrilhaStatus.etapas.length,
-      resources: sanitizedResources,
-      slaPadrao: normalizedSla,
-      valorPadrao: normalizedValor,
-      consideracaoFinanceira: normalizedConsideracaoFinanceira,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -346,8 +328,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/solicitacoes -> Atualiza uma configuração existente
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -457,15 +437,6 @@ export async function PATCH(request) {
 
     await adminDb.collection("config_solicitacoes").doc(id).update(updatePayload);
 
-    await auditLog("solicitacao_config_atualizada", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      solicitacaoId: id,
-      nome: updatePayload.nome,
-      trilhaStatusAtiva: sanitizedTrilhaStatus.ativa,
-      qtdEtapasTrilha: sanitizedTrilhaStatus.etapas.length,
-    });
-
     return NextResponse.json({
       success: true,
       trilhaStatus: sanitizedTrilhaStatus,
@@ -486,8 +457,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/solicitacoes -> Remove uma configuração existente
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -525,12 +494,6 @@ export async function DELETE(request) {
     }
 
     await adminDb.collection("config_solicitacoes").doc(id).delete();
-
-    await auditLog("solicitacao_config_removida", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      solicitacaoId: id,
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

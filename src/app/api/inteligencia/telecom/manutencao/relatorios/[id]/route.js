@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminDb, centraisDb, FieldValue, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { loadActiveRelatorioSchema } from "@/lib/relatorio-campo-config";
 import {
   ORIGEM_FINALIZACAO_OPCOES,
@@ -11,7 +11,7 @@ import {
 } from "@/constants/relatorio-campo-schema";
 import { PAGAMENTO_ORIGENS } from "@/lib/pagamentos";
 import {
-  AGENTES_COLLECTION,
+  TECNICOS_COLLECTION,
   PAGAMENTOS_COLLECTION,
   formatPagamentoResponse,
   listPagamentosPorReferencia,
@@ -128,8 +128,6 @@ export async function GET(request, context) {
 // - action === "renovar_token": gera novo token criptografado enquanto status === 'Pendente'
 // - action === "finalizar_internamente": salva finalizacaoInterna e muda status para 'Concluido'
 export async function PATCH(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -187,12 +185,6 @@ export async function PATCH(request, context) {
         token: tokenHash,
         tokenValido: true,
         atualizadoEm: Timestamp.now(),
-      });
-
-      await auditLog("relatorio_manutencao_token_renovado", {
-        ip,
-        uid: auth.access.uid,
-        relatorioId: id,
       });
 
       return NextResponse.json({
@@ -393,25 +385,25 @@ export async function PATCH(request, context) {
         );
       }
 
-      // Grava o pagamento e atualiza o rating do agente atomicamente no banco 'interno';
+      // Grava o pagamento e atualiza o rating do técnico atomicamente no banco 'interno';
       // em caso de falha, compensa revertendo a conclusão do relatório.
       try {
         if (builtPagamento.avaliacaoAgente) {
-          const agenteRef = adminDb
-            .collection(AGENTES_COLLECTION)
+          const tecnicoRef = adminDb
+            .collection(TECNICOS_COLLECTION)
             .doc(builtPagamento.docData.apoioId);
           await adminDb.runTransaction(async (tx) => {
-            const agenteSnap = await tx.get(agenteRef);
-            if (!agenteSnap.exists) {
+            const tecnicoSnap = await tx.get(tecnicoRef);
+            if (!tecnicoSnap.exists) {
               throw new Error("APOIO_NOT_FOUND");
             }
             const ratingUpdate = buildAgenteRatingTransactionUpdate(
-              agenteSnap.data() || {},
+              tecnicoSnap.data() || {},
               builtPagamento.avaliacaoAgente,
               agora
             );
             tx.set(pagamentoRef, builtPagamento.docData);
-            tx.update(agenteRef, ratingUpdate);
+            tx.update(tecnicoRef, ratingUpdate);
           });
         } else {
           await pagamentoRef.set(builtPagamento.docData);
@@ -445,30 +437,6 @@ export async function PATCH(request, context) {
           { status: 500 }
         );
       }
-
-      await Promise.all([
-        auditLog("relatorio_manutencao_concluido", {
-          ip,
-          uid: auth.access.uid,
-          relatorioId: id,
-          pagamentoId: pagamentoRef.id,
-          origem,
-          nota,
-        }),
-        auditLog("pagamento_solicitado", {
-          ip,
-          uid: auth.access.uid,
-          pagamentoId: pagamentoRef.id,
-          origem: PAGAMENTO_ORIGENS.RELATORIO_MANUTENCAO,
-          referenciaId: id,
-          apoioId: builtPagamento.docData.apoioId,
-          apoioNome: builtPagamento.docData.apoioNome,
-          valor: builtPagamento.docData.valor,
-          clienteId: builtPagamento.docData.clienteId,
-          diretoriaId: builtPagamento.docData.diretoriaId,
-          uenNome: builtPagamento.docData.uenNome,
-        }),
-      ]);
 
       const pagamentoFormatado = formatPagamentoResponse(
         pagamentoRef.id,

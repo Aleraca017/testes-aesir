@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { BRASIL_UF_SET } from "@/constants/brasil-ufs";
 import {
   DEFAULT_PRAZO_DIAS,
@@ -520,8 +520,6 @@ export async function GET(request) {
 
 // PATCH /api/inteligencia/sindicancia/tratar -> Atualiza o andamento seguindo o fluxo fixo, registra histórico e calcula suspensão/prazo
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -927,8 +925,6 @@ export async function PATCH(request) {
           return {
             ok: true,
             unchanged: true,
-            changedLabels: [],
-            existingData,
             sindicancia: formatSindicanciaResponse(
               id,
               existingData,
@@ -990,8 +986,6 @@ export async function PATCH(request) {
         return {
           ok: true,
           unchanged: false,
-          changedLabels,
-          existingData,
           updatePayload,
           sindicancia: formatSindicanciaResponse(
             id,
@@ -1004,17 +998,6 @@ export async function PATCH(request) {
 
       if (!txResult.ok) {
         return NextResponse.json(txResult.payload, { status: txResult.status });
-      }
-
-      if (!txResult.unchanged) {
-        await auditLog("sindicancia_dados_editados", {
-          ip,
-          editadoPorUid: uid,
-          sindicanciaId: id,
-          numeroSindicancia: txResult.existingData.numeroSindicancia ?? null,
-          camposAlterados: txResult.changedLabels,
-          ...(sci2Synced ? { sci2Synced: true } : {}),
-        });
       }
 
       return NextResponse.json({
@@ -1537,32 +1520,6 @@ export async function PATCH(request) {
     if (!txResult.ok) {
       return NextResponse.json(txResult.payload, { status: txResult.status });
     }
-
-    await auditLog("sindicancia_status_atualizado", {
-      ip,
-      atualizadoPorUid: uid,
-      sindicanciaId: id,
-      numeroSindicancia: txResult.existingData.numeroSindicancia ?? null,
-      statusAnterior: txResult.currentStatus,
-      statusNovo: txResult.updatePayload.status,
-      ...(txResult.isOutOfOrder ? { foraDaSequencia: true } : {}),
-      ...(txResult.selectedAgente
-        ? {
-            agenteId: txResult.selectedAgente.id,
-            agenteNome: txResult.selectedAgente.nome,
-          }
-        : {}),
-      ...(txResult.entregueNoPrazo !== null
-        ? { entregueNoPrazo: txResult.entregueNoPrazo }
-        : {}),
-      ...(isFinalizing && ismId !== null
-        ? {
-            ismId,
-            ...(parecerLabel ? { statusParecer: parecerLabel } : {}),
-            sci2Synced,
-          }
-        : {}),
-    });
 
     return NextResponse.json({
       success: true,

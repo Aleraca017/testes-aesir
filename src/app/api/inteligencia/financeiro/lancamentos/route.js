@@ -6,6 +6,7 @@ import { parseSafeInt, toTrimmedString } from "@/lib/pagamentos";
 import {
   AGENTES_COLLECTION,
   PAGAMENTOS_COLLECTION,
+  TECNICOS_COLLECTION,
   canLancarPagamentosSci2,
   canLancarPagamentosSoft,
   formatPagamentoResponse,
@@ -85,17 +86,22 @@ export async function GET(request) {
     const scope = toTrimmedString(searchParams.get("scope")).toLowerCase();
 
     if (scope === "filtros") {
-      const [agentesSnap, clientesSnap, contagensUen] = await Promise.all([
-        adminDb
-          .collection(AGENTES_COLLECTION)
-          .select("nome", "nomeGrupo", "sci2Id", "ativo")
-          .get(),
-        adminDb
-          .collection("clientes")
-          .select("nome", "corSistema")
-          .get(),
-        fetchContagensPorUen(),
-      ]);
+      const [agentesSnap, tecnicosSnap, clientesSnap, contagensUen] =
+        await Promise.all([
+          adminDb
+            .collection(AGENTES_COLLECTION)
+            .select("nome", "nomeGrupo", "sci2Id", "ativo")
+            .get(),
+          adminDb
+            .collection(TECNICOS_COLLECTION)
+            .select("nome", "documento", "chavePix", "ativo")
+            .get(),
+          adminDb
+            .collection("clientes")
+            .select("nome", "corSistema")
+            .get(),
+          fetchContagensPorUen(),
+        ]);
 
       const agentes = [];
       agentesSnap.forEach((doc) => {
@@ -112,6 +118,21 @@ export async function GET(request) {
       });
       agentes.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
+      const tecnicos = [];
+      tecnicosSnap.forEach((doc) => {
+        const d = doc.data() || {};
+        const nome = toTrimmedString(d.nome);
+        if (!nome) return;
+        tecnicos.push({
+          id: doc.id,
+          nome,
+          documento: toTrimmedString(d.documento),
+          chavePix: toTrimmedString(d.chavePix),
+          ativo: d.ativo !== false,
+        });
+      });
+      tecnicos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
       const clientes = [];
       clientesSnap.forEach((doc) => {
         const d = doc.data() || {};
@@ -127,6 +148,7 @@ export async function GET(request) {
 
       return NextResponse.json({
         agentes,
+        tecnicos,
         clientes,
         contagensUen,
         acoesDisponiveis: buildAcoesDisponiveis(auth.access),

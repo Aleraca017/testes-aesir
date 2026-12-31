@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 // GET /api/gerencia/equipes -> Lista diretorias e uens cadastradas
 export async function GET(request) {
@@ -72,8 +72,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/equipes -> Cria Diretoria (coleção 'diretorias') ou UEN (coleção 'uens' com nome e diretoriaID)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -161,14 +159,6 @@ export async function POST(request) {
         }
       }
 
-      await auditLog("diretoria_criada", {
-        ip,
-        criadoPorUid: baseAuth.access.uid,
-        diretoriaID: diretoriaRef.id,
-        nome: normalizedNome,
-        qtdUensVinculadas: uensCriadas.length,
-      });
-
       return NextResponse.json(
         {
           success: true,
@@ -236,14 +226,6 @@ export async function POST(request) {
         criadoEm,
       });
 
-      await auditLog("uen_criada", {
-        ip,
-        criadoPorUid: baseAuth.access.uid,
-        uenID: uenRef.id,
-        nome: normalizedNome,
-        diretoriaID: normalizedDiretoriaID,
-      });
-
       return NextResponse.json(
         {
           success: true,
@@ -277,8 +259,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/equipes -> Atualiza Diretoria ou UEN
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -329,13 +309,6 @@ export async function PATCH(request) {
         nome: normalizedNome,
       });
 
-      await auditLog("diretoria_atualizada", {
-        ip,
-        atualizadoPorUid: baseAuth.access.uid,
-        diretoriaID: id,
-        nome: normalizedNome,
-      });
-
       return NextResponse.json({ success: true });
     }
 
@@ -354,13 +327,6 @@ export async function PATCH(request) {
       }
 
       await adminDb.collection("uens").doc(id).update(payload);
-
-      await auditLog("uen_atualizada", {
-        ip,
-        atualizadoPorUid: baseAuth.access.uid,
-        uenID: id,
-        ...payload,
-      });
 
       return NextResponse.json({ success: true });
     }
@@ -384,8 +350,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/equipes -> Remove uma UEN ou Diretoria (e suas UENs vinculadas)
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -439,13 +403,6 @@ export async function DELETE(request) {
       batch.delete(adminDb.collection("diretorias").doc(id));
       await batch.commit();
 
-      await auditLog("diretoria_removida", {
-        ip,
-        removidoPorUid: baseAuth.access.uid,
-        diretoriaID: id,
-        uensRemovidas: linkedUensSnap.size,
-      });
-
       return NextResponse.json({ success: true });
     }
 
@@ -459,11 +416,6 @@ export async function DELETE(request) {
       if (!authUen.ok) return authUen.response;
 
       await adminDb.collection("uens").doc(id).delete();
-      await auditLog("uen_removida", {
-        ip,
-        removidoPorUid: baseAuth.access.uid,
-        uenID: id,
-      });
       return NextResponse.json({ success: true });
     }
 

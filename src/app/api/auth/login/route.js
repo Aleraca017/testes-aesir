@@ -7,13 +7,12 @@ import {
   SESSION_DURATION_SECONDS,
   getSessionCookieOptions,
 } from "@/lib/session-config";
+import { EVENTO_LOGIN, registrarAcesso, temLocalizacao } from "@/lib/auditoria-auth";
 import {
-  auditLog,
   checkRateLimit,
   clearFailures,
   getClientIp,
   isSameOrigin,
-  maskEmail,
   registerFailure,
 } from "@/lib/security";
 
@@ -26,7 +25,6 @@ export async function POST(request) {
   try {
     // Proteção CSRF
     if (!isSameOrigin(request)) {
-      await auditLog("login_origem_invalida", { ip });
       return fail(403, "FORBIDDEN", "Requisição bloqueada", "Origem da requisição não autorizada.");
     }
 
@@ -37,7 +35,7 @@ export async function POST(request) {
       return fail(400, "MISSING_CREDENTIALS", "Requisição inválida", "Corpo da requisição inválido.");
     }
 
-    const { email, password } = body ?? {};
+    const { email, password, localizacao } = body ?? {};
 
     // Validação de tipo e tamanho
     if (
@@ -53,6 +51,16 @@ export async function POST(request) {
         "MISSING_CREDENTIALS",
         "Campos obrigatórios",
         "Informe seu e-mail corporativo e sua senha para continuar."
+      );
+    }
+
+    // Sem localização não há login: é ela que registra de onde veio o acesso
+    if (!temLocalizacao(localizacao)) {
+      return fail(
+        403,
+        "LOCATION_REQUIRED",
+        "Localização obrigatória",
+        "Permita a localização no navegador para entrar no AESIR."
       );
     }
 
@@ -74,7 +82,6 @@ export async function POST(request) {
     // Rate limit por IP + e-mail
     const limit = checkRateLimit(rateKey);
     if (limit.limited) {
-      await auditLog("login_bloqueado_rate_limit", { ip, email: maskEmail(normalizedEmail) });
       return NextResponse.json(
         {
           code: "TOO_MANY_REQUESTS",
@@ -106,11 +113,6 @@ export async function POST(request) {
     if (!authRes.ok) {
       const firebaseError = authData?.error?.message || "";
       registerFailure(rateKey);
-      await auditLog("login_falha", {
-        ip,
-        email: maskEmail(normalizedEmail),
-        motivo: firebaseError || "desconhecido",
-      });
 
       if (
         firebaseError === "INVALID_LOGIN_CREDENTIALS" ||
@@ -179,11 +181,6 @@ export async function POST(request) {
     }
 
     if (isClientAccount) {
-      await auditLog("login_cliente_bloqueado_interno", {
-        ip,
-        uid: decoded.uid,
-        email: maskEmail(decoded.email),
-      });
       const deniedResponse = fail(
         403,
         "INTERNAL_ACCESS_DENIED",
@@ -199,10 +196,16 @@ export async function POST(request) {
     });
 
     clearFailures(rateKey);
-    await auditLog("login_sucesso", {
+    await registrarAcesso(EVENTO_LOGIN, {
+      usuario: {
+        uid: decoded.uid,
+        nome: profile?.nome || decoded.name,
+        email: decoded.email,
+        cargo: profile?.cargo,
+        role: decoded.role,
+      },
       ip,
-      uid: decoded.uid,
-      email: maskEmail(decoded.email),
+      localizacao,
     });
 
     const response = NextResponse.json({
@@ -221,7 +224,6 @@ export async function POST(request) {
     return response;
   } catch (error) {
     console.error("[AUTH] Erro no login:", error?.code || error?.message);
-    await auditLog("login_erro_interno", { ip, erro: error?.code || "desconhecido" });
     return fail(
       500,
       "SERVER_ERROR",

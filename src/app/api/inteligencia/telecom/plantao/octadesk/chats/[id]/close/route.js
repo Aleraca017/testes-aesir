@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   closeOctadeskChat,
   isValidOctadeskChatId,
@@ -18,8 +18,6 @@ async function resolveAgentEmail(access) {
 }
 
 async function handleClose(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -43,12 +41,6 @@ async function handleClose(request, context) {
 
     const agentEmail = await resolveAgentEmail(auth.access);
     const result = await closeOctadeskChat(chatId, { agentEmail });
-
-    await auditLog("octadesk_conversa_encerrada", {
-      ip,
-      uid: auth.access.uid,
-      chatId,
-    });
 
     return NextResponse.json({
       success: true,

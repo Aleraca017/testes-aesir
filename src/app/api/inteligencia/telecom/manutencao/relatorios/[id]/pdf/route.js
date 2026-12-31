@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { centraisDb } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp } from "@/lib/security";
 import { loadActiveRelatorioSchema } from "@/lib/relatorio-campo-config";
 import {
   buildRelatorioManutencaoPdfBuffer,
@@ -143,12 +142,6 @@ export async function GET(request, context) {
     const relatorio = normalizeRelatorioForPdf(docSnap.id, data, fallbackSchema);
     const pdfBuffer = await buildRelatorioManutencaoPdfBuffer(relatorio);
     const filename = buildRelatorioPdfFilename(relatorio);
-
-    await auditLog("relatorio_manutencao_pdf_gerado", {
-      ip: getClientIp(request),
-      uid: auth.access.uid,
-      relatorioId: id,
-    });
 
     return new Response(pdfBuffer, {
       status: 200,

@@ -195,7 +195,7 @@ export const SIDEBAR_MENU = [
                 children: [
                   {
                     id: "inteligencia-telecom-controle-sites-odeen",
-                    label: "Odeen",
+                    label: "Monitorados",
                     href: "/inteligencia/telecom/controle/sites/odeen",
                     icon: MonitorActivity,
                   },

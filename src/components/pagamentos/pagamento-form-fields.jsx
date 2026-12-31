@@ -10,6 +10,8 @@ import {
   Coins,
   ExternalLink,
   FileText,
+  IdCard,
+  KeyRound,
   Loader2,
   Lock,
   Navigation,
@@ -38,6 +40,7 @@ import {
   formatReaisBrl,
   formatTelefoneBr,
   isNotaFiscalObrigatoria,
+  isPagamentoTecnicoOrigem,
   parseDecimalReais,
 } from "@/lib/pagamentos";
 import {
@@ -79,18 +82,25 @@ export function PagamentoFormFields({
   const fileInputRef = useRef(null);
   const nfObrigatoria = isNotaFiscalObrigatoria(origem);
   const isTicketOrigem = origem === PAGAMENTO_ORIGENS.TICKET;
+  const isTecnicoOrigem = isPagamentoTecnicoOrigem(origem);
   const tipoFixo = PAGAMENTO_TIPO_FIXO_POR_ORIGEM[origem] || "";
 
   const apoioOptions = useMemo(() => {
     return apoios.map((a) => {
       const parts = [];
-      if (a.nomeGrupo) parts.push(`Grupo: ${a.nomeGrupo}`);
-      if (a.sci2Id !== null && a.sci2Id !== undefined) {
-        parts.push(`SCi2 #${a.sci2Id}`);
-      }
-      if (a.telefone) parts.push(formatTelefoneBr(a.telefone));
-      if (a.cidade || a.uf) {
-        parts.push([a.cidade, a.uf].filter(Boolean).join("/"));
+      if (isTecnicoOrigem) {
+        if (a.documento) parts.push(`Doc: ${a.documento}`);
+        if (a.telefone) parts.push(formatTelefoneBr(a.telefone));
+        if (a.chavePix) parts.push(`PIX: ${a.chavePix}`);
+      } else {
+        if (a.nomeGrupo) parts.push(`Grupo: ${a.nomeGrupo}`);
+        if (a.sci2Id !== null && a.sci2Id !== undefined) {
+          parts.push(`SCi2 #${a.sci2Id}`);
+        }
+        if (a.telefone) parts.push(formatTelefoneBr(a.telefone));
+        if (a.cidade || a.uf) {
+          parts.push([a.cidade, a.uf].filter(Boolean).join("/"));
+        }
       }
       if (!a.cadastroCompleto) {
         parts.push(`⚠ Faltam: ${(a.camposFaltantes || []).join(", ")}`);
@@ -101,7 +111,7 @@ export function PagamentoFormFields({
         description: parts.join(" • "),
       };
     });
-  }, [apoios]);
+  }, [apoios, isTecnicoOrigem]);
 
   const valorNumericoPreview = useMemo(() => {
     const parsed = parseDecimalReais(draft.valor);
@@ -185,11 +195,12 @@ export function PagamentoFormFields({
         </div>
       )}
 
-      {/* Apoio (agentes_campo) */}
+      {/* Beneficiário (Técnico Interno ou Agente de Campo) */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={`${idPrefix}-apoio`} className="text-xs font-semibold">
-            Apoio (Agente de Campo) <span className="text-red-500">*</span>
+            {isTecnicoOrigem ? "Técnico" : "Apoio (Agente de Campo)"}{" "}
+            <span className="text-red-500">*</span>
           </Label>
           {onLoadApoios && (
             <button
@@ -197,12 +208,16 @@ export function PagamentoFormFields({
               disabled={disabled || loadingApoios}
               onClick={() => onLoadApoios({ force: true })}
               className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 cursor-pointer disabled:opacity-50"
-              title="Atualizar lista de apoios"
+              title={
+                isTecnicoOrigem
+                  ? "Atualizar lista de técnicos"
+                  : "Atualizar lista de apoios"
+              }
             >
               <RefreshCw
                 className={cn("h-3 w-3", loadingApoios && "animate-spin")}
               />
-              Atualizar apoios
+              {isTecnicoOrigem ? "Atualizar técnicos" : "Atualizar apoios"}
             </button>
           )}
         </div>
@@ -220,10 +235,21 @@ export function PagamentoFormFields({
           loading={loadingApoios}
           disabled={disabled}
           icon={UserCheck}
-          placeholder="Selecione o apoio..."
-          searchPlaceholder="Buscar por nome, grupo, SCi2 ou telefone..."
+          placeholder={
+            isTecnicoOrigem
+              ? "Selecione o técnico..."
+              : "Selecione o apoio..."
+          }
+          searchPlaceholder={
+            isTecnicoOrigem
+              ? "Buscar por nome, documento, telefone ou PIX..."
+              : "Buscar por nome, grupo, SCi2 ou telefone..."
+          }
           emptyMessage={
-            apoiosError || "Nenhum apoio ativo encontrado em agentes_campo."
+            apoiosError ||
+            (isTecnicoOrigem
+              ? "Nenhum técnico ativo encontrado."
+              : "Nenhum apoio ativo encontrado.")
           }
           allowClear
           aria-invalid={Boolean(fieldErrors.apoioId)}
@@ -239,7 +265,7 @@ export function PagamentoFormFields({
           </p>
         )}
 
-        {/* Prévia dos dados do apoio que serão enviados no payload */}
+        {/* Prévia dos dados do beneficiário que serão enviados no payload */}
         {selectedApoio && (
           <div
             className={cn(
@@ -249,29 +275,62 @@ export function PagamentoFormFields({
                 : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
             )}
           >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1">
-                <Users className="h-3 w-3 shrink-0 opacity-75" />
-                Grupo:{" "}
-                <strong>{selectedApoio.nomeGrupo || "Não informado"}</strong>
-              </span>
-              <span>
-                SCi2 ID:{" "}
-                <strong className="font-mono">
-                  {selectedApoio.sci2Id ?? "Não informado"}
-                </strong>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Phone className="h-3 w-3 shrink-0 opacity-75" />
-                <strong>{formatTelefoneBr(selectedApoio.telefone)}</strong>
-              </span>
-            </div>
+            {isTecnicoOrigem ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <IdCard className="h-3 w-3 shrink-0 opacity-75" />
+                  Documento:{" "}
+                  <strong className="font-mono">
+                    {selectedApoio.documento || "Não informado"}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <KeyRound className="h-3 w-3 shrink-0 opacity-75" />
+                  Chave PIX:{" "}
+                  <strong className="font-mono">
+                    {selectedApoio.chavePix || "Não informada"}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="h-3 w-3 shrink-0 opacity-75" />
+                  <strong>{formatTelefoneBr(selectedApoio.telefone)}</strong>
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3 w-3 shrink-0 opacity-75" />
+                  Grupo:{" "}
+                  <strong>{selectedApoio.nomeGrupo || "Não informado"}</strong>
+                </span>
+                <span>
+                  SCi2 ID:{" "}
+                  <strong className="font-mono">
+                    {selectedApoio.sci2Id ?? "Não informado"}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="h-3 w-3 shrink-0 opacity-75" />
+                  <strong>{formatTelefoneBr(selectedApoio.telefone)}</strong>
+                </span>
+              </div>
+            )}
             {!selectedApoio.cadastroCompleto && (
               <p className="flex items-center gap-1 font-medium">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                Campos obrigatórios ausentes no cadastro deste apoio:{" "}
-                {(selectedApoio.camposFaltantes || []).join(", ")}. Complete em
-                Recrutamento &gt; Agentes.
+                {isTecnicoOrigem ? (
+                  <>
+                    Campos obrigatórios ausentes no cadastro deste técnico:{" "}
+                    {(selectedApoio.camposFaltantes || []).join(", ")}. Complete
+                    em Telecom &gt; Manutenção &gt; Técnicos.
+                  </>
+                ) : (
+                  <>
+                    Campos obrigatórios ausentes no cadastro deste apoio:{" "}
+                    {(selectedApoio.camposFaltantes || []).join(", ")}. Complete
+                    em Recrutamento &gt; Agentes.
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -814,7 +873,9 @@ export function PagamentoFormFields({
             <Star className="h-4 w-4 text-amber-500 shrink-0" />
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
-                Avaliação do Agente{" "}
+                {isTecnicoOrigem
+                  ? "Avaliação do Técnico"
+                  : "Avaliação do Agente"}{" "}
                 <span className="text-red-500">*</span>
               </h4>
               <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400">

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 // GET /api/gerencia/dop/padroes-arquivamento
 // Lista documentos da coleção 'arquivamento_opcoes' (db 'centrais') com ativo !== false
@@ -78,8 +78,6 @@ export async function GET(request) {
 // criadoEm (timestamp), descricao (string), registradoPorEmail (string),
 // registradoPorNome (string), aprovado (boolean), titulo (string), ativo (boolean)
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -149,14 +147,6 @@ export async function POST(request) {
       .collection("arquivamento_opcoes")
       .add(docData);
 
-    await auditLog("dop_padrao_arquivamento_criado", {
-      ip,
-      criadoPorUid: session.uid,
-      padraoId: docRef.id,
-      titulo: docData.titulo,
-      aprovado: docData.aprovado,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -188,8 +178,6 @@ export async function POST(request) {
 // - Soft delete: { id, ativo: false }
 // - Aprovação de sugestão ou edição: { id, aprovado: true, titulo?, descricao? }
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -261,13 +249,6 @@ export async function PATCH(request) {
     }
 
     await docRef.update(updatePayload);
-
-    await auditLog("dop_padrao_arquivamento_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      padraoId: id.trim(),
-      ...updatePayload,
-    });
 
     return NextResponse.json({
       success: true,

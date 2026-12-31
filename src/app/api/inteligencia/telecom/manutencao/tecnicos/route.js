@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const COLLECTION_NAME = "tecnicos_internos";
 
@@ -28,6 +28,7 @@ function formatTecnicoResponse(id, data = {}) {
     nome: typeof data.nome === "string" ? data.nome : "",
     documento: typeof data.documento === "string" ? data.documento : "",
     telefone: typeof data.telefone === "string" ? data.telefone : "",
+    chavePix: typeof data.chavePix === "string" ? data.chavePix : "",
     ativo: data.ativo !== false,
     criadoEm: serializeTimestamp(data.criadoEm),
     atualizadoEm: serializeTimestamp(data.atualizadoEm),
@@ -38,6 +39,7 @@ function validateTecnicoBody(body) {
   const nome = typeof body?.nome === "string" ? body.nome.trim() : "";
   const documento = sanitizeDocumento(body?.documento);
   const telefone = sanitizeTelefone(body?.telefone);
+  const chavePix = typeof body?.chavePix === "string" ? body.chavePix.trim() : "";
   const ativo = body?.ativo !== false;
 
   if (!nome) {
@@ -62,6 +64,7 @@ function validateTecnicoBody(body) {
       nome,
       documento,
       telefone,
+      chavePix,
       ativo,
     },
   };
@@ -99,8 +102,6 @@ export async function GET(request) {
 
 // POST /api/inteligencia/telecom/manutencao/tecnicos
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -154,14 +155,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection(COLLECTION_NAME).add(docData);
 
-    await auditLog("tecnico_interno_criado", {
-      ip,
-      uid: auth.access.uid,
-      tecnicoId: docRef.id,
-      nome: docData.nome,
-      ativo: docData.ativo,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -180,8 +173,6 @@ export async function POST(request) {
 
 // PATCH /api/inteligencia/telecom/manutencao/tecnicos
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -251,14 +242,6 @@ export async function PATCH(request) {
 
     await docRef.update(updateData);
 
-    await auditLog("tecnico_interno_atualizado", {
-      ip,
-      uid: auth.access.uid,
-      tecnicoId: id,
-      nome: updateData.nome,
-      ativo: updateData.ativo,
-    });
-
     const existing = docSnap.data() || {};
     return NextResponse.json({
       success: true,
@@ -275,8 +258,6 @@ export async function PATCH(request) {
 
 // DELETE /api/inteligencia/telecom/manutencao/tecnicos?id=...
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -313,15 +294,7 @@ export async function DELETE(request) {
       );
     }
 
-    const existing = docSnap.data() || {};
     await docRef.delete();
-
-    await auditLog("tecnico_interno_excluido", {
-      ip,
-      uid: auth.access.uid,
-      tecnicoId: id,
-      nome: existing.nome || "",
-    });
 
     return NextResponse.json({
       success: true,

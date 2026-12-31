@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminStorage } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { AVATAR_MAX_UPLOAD_BYTES } from "@/lib/conta";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 function resolveBucket() {
   if (!adminStorage) return null;
@@ -51,8 +51,6 @@ function detectImageFormat(buffer) {
 
 // POST /api/gerencia/meu-time/alter-ego-foto -> Envia foto recortada do Alter Ego para o Storage
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -154,13 +152,6 @@ export async function POST(request) {
 
     const encodedPath = encodeURIComponent(storagePath);
     const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodedPath}?alt=media&token=${downloadToken}`;
-
-    await auditLog("organograma_alter_ego_foto_enviada", {
-      ip,
-      enviadoPorUid: auth.access.uid,
-      targetUid,
-      storagePath,
-    });
 
     return NextResponse.json({
       success: true,

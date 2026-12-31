@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { toTrimmedString } from "@/lib/pagamentos";
 import {
   PAGAMENTOS_COLLECTION,
@@ -565,8 +565,6 @@ export async function GET(request) {
 // PATCH /api/inteligencia/financeiro/faturamento
 // Body: { ticketId: string, statusFaturamento: string }
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -631,7 +629,6 @@ export async function PATCH(request) {
       );
     }
 
-    const statusAnterior = ticketSnap.data()?.statusFaturamento || null;
     const agora = Timestamp.now();
     const batch = adminDb.batch();
 
@@ -647,15 +644,6 @@ export async function PATCH(request) {
     });
 
     await batch.commit();
-
-    await auditLog("faturamento_status_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      ticketId,
-      statusAnterior,
-      statusFaturamento,
-      pagamentosAtualizados: pagamentosSnap.size,
-    });
 
     return NextResponse.json({
       ok: true,

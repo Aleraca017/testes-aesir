@@ -31,19 +31,23 @@ export function Sheet({ open, onOpenChange, closeOnEscape = true, children }) {
   );
 }
 
-export function SheetContent({ className, children, onClose }) {
+export function SheetContent({ className, children, onClose, side = "right", ...props }) {
+  const offScreen = side === "left" ? "-100%" : "100%";
+
   return (
     <motion.div
-      initial={{ x: "100%" }}
+      initial={{ x: offScreen }}
       animate={{ x: 0 }}
-      exit={{ x: "100%" }}
+      exit={{ x: offScreen }}
       transition={{ type: "spring", damping: 28, stiffness: 260 }}
       role="dialog"
       aria-modal="true"
       className={cn(
-        "fixed inset-y-0 right-0 z-50 flex h-full w-full lg:w-1/2 flex-col justify-between border-l border-zinc-200 bg-white p-6 sm:p-8 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 overflow-y-auto",
+        "fixed inset-y-0 z-50 flex h-full w-full lg:w-1/2 flex-col justify-between border-zinc-200 bg-white p-6 sm:p-8 text-zinc-950 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50 overflow-y-auto",
+        side === "left" ? "left-0 border-r" : "right-0 border-l",
         className
       )}
+      {...props}
     >
       {onClose && (
         <button

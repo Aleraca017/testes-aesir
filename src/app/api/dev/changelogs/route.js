@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const TIPOS_VALIDOS = ["base", "migracao", "reset_config"];
 const TIPOS_ALTERACAO_VALIDOS = ["add", "alt", "cancel"];
@@ -153,8 +153,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/changelogs -> Cadastra um novo changelog
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -259,17 +257,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("changelogs").add(docData);
 
-    await auditLog("changelog_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      autorNome,
-      changelogId: docRef.id,
-      versao: docData.versao,
-      titulo: docData.titulo,
-      tipo: docData.tipo,
-      qtdAlteracoes: docData.alteracoes.length,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -296,8 +283,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/changelogs -> Edita um changelog existente
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -373,12 +358,6 @@ export async function PATCH(request) {
 
     await docRef.update(updatePayload);
 
-    await auditLog("changelog_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      changelogId: id,
-    });
-
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[GERENCIA_CHANGELOGS_PATCH]", error?.code || error?.message);
@@ -395,8 +374,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/changelogs -> Remove um changelog
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -434,12 +411,6 @@ export async function DELETE(request) {
     }
 
     await adminDb.collection("changelogs").doc(id.trim()).delete();
-
-    await auditLog("changelog_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      changelogId: id,
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

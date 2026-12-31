@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminDb, adminStorage, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { getUsuarioDocSnapshot } from "@/lib/usuarios-collections";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const MAX_FILES_PER_TICKET = 10;
 const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB por arquivo
@@ -478,8 +478,6 @@ export async function GET(request) {
 
 // POST /api/tickets/cliente/nova -> Salva o novo ticket no db 'interno' na coleção 'tickets'
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -914,23 +912,6 @@ export async function POST(request) {
     };
 
     await notificarPowerAutomateTicket(ticketResponsePayload);
-
-    await auditLog("ticket_solicitacao_criada", {
-      ip,
-      criadoPorUid: uid,
-      ticketId: docRef.id,
-      protocolo,
-      titulo: normalizedTitulo,
-      clienteId: clienteSnap.id,
-      timeCliente: resolvedTime,
-      solicitacaoId: solicSnap.id,
-      solicitacaoNome: solicData.nome || "",
-      uenId: uenIdTicket,
-      uenNome: uenNomeTicket,
-      diretoriaId: diretoriaIdTicket,
-      diretoriaNome: diretoriaNomeTicket,
-      qtdAnexos: anexosSalvos.length,
-    });
 
     return NextResponse.json(
       {

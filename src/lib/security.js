@@ -73,12 +73,6 @@ export function isSameOrigin(request) {
   }
 }
 
-export function maskEmail(email) {
-  if (typeof email !== "string" || !email.includes("@")) return "invalido";
-  const [user, domain] = email.split("@");
-  return `${user.slice(0, 2)}***@${domain}`;
-}
-
 // Rate limit em memória (por instância do servidor)
 const attempts = new Map();
 const MAX_ATTEMPTS = 5;
@@ -107,16 +101,3 @@ export function registerFailure(key) {
 export function clearFailures(key) {
   attempts.delete(key);
 }
-
-// Registro de auditoria: console + Firestore (best effort, nunca registra senha/token)
-export async function auditLog(event, data = {}) {
-  const entry = { event, at: new Date().toISOString(), ...data };
-  console.info("[AUDIT]", JSON.stringify(entry));
-  try {
-    const { adminDb } = await import("@/lib/firebase");
-    if (adminDb) await adminDb.collection("auditoria_auth").add(entry);
-  } catch (error) {
-    console.error("[AUDIT] Falha ao gravar no Firestore:", error?.message);
-  }
-}
-

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   toPositiveInt,
   toTrimmedString,
@@ -111,8 +111,6 @@ export async function GET(request) {
 
 // POST /api/inteligencia/sindicancia/nova/solicitantes -> Cadastra um solicitante vinculado ao cliId
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -263,13 +261,6 @@ export async function POST(request) {
     if (!txResult.ok) {
       return NextResponse.json(txResult.payload, { status: txResult.status });
     }
-
-    await auditLog("sindicancia_solicitante_criado", {
-      ip,
-      criadoPorUid: uid,
-      cliId,
-      solicitanteId: txResult.solicitante.id,
-    });
 
     return NextResponse.json(
       {

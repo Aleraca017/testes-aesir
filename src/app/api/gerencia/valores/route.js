@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import { listValoresAcionamentos } from "@/lib/valores-server";
 
 function parseNonNegativeNumber(val) {
@@ -46,8 +46,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/valores -> Cadastra um novo tipo de acionamento na coleção 'valores'
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -116,18 +114,6 @@ export async function POST(request) {
 
     const docRef = await adminDb.collection("valores").add(docData);
 
-    await auditLog("valor_acionamento_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      valorId: docRef.id,
-      tipo: normalizedTipo,
-      valorFixo: normalizedValorFixo,
-      franquiaHoras: normalizedFranquiaHoras,
-      franquiaKm: normalizedFranquiaKm,
-      valorHoraAdicional: normalizedValorHoraAdicional,
-      valorKmAdicional: normalizedValorKmAdicional,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -154,8 +140,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/valores -> Atualiza um tipo de acionamento existente na coleção 'valores'
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -232,18 +216,6 @@ export async function PATCH(request) {
 
     await adminDb.collection("valores").doc(id).update(updatePayload);
 
-    await auditLog("valor_acionamento_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      valorId: id,
-      tipo: normalizedTipo,
-      valorFixo: normalizedValorFixo,
-      franquiaHoras: normalizedFranquiaHoras,
-      franquiaKm: normalizedFranquiaKm,
-      valorHoraAdicional: normalizedValorHoraAdicional,
-      valorKmAdicional: normalizedValorKmAdicional,
-    });
-
     return NextResponse.json({
       success: true,
       valor: {
@@ -267,8 +239,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/valores -> Remove um tipo de acionamento da coleção 'valores'
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -306,12 +276,6 @@ export async function DELETE(request) {
     }
 
     await adminDb.collection("valores").doc(id).delete();
-
-    await auditLog("valor_acionamento_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      valorId: id,
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

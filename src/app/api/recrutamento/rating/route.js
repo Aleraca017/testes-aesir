@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   RATING_MAX_PERGUNTA_LENGTH,
   RATING_MAX_ROTULO_LENGTH,
@@ -124,8 +124,6 @@ export async function GET(request) {
 
 // PUT /api/recrutamento/rating -> Salva as 5 perguntas de Rating para uma UEN da Diretoria de Inteligência (DIPS)
 export async function PUT(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -287,15 +285,6 @@ export async function PUT(request) {
       .collection(RATING_CONFIG_COLLECTION)
       .doc(uenSnap.id)
       .set(docData, { merge: true });
-
-    await auditLog("rating_uen_configurado", {
-      ip,
-      uid: auth.access.uid,
-      uenId: uenSnap.id,
-      uenNome,
-      diretoriaNome,
-      qtdPerguntas: perguntas.length,
-    });
 
     return NextResponse.json({
       success: true,

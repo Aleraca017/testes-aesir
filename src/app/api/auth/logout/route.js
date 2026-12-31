@@ -6,11 +6,9 @@ import {
   getSessionCookieOptions,
   readSessionCookieFromStore,
 } from "@/lib/session-config";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   if (!isSameOrigin(request)) {
     return NextResponse.json(
       { code: "FORBIDDEN", error: "Origem da requisição não autorizada." },
@@ -24,7 +22,6 @@ export async function POST(request) {
     if (adminAuth && sessionCookie) {
       const decoded = await adminAuth.verifySessionCookie(sessionCookie);
       await adminAuth.revokeRefreshTokens(decoded.uid);
-      await auditLog("logout", { ip, uid: decoded.uid });
     }
   } catch (error) {
     console.error("[AUTH] Erro ao revogar sessão no logout:", error?.code || error?.message);

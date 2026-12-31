@@ -6,12 +6,15 @@ import { useApiAuth } from "@/components/providers/api-auth-provider";
 import {
   NF_MAX_SIZE_BYTES,
   createInitialPagamentoDraft,
+  isPagamentoTecnicoOrigem,
   validatePagamentoDraft,
 } from "@/lib/pagamentos";
 
-// Cache compartilhado em memória para a lista de apoios (agentes_campo)
-let apoiosCache = null;
-let apoiosCacheAt = 0;
+// Cache compartilhado em memória separado por tipo de beneficiário (agentes vs técnicos)
+const apoiosCacheByType = {
+  agentes: { list: null, at: 0 },
+  tecnicos: { list: null, at: 0 },
+};
 const APOIOS_CACHE_TTL_MS = 2 * 60 * 1000;
 
 function getDraftStorageKey(origem, referenciaId) {
@@ -54,7 +57,7 @@ function removeStoredDraft(storageKey) {
  *
  * Responsabilidades:
  * - Carregar pagamentos existentes, regras de controle/liberação e contexto da origem
- * - Carregar lista de apoios ativos (agentes_campo) sob demanda com cache
+ * - Carregar lista de apoios ativos ou técnicos internos sob demanda com cache por tipo
  * - Gerenciar rascunho de pagamento, validação, upload de Nota Fiscal e envio do payload
  * - Controlar liberação/revogação excepcional (1 uso) por gestores com 'pode_liberar_pagamentos'
  */
@@ -70,6 +73,9 @@ export function usePagamentos({
 } = {}) {
   const { apiFetch } = useApiAuth();
 
+  const cacheKey = isPagamentoTecnicoOrigem(origem) ? "tecnicos" : "agentes";
+  const isTecnico = cacheKey === "tecnicos";
+
   const [pagamentos, setPagamentos] = useState([]);
   const [controle, setControle] = useState(null);
   const [contexto, setContexto] = useState(null);
@@ -77,11 +83,21 @@ export function usePagamentos({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [apoios, setApoios] = useState(() =>
-    Array.isArray(apoiosCache) ? apoiosCache : []
-  );
+  const [apoiosState, setApoiosState] = useState(() => ({
+    agentes: Array.isArray(apoiosCacheByType.agentes.list)
+      ? apoiosCacheByType.agentes.list
+      : [],
+    tecnicos: Array.isArray(apoiosCacheByType.tecnicos.list)
+      ? apoiosCacheByType.tecnicos.list
+      : [],
+  }));
+  const [apoiosErrorState, setApoiosErrorState] = useState({
+    agentes: "",
+    tecnicos: "",
+  });
+  const apoios = apoiosState[cacheKey];
+  const apoiosError = apoiosErrorState[cacheKey];
   const [loadingApoios, setLoadingApoios] = useState(false);
-  const [apoiosError, setApoiosError] = useState("");
 
   const draftStorageKey = getDraftStorageKey(origem, referenciaId);
 
@@ -134,16 +150,24 @@ export function usePagamentos({
 
   const loadApoios = useCallback(
     async ({ force = false } = {}) => {
-      if (!force && Array.isArray(apoiosCache)) {
-        const isFresh = Date.now() - apoiosCacheAt < APOIOS_CACHE_TTL_MS;
+      const bucket = apoiosCacheByType[cacheKey];
+      if (!force && Array.isArray(bucket?.list)) {
+        const isFresh = Date.now() - bucket.at < APOIOS_CACHE_TTL_MS;
         if (isFresh) {
-          setApoios(apoiosCache);
-          return apoiosCache;
+          setApoiosState((prev) =>
+            prev[cacheKey] === bucket.list
+              ? prev
+              : { ...prev, [cacheKey]: bucket.list }
+          );
+          setApoiosErrorState((prev) =>
+            prev[cacheKey] === "" ? prev : { ...prev, [cacheKey]: "" }
+          );
+          return bucket.list;
         }
       }
 
       setLoadingApoios(true);
-      setApoiosError("");
+      setApoiosErrorState((prev) => ({ ...prev, [cacheKey]: "" }));
       try {
         const qs = new URLSearchParams({ scope: "apoios" });
         if (origem) qs.set("origem", origem);
@@ -154,24 +178,32 @@ export function usePagamentos({
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const msg = data?.error || "Não foi possível carregar os apoios.";
-          setApoiosError(msg);
+          const msg =
+            data?.error ||
+            (isTecnico
+              ? "Não foi possível carregar os técnicos."
+              : "Não foi possível carregar os apoios.");
+          setApoiosErrorState((prev) => ({ ...prev, [cacheKey]: msg }));
           return [];
         }
 
         const list = Array.isArray(data?.apoios) ? data.apoios : [];
-        apoiosCache = list;
-        apoiosCacheAt = Date.now();
-        setApoios(list);
+        apoiosCacheByType[cacheKey] = { list, at: Date.now() };
+        setApoiosState((prev) => ({ ...prev, [cacheKey]: list }));
         return list;
       } catch {
-        setApoiosError("Falha de conexão ao carregar a lista de apoios.");
+        setApoiosErrorState((prev) => ({
+          ...prev,
+          [cacheKey]: isTecnico
+            ? "Falha de conexão ao carregar a lista de técnicos."
+            : "Falha de conexão ao carregar a lista de apoios.",
+        }));
         return [];
       } finally {
         setLoadingApoios(false);
       }
     },
-    [apiFetch, origem]
+    [apiFetch, origem, cacheKey, isTecnico]
   );
 
   // Carrega pagamentos + controle + contexto quando origem/referenciaId/statusKey mudarem
@@ -233,12 +265,13 @@ export function usePagamentos({
     };
   }, [apiFetch, enabled, origem, referenciaId, statusKey, defaultApoioId, reloadCounter]);
 
-  // Carregamento automático dos apoios quando solicitado (ex.: formulário embutido na finalização)
+  // Carregamento automático dos apoios/técnicos quando solicitado (ex.: formulário embutido na finalização)
   useEffect(() => {
     if (!enabled || !autoLoadApoios) return;
+    const bucket = apoiosCacheByType[cacheKey];
     if (
-      Array.isArray(apoiosCache) &&
-      Date.now() - apoiosCacheAt < APOIOS_CACHE_TTL_MS
+      Array.isArray(bucket?.list) &&
+      Date.now() - bucket.at < APOIOS_CACHE_TTL_MS
     ) {
       return;
     }
@@ -247,7 +280,7 @@ export function usePagamentos({
 
     async function fetchInitialApoios() {
       setLoadingApoios(true);
-      setApoiosError("");
+      setApoiosErrorState((prev) => ({ ...prev, [cacheKey]: "" }));
       try {
         const qs = new URLSearchParams({ scope: "apoios" });
         if (origem) qs.set("origem", origem);
@@ -260,17 +293,28 @@ export function usePagamentos({
         if (cancelled) return;
 
         if (!res.ok) {
-          setApoiosError(data?.error || "Não foi possível carregar os apoios.");
+          setApoiosErrorState((prev) => ({
+            ...prev,
+            [cacheKey]:
+              data?.error ||
+              (isTecnico
+                ? "Não foi possível carregar os técnicos."
+                : "Não foi possível carregar os apoios."),
+          }));
           return;
         }
 
         const list = Array.isArray(data?.apoios) ? data.apoios : [];
-        apoiosCache = list;
-        apoiosCacheAt = Date.now();
-        setApoios(list);
+        apoiosCacheByType[cacheKey] = { list, at: Date.now() };
+        setApoiosState((prev) => ({ ...prev, [cacheKey]: list }));
       } catch {
         if (!cancelled) {
-          setApoiosError("Falha de conexão ao carregar a lista de apoios.");
+          setApoiosErrorState((prev) => ({
+            ...prev,
+            [cacheKey]: isTecnico
+              ? "Falha de conexão ao carregar a lista de técnicos."
+              : "Falha de conexão ao carregar a lista de apoios.",
+          }));
         }
       } finally {
         if (!cancelled) {
@@ -284,7 +328,7 @@ export function usePagamentos({
     return () => {
       cancelled = true;
     };
-  }, [apiFetch, enabled, autoLoadApoios, origem]);
+  }, [apiFetch, enabled, autoLoadApoios, origem, cacheKey, isTecnico]);
 
   const reload = useCallback(() => {
     setReloadCounter((prev) => prev + 1);

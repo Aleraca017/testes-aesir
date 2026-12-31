@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, centraisDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const POSTOS_VALIDOS = ["Alfa", "Bravo", "Charlie"];
 
@@ -271,8 +271,6 @@ export async function GET(request) {
 // - action: "toggle_cliente_plantao" -> Atualiza selPlantao no doc do cliente (db interno)
 // - action: "adicionar_tipo_atuacao" | "remover_tipo_atuacao" -> Atualiza array em centrais/config_plantao_dop/tipo_atuacoes
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -331,12 +329,6 @@ export async function PATCH(request) {
         .doc("cargos_equipe")
         .set(sanitizedCargos);
 
-      await auditLog("dop_postos_salvos", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        totalAlocados: Object.keys(sanitizedCargos).length,
-      });
-
       return NextResponse.json({
         success: true,
         cargosEquipe: sanitizedCargos,
@@ -367,13 +359,6 @@ export async function PATCH(request) {
       await clienteRef.update({
         selPlantao: novoValor,
         atualizadoEm: Timestamp.now(),
-      });
-
-      await auditLog("dop_cliente_plantao_alterado", {
-        ip,
-        atualizadoPorUid: auth.access.uid,
-        clienteId: clienteId.trim(),
-        selPlantao: novoValor,
       });
 
       return NextResponse.json({
@@ -438,18 +423,6 @@ export async function PATCH(request) {
       }
 
       await docRef.set({ tipos: listaAtual }, { merge: true });
-
-      await auditLog(
-        action === "adicionar_tipo_atuacao"
-          ? "dop_tipo_atuacao_adicionado"
-          : "dop_tipo_atuacao_removido",
-        {
-          ip,
-          atualizadoPorUid: auth.access.uid,
-          tipo: rawTipo,
-          totalTipos: listaAtual.length,
-        }
-      );
 
       return NextResponse.json({
         success: true,

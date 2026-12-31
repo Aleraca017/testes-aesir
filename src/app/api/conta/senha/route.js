@@ -14,7 +14,11 @@ import {
   evaluatePasswordPolicy,
 } from "@/lib/conta";
 import {
-  auditLog,
+  EVENTO_TROCA_SENHA,
+  registrarAcesso,
+  temLocalizacao,
+} from "@/lib/auditoria-auth";
+import {
   checkRateLimit,
   clearFailures,
   getClientIp,
@@ -84,7 +88,6 @@ export async function POST(request) {
 
   try {
     if (!isSameOrigin(request)) {
-      await auditLog("conta_senha_origem_invalida", { ip });
       return fail(
         403,
         "FORBIDDEN",
@@ -123,7 +126,7 @@ export async function POST(request) {
       );
     }
 
-    const { currentPassword, newPassword, confirmPassword } = body ?? {};
+    const { currentPassword, newPassword, confirmPassword, localizacao } = body ?? {};
 
     if (
       typeof currentPassword !== "string" ||
@@ -182,10 +185,18 @@ export async function POST(request) {
       );
     }
 
+    if (!temLocalizacao(localizacao)) {
+      return fail(
+        403,
+        "LOCATION_REQUIRED",
+        "Localização obrigatória",
+        "Permita a localização no navegador para alterar a senha."
+      );
+    }
+
     const rateKey = `conta_senha:${ip}:${uid}`;
     const limit = checkRateLimit(rateKey);
     if (limit.limited) {
-      await auditLog("conta_senha_rate_limit", { ip, uid });
       return NextResponse.json(
         {
           code: "TOO_MANY_REQUESTS",
@@ -235,11 +246,6 @@ export async function POST(request) {
     if (!verify.ok || verify.data?.localId !== uid) {
       const firebaseError = verify.data?.error?.message || "";
       registerFailure(rateKey);
-      await auditLog("conta_senha_atual_invalida", {
-        ip,
-        uid,
-        motivo: firebaseError || "desconhecido",
-      });
 
       if (firebaseError.includes("TOO_MANY_ATTEMPTS_TRY_LATER")) {
         return fail(
@@ -265,12 +271,14 @@ export async function POST(request) {
 
     const nowTimestamp = Timestamp.now();
     const senhaAtualizadaEm = nowTimestamp.toDate().toISOString();
+    let perfil = {};
 
     if (adminDb) {
       try {
         const existingSnap = await getUsuarioDocSnapshot(uid, {
           role: auth.session.role,
         });
+        perfil = existingSnap?.data() || {};
         const targetRef = existingSnap?.exists
           ? existingSnap.ref
           : adminDb.collection(USUARIOS_INTERNOS_COLLECTION).doc(uid);
@@ -306,7 +314,17 @@ export async function POST(request) {
     }
 
     invalidateAccessCache(uid);
-    await auditLog("conta_senha_alterada", { ip, uid });
+    await registrarAcesso(EVENTO_TROCA_SENHA, {
+      usuario: {
+        uid,
+        nome: perfil.nome || authUser.displayName,
+        email: userEmail,
+        cargo: perfil.cargo,
+        role: authUser.customClaims?.role,
+      },
+      ip,
+      localizacao,
+    });
 
     if (!newSessionCookie) {
       const response = NextResponse.json({
@@ -346,10 +364,6 @@ export async function POST(request) {
     return response;
   } catch (error) {
     console.error("[CONTA_SENHA_POST]", error?.code || error?.message);
-    await auditLog("conta_senha_erro_interno", {
-      ip,
-      erro: error?.code || "desconhecido",
-    });
     return fail(
       500,
       "SERVER_ERROR",

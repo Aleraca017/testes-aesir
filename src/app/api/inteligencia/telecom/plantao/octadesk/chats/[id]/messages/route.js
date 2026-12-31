@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/authorize";
 import { getSession } from "@/lib/session";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   fetchOctadeskMessages,
   isValidOctadeskChatId,
@@ -216,8 +216,6 @@ export async function GET(request, context) {
 
 // POST /api/inteligencia/telecom/plantao/octadesk/chats/[id]/messages
 export async function POST(request, context) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -288,15 +286,6 @@ export async function POST(request, context) {
       attachments: attachmentsCheck.items,
       channel,
       agentEmail,
-    });
-
-    await auditLog("octadesk_mensagem_enviada", {
-      ip,
-      uid: auth.access.uid,
-      chatId,
-      type,
-      channel,
-      attachmentsCount: attachmentsCheck.items.length,
     });
 
     return NextResponse.json(

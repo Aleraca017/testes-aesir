@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 
 const TIPOS_VALIDOS = ["5x2", "12x36"];
 const DIAS_SEMANA_VALIDOS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
@@ -323,8 +323,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/escalas -> Cadastra nova escala
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -488,16 +486,6 @@ export async function POST(request) {
       });
     }
 
-    await auditLog("escala_criada", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      escalaId: docRef.id,
-      nome: docData.nome,
-      diretoria: docData.diretoria,
-      tipo: docData.tipo,
-      qtdUsuarios: sanitizedUsuarios.length,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -525,8 +513,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/escalas -> Atualiza escala existente
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -772,13 +758,6 @@ export async function PATCH(request) {
       });
     }
 
-    await auditLog("escala_atualizada", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      escalaId: id,
-      nome: updatePayload.nome || existingData.nome,
-    });
-
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[GERENCIA_ESCALAS_PATCH]", error?.code || error?.message);
@@ -795,8 +774,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/escalas -> Remove escala
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -834,12 +811,6 @@ export async function DELETE(request) {
     }
 
     await adminDb.collection("escalas").doc(id.trim()).delete();
-
-    await auditLog("escala_removida", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      escalaId: id,
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

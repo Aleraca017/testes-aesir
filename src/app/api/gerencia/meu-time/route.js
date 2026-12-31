@@ -3,7 +3,7 @@ import { adminAuth, adminDb, Timestamp } from "@/lib/firebase";
 import { authorize } from "@/lib/authorize";
 import { hasPermission } from "@/lib/access";
 import { USUARIOS_INTERNOS_COLLECTION } from "@/lib/usuarios-collections";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   classifyCargoToNivelId,
   createDefaultNiveis,
@@ -288,8 +288,6 @@ export async function GET(request) {
 
 // POST /api/gerencia/meu-time -> Cria um novo organograma de time
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -405,16 +403,6 @@ export async function POST(request) {
       .collection(ORGANOGRAMAS_COLLECTION)
       .add(docData);
 
-    await auditLog("organograma_meu_time_criado", {
-      ip,
-      criadoPorUid: auth.access.uid,
-      organogramaId: docRef.id,
-      nome,
-      diretoriaId,
-      totalNiveis: niveis.length,
-      totalMembros: membros.length,
-    });
-
     return NextResponse.json(
       {
         success: true,
@@ -447,8 +435,6 @@ export async function POST(request) {
 
 // PATCH /api/gerencia/meu-time -> Atualiza metadados, níveis e/ou membros do organograma
 export async function PATCH(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -579,16 +565,6 @@ export async function PATCH(request) {
       atualizadoPorUid: auth.access.uid,
     });
 
-    await auditLog("organograma_meu_time_atualizado", {
-      ip,
-      atualizadoPorUid: auth.access.uid,
-      organogramaId: id,
-      nome: nextNome,
-      diretoriaId: nextDiretoriaId,
-      totalNiveis: nextNiveis.length,
-      totalMembros: nextMembros.length,
-    });
-
     return NextResponse.json({
       success: true,
       organograma: {
@@ -620,8 +596,6 @@ export async function PATCH(request) {
 
 // DELETE /api/gerencia/meu-time -> Remove um organograma
 export async function DELETE(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -678,15 +652,7 @@ export async function DELETE(request) {
       );
     }
 
-    const existingNome = docSnap.data()?.nome || "";
     await docRef.delete();
-
-    await auditLog("organograma_meu_time_removido", {
-      ip,
-      removidoPorUid: auth.access.uid,
-      organogramaId: id,
-      nome: existingNome,
-    });
 
     return NextResponse.json({ success: true, id });
   } catch (error) {

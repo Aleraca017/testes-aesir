@@ -7,10 +7,18 @@ export const GERAL_PAGE_TOURS = {
     },
     steps: [
       {
-        element: '[data-tour="login-modulos"]',
-        title: "Módulos do AESIR",
+        element: '[data-tour="login-identidade"]',
+        title: "O que é o AESIR",
         description:
-          "Visão rápida das quatro áreas operacionais integradas na plataforma corporativa da Odeen.",
+          "Advanced Evaluation System Intelligence Response: cada letra representa um pilar do sistema.",
+        side: "bottom",
+        align: "start",
+      },
+      {
+        element: '[data-tour="login-modulos"]',
+        title: "Serviços do AESIR",
+        description:
+          "Visão rápida do que a plataforma corporativa da Odeen oferece.",
         side: "right",
         align: "center",
       },
@@ -23,10 +31,18 @@ export const GERAL_PAGE_TOURS = {
         align: "center",
       },
       {
+        element: '[data-tour="login-recuperar"]',
+        title: "Recuperar senha",
+        description:
+          "Informe seu e-mail corporativo para receber o link de criação de uma nova senha.",
+        side: "left",
+        align: "center",
+      },
+      {
         element: '[data-tour="login-entrar"]',
         title: "Entrar na plataforma",
         description:
-          "Clique aqui para autenticar sua conta e abrir o painel principal do sistema.",
+          "Clique aqui para entrar. Permita a localização quando o navegador pedir: sem ela o acesso não é liberado.",
         side: "top",
         align: "center",
       },
@@ -93,18 +109,42 @@ export const GERAL_PAGE_TOURS = {
 
   "/home": {
     fallback: {
-      title: "Painel Principal",
+      title: "Página inicial",
       description:
-        "Explore os módulos disponíveis e utilize o menu lateral para acessar as páginas liberadas.",
+        "Conheça o AESIR, leia a lousa da equipe e use o menu lateral para acessar as páginas liberadas.",
     },
     steps: [
       {
         element: '[data-tour="home-cabecalho"]',
-        title: "Painel principal",
+        title: "O que é o AESIR",
         description:
-          "Ponto inicial do AESIR com visão geral das áreas operacionais da plataforma.",
+          "Ponto inicial do sistema, com o resumo do que a plataforma faz.",
         side: "bottom",
         align: "start",
+      },
+      {
+        element: '[data-tour="home-lousa"]',
+        title: "Lousa da equipe",
+        description:
+          "Mural com as frases aprovadas mais recentes, assinadas com o nome e a lotação de quem escreveu.",
+        side: "top",
+        align: "center",
+      },
+      {
+        element: '[data-tour="home-lousa-escrever"]',
+        title: "Escrever na lousa",
+        description:
+          "Deixe sua frase. Ela passa por aprovação antes de aparecer para todos.",
+        side: "bottom",
+        align: "end",
+      },
+      {
+        element: '[data-tour="home-lousa-aprovar"]',
+        title: "Aprovar frases",
+        description:
+          "Veja a fila de frases pendentes e aprove ou recuse cada uma. Para tirar da lousa uma frase já publicada, use o botão Retirar nela.",
+        side: "bottom",
+        align: "end",
       },
       {
         element: '[data-tour="home-modulos"]',
@@ -118,9 +158,17 @@ export const GERAL_PAGE_TOURS = {
         element: '[data-tour="home-modulo-card"]',
         title: "Cartão do módulo",
         description:
-          "Cada cartão identifica o módulo por cor e status. Use o menu lateral para abrir as telas liberadas.",
+          "Cada cartão identifica o módulo pela cor e lista o que ele faz. Use o menu lateral para abrir as telas liberadas.",
         side: "bottom",
         align: "start",
+      },
+      {
+        element: '[data-tour="home-recursos"]',
+        title: "Outros recursos",
+        description:
+          "Atendimento, webmonitoramento, financeiro, recrutamento, ferramentas e gestão também fazem parte do sistema.",
+        side: "top",
+        align: "center",
       },
     ],
   },
@@ -160,7 +208,7 @@ export const GERAL_PAGE_TOURS = {
         element: '[data-tour="conta-senha"]',
         title: "Alterar senha",
         description:
-          "Informe a senha atual e crie uma nova seguindo o checklist. Sessões antigas serão encerradas após a troca.",
+          "Informe a senha atual, crie uma nova seguindo o checklist e permita a localização quando o navegador pedir. Sessões antigas serão encerradas após a troca.",
         side: "left",
         align: "start",
       },

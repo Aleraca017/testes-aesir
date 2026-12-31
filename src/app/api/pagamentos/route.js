@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminDb, Timestamp } from "@/lib/firebase";
-import { auditLog, getClientIp, isSameOrigin } from "@/lib/security";
+import { isSameOrigin } from "@/lib/security";
 import {
   PAGAMENTO_ORIGENS,
+  isPagamentoTecnicoOrigem,
   isValidPagamentoOrigem,
   toTrimmedString,
 } from "@/lib/pagamentos";
@@ -16,6 +17,7 @@ import {
   formatPagamentoResponse,
   listApoiosAtivos,
   listPagamentosPorReferencia,
+  listTecnicosAtivos,
   notificarPowerAutomatePagamento,
   resolveOrigemContext,
   validateAndBuildPagamentoDocument,
@@ -28,7 +30,7 @@ import { isTerminalStatus as isSindicanciaTerminalStatus } from "@/lib/sindicanc
 import { isGlobalTerminalStatus as isTicketTerminalStatus } from "@/lib/solicitacao-trilha";
 
 // GET /api/pagamentos
-// - ?scope=apoios[&origem=...] -> lista apoios ativos de 'agentes_campo'
+// - ?scope=apoios[&origem=...] -> lista apoios ativos de 'agentes_campo' (ou técnicos de 'tecnicos_internos' para relatório de manutenção)
 // - ?origem=sindicancia|ticket|relatorio_manutencao&referenciaId=... -> lista pagamentos + controle/contexto
 export async function GET(request) {
   try {
@@ -47,7 +49,9 @@ export async function GET(request) {
         );
       }
 
-      const apoios = await listApoiosAtivos();
+      const apoios = isPagamentoTecnicoOrigem(origem)
+        ? await listTecnicosAtivos()
+        : await listApoiosAtivos();
       return NextResponse.json({ apoios });
     }
 
@@ -130,8 +134,6 @@ export async function GET(request) {
 
 // POST /api/pagamentos -> Registra nova solicitação de pagamento para Sindicância ou Ticket
 export async function POST(request) {
-  const ip = getClientIp(request);
-
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
@@ -303,21 +305,6 @@ export async function POST(request) {
         { status: txResult.status }
       );
     }
-
-    await auditLog("pagamento_solicitado", {
-      ip,
-      uid: auth.access.uid,
-      pagamentoId: pagamentoRef.id,
-      origem,
-      referenciaId,
-      apoioId: built.docData.apoioId,
-      apoioNome: built.docData.apoioNome,
-      valor: built.docData.valor,
-      clienteId: built.docData.clienteId,
-      diretoriaId: built.docData.diretoriaId,
-      uenNome: built.docData.uenNome,
-      liberacaoExcepcionalConsumida: txResult.liberacaoConsumida,
-    });
 
     const pagamento = formatPagamentoResponse(pagamentoRef.id, built.docData);
 
